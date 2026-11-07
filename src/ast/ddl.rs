@@ -5441,6 +5441,8 @@ pub enum AlterDatabaseOperation {
     Set(ConfigurationSet),
     /// `RESET configuration_parameter` or `RESET ALL`
     Reset(ResetConfig),
+    /// `OWNER TO new_owner`
+    OwnerTo(Owner),
 }
 
 impl fmt::Display for AlterDatabaseOperation {
@@ -5449,6 +5451,7 @@ impl fmt::Display for AlterDatabaseOperation {
             AlterDatabaseOperation::RenameTo { new_name } => write!(f, "RENAME TO {new_name}"),
             AlterDatabaseOperation::Set(set) => write!(f, "{set}"),
             AlterDatabaseOperation::Reset(reset) => write!(f, "{reset}"),
+            AlterDatabaseOperation::OwnerTo(owner) => write!(f, "OWNER TO {owner}"),
         }
     }
 }

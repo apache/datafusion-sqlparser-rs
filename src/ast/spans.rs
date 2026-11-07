@@ -277,7 +277,6 @@ impl Spanned for Values {
 /// - [Statement::CreateCollation]
 /// - [Statement::AlterCollation]
 /// - [Statement::AlterExtension]
-/// - [Statement::AlterDatabase]
 /// - [Statement::Fetch]
 /// - [Statement::Flush]
 /// - [Statement::Discard]
@@ -414,12 +413,12 @@ impl Spanned for Statement {
             Statement::AlterTable(alter_table) => alter_table.span(),
             Statement::AlterIndex { name, operation } => name.span().union(&operation.span()),
             Statement::AlterView(alter_view) => alter_view.span(),
+            Statement::AlterDatabase(alter_database) => alter_database.span(),
             // These statements need to be implemented
             Statement::AlterFunction { .. } => Span::empty(),
             Statement::AlterType { .. } => Span::empty(),
             Statement::AlterCollation { .. } => Span::empty(),
             Statement::AlterExtension { .. } => Span::empty(),
-            Statement::AlterDatabase { .. } => Span::empty(),
             Statement::AlterOperator { .. } => Span::empty(),
             Statement::AlterOperatorFamily { .. } => Span::empty(),
             Statement::AlterOperatorClass { .. } => Span::empty(),

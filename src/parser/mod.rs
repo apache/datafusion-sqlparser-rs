@@ -4246,6 +4246,35 @@ impl<'a> Parser<'a> {
             }
         } else if let Token::Word(w) = &tok.token {
             match w.keyword {
+                Keyword::DIV if dialect_is!(dialect is MySqlDialect | SparkSqlDialect) => {
+                    Ok(Expr::BinaryOp {
+                        left: Box::new(expr),
+                        op: BinaryOperator::MyIntegerDivide,
+                        right: Box::new(self.parse_subexpr(precedence)?),
+                    })
+                }
+                Keyword::REGEXP | Keyword::MATCH | Keyword::GLOB | Keyword::NOT
+                    if dialect_is!(dialect is SQLiteDialect)
+                        && (w.keyword != Keyword::NOT
+                            || self
+                                .peek_one_of_keywords(&[Keyword::MATCH, Keyword::GLOB])
+                                .is_some()) =>
+                {
+                    let op = match w.keyword {
+                        Keyword::REGEXP => BinaryOperator::Regexp,
+                        Keyword::MATCH => BinaryOperator::Match,
+                        Keyword::GLOB => BinaryOperator::Glob,
+                        _ => match self.expect_one_of_keywords(&[Keyword::MATCH, Keyword::GLOB])? {
+                            Keyword::MATCH => BinaryOperator::NotMatch,
+                            _ => BinaryOperator::NotGlob,
+                        },
+                    };
+                    Ok(Expr::BinaryOp {
+                        left: Box::new(expr),
+                        op,
+                        right: Box::new(self.parse_subexpr(precedence)?),
+                    })
+                }
                 Keyword::IS => {
                     if self.parse_keywords(&[Keyword::DISTINCT, Keyword::FROM]) {
                         // The right operand binds no more loosely than `IS`

@@ -6165,7 +6165,7 @@ impl<'a> Parser<'a> {
         if dialect_of!(self is HiveDialect) {
             self.parse_hive_create_function(or_replace, temporary)
                 .map(Into::into)
-        } else if dialect_of!(self is PostgreSqlDialect | GenericDialect) {
+        } else if dialect_of!(self is PostgreSqlDialect | GenericDialect | DatabricksDialect) {
             self.parse_postgres_create_function(or_replace, temporary)
                 .map(Into::into)
         } else if dialect_of!(self is DuckDbDialect) {
@@ -6330,7 +6330,14 @@ impl<'a> Parser<'a> {
                 set_params.push(FunctionDefinitionSetParam { name, value });
             } else if self.parse_keyword(Keyword::RETURN) {
                 ensure_not_set(&body.function_body, "RETURN")?;
-                body.function_body = Some(CreateFunctionBody::Return(self.parse_expr()?));
+                body.function_body = Some(
+                    if self.dialect.supports_create_function_return_query() && self.peek_sub_query()
+                    {
+                        CreateFunctionBody::ReturnQuery(self.parse_query()?)
+                    } else {
+                        CreateFunctionBody::Return(self.parse_expr()?)
+                    },
+                );
             } else if let Some(statements) = self.maybe_parse_begin_atomic()? {
                 ensure_not_set(&body.function_body, "BEGIN ATOMIC")?;
                 body.function_body = Some(CreateFunctionBody::BeginAtomic(statements));

@@ -161,4 +161,9 @@ impl Dialect for DatabricksDialect {
     fn supports_pipe_operator(&self) -> bool {
         true
     }
+
+    /// See <https://docs.databricks.com/en/sql/language-manual/sql-ref-syntax-ddl-create-sql-function.html>
+    fn supports_create_function_return_query(&self) -> bool {
+        true
+    }
 }

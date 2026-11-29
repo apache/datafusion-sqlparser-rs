@@ -817,14 +817,14 @@ pub enum IsNullSyntax {
     /// `<expr> IS NULL`
     IsNull,
     /// `<expr> ISNULL`
-    Isnull,
+    SingleKeyword,
 }
 
 impl fmt::Display for IsNullSyntax {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             IsNullSyntax::IsNull => f.write_str("IS NULL"),
-            IsNullSyntax::Isnull => f.write_str("ISNULL"),
+            IsNullSyntax::SingleKeyword => f.write_str("ISNULL"),
         }
     }
 }
@@ -842,7 +842,7 @@ pub enum IsNotNullSyntax {
     /// `<expr> NOT NULL`
     NotNull,
     /// `<expr> NOTNULL`
-    Notnull,
+    SingleKeyword,
 }
 
 impl fmt::Display for IsNotNullSyntax {
@@ -850,7 +850,7 @@ impl fmt::Display for IsNotNullSyntax {
         match self {
             IsNotNullSyntax::IsNotNull => f.write_str("IS NOT NULL"),
             IsNotNullSyntax::NotNull => f.write_str("NOT NULL"),
-            IsNotNullSyntax::Notnull => f.write_str("NOTNULL"),
+            IsNotNullSyntax::SingleKeyword => f.write_str("NOTNULL"),
         }
     }
 }

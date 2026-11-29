@@ -4358,11 +4358,11 @@ impl<'a> Parser<'a> {
                 }
                 Keyword::NOTNULL if dialect.supports_notnull_operator() => Ok(Expr::IsNotNull {
                     expr: Box::new(expr),
-                    syntax: IsNotNullSyntax::Notnull,
+                    syntax: IsNotNullSyntax::SingleKeyword,
                 }),
                 Keyword::ISNULL if dialect.supports_isnull_operator() => Ok(Expr::IsNull {
                     expr: Box::new(expr),
-                    syntax: IsNullSyntax::Isnull,
+                    syntax: IsNullSyntax::SingleKeyword,
                 }),
                 Keyword::MEMBER => {
                     if self.parse_keyword(Keyword::OF) {

@@ -1788,8 +1788,28 @@ impl<'a> Tokenizer<'a> {
                     chars.next(); // consume the '*'
                     match chars.peek() {
                         // PostgreSQL composite comparison operators (`*=`, `*<`,
-                        // `*<=`, `*<>`, `*>`, `*>=`) are single operators.
-                        Some('=' | '<' | '>') => self.start_binop(chars, "*", Token::Mul),
+                        // `*<=`, `*<>`, `*>`, `*>=`) are single operators. They
+                        // end after these characters: a following `+`/`-` is a
+                        // separate token, not part of the operator.
+                        Some(&ch)
+                            if matches!(ch, '=' | '<' | '>')
+                                && self.dialect.is_custom_operator_part(ch) =>
+                        {
+                            chars.next(); // consume the second character
+                            let mut op = String::from("*");
+                            op.push(ch);
+                            let extends = match ch {
+                                '<' => matches!(chars.peek(), Some('=' | '>')),
+                                '>' => matches!(chars.peek(), Some('=')),
+                                _ => false,
+                            };
+                            if extends {
+                                if let Some(third) = chars.next() {
+                                    op.push(third);
+                                }
+                            }
+                            Ok(Some(Token::CustomBinaryOperator(op)))
+                        }
                         _ => Ok(Some(Token::Mul)),
                     }
                 }
@@ -4059,6 +4079,30 @@ mod tests {
             Token::AtAt,
             Token::Whitespace(Whitespace::Space),
             Token::make_word("b", None),
+        ];
+        compare(expected, tokens);
+    }
+
+    #[test]
+    fn tokenize_pg_star_operators_with_trailing_sign() {
+        // A trailing `+`/`-` is not part of a `*`-prefixed operator: an
+        // operator composed only of `+ - * / < > =` cannot end in `+`/`-`.
+        let sql = "SELECT a*=-1, a*>=+1";
+        let dialect = PostgreSqlDialect {};
+        let tokens = Tokenizer::new(&dialect, sql).tokenize().unwrap();
+        let expected = vec![
+            Token::make_keyword("SELECT"),
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("a", None),
+            Token::CustomBinaryOperator("*=".to_string()),
+            Token::Minus,
+            Token::Number(String::from("1"), false),
+            Token::Comma,
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("a", None),
+            Token::CustomBinaryOperator("*>=".to_string()),
+            Token::Plus,
+            Token::Number(String::from("1"), false),
         ];
         compare(expected, tokens);
     }

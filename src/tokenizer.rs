@@ -1784,7 +1784,15 @@ impl<'a> Tokenizer<'a> {
                     }
                 }
                 '+' => self.consume_and_return(chars, Token::Plus),
-                '*' => self.consume_and_return(chars, Token::Mul),
+                '*' => {
+                    chars.next(); // consume the '*'
+                    match chars.peek() {
+                        // PostgreSQL composite comparison operators (`*=`, `*<`,
+                        // `*<=`, `*<>`, `*>`, `*>=`) are single operators.
+                        Some('=' | '<' | '>') => self.start_binop(chars, "*", Token::Mul),
+                        _ => Ok(Some(Token::Mul)),
+                    }
+                }
                 '%' => {
                     chars.next(); // advance past '%'
                     match chars.peek() {
@@ -2038,7 +2046,7 @@ impl<'a> Tokenizer<'a> {
                     chars.next();
                     match chars.peek() {
                         Some('@') if self.dialect.supports_geometric_types() => {
-                            self.consume_and_return(chars, Token::AtAt)
+                            self.consume_for_binop(chars, "@@", Token::AtAt)
                         }
                         Some('-') if self.dialect.supports_geometric_types() => {
                             chars.next();
@@ -4006,6 +4014,51 @@ mod tests {
             Token::ExclamationMarkDoubleTildeAsterisk,
             Token::Whitespace(Whitespace::Space),
             Token::SingleQuotedString("_a%".into()),
+        ];
+        compare(expected, tokens);
+    }
+
+    #[test]
+    fn tokenize_pg_star_and_at_operators() {
+        let sql = "SELECT a *= b, a *< b, a @@@ b, a * b, a @@ b";
+        let dialect = PostgreSqlDialect {};
+        let tokens = Tokenizer::new(&dialect, sql).tokenize().unwrap();
+        let expected = vec![
+            Token::make_keyword("SELECT"),
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("a", None),
+            Token::Whitespace(Whitespace::Space),
+            Token::CustomBinaryOperator("*=".to_string()),
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("b", None),
+            Token::Comma,
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("a", None),
+            Token::Whitespace(Whitespace::Space),
+            Token::CustomBinaryOperator("*<".to_string()),
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("b", None),
+            Token::Comma,
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("a", None),
+            Token::Whitespace(Whitespace::Space),
+            Token::CustomBinaryOperator("@@@".to_string()),
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("b", None),
+            Token::Comma,
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("a", None),
+            Token::Whitespace(Whitespace::Space),
+            Token::Mul,
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("b", None),
+            Token::Comma,
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("a", None),
+            Token::Whitespace(Whitespace::Space),
+            Token::AtAt,
+            Token::Whitespace(Whitespace::Space),
+            Token::make_word("b", None),
         ];
         compare(expected, tokens);
     }

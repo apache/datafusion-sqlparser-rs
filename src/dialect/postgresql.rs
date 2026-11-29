@@ -441,6 +441,10 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    fn supports_arbitrary_operator_in_quantified_comparison(&self) -> bool {
+        true
+    }
+
     fn supports_tilde_like_match_operator(&self) -> bool {
         true
     }

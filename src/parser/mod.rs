@@ -7713,7 +7713,14 @@ impl<'a> Parser<'a> {
                 | Expr::Overlay { .. }
                 | Expr::Ceil { .. }
                 | Expr::Floor { .. } => Ok(expr),
-                Expr::Function(ref fun) if fun.over.is_none() => Ok(expr),
+                Expr::Function(ref fun)
+                    if fun.over.is_none()
+                        && fun.filter.is_none()
+                        && fun.within_group.is_empty()
+                        && fun.null_treatment.is_none() =>
+                {
+                    Ok(expr)
+                }
                 _ => parser_err!(
                     "Expected a column, function call, or parenthesized expression",
                     location

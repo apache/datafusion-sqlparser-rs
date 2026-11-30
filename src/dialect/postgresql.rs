@@ -516,7 +516,17 @@ impl Dialect for PostgreSqlDialect {
     }
 
     /// See: <https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-CONSTANTS-NUMERIC>
-    fn supports_non_decimal_integer_literals(&self) -> bool {
+    fn supports_hex_integer_literals(&self) -> bool {
+        true
+    }
+
+    /// See: <https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-CONSTANTS-NUMERIC>
+    fn supports_octal_integer_literals(&self) -> bool {
+        true
+    }
+
+    /// See: <https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-CONSTANTS-NUMERIC>
+    fn supports_binary_integer_literals(&self) -> bool {
         true
     }
 

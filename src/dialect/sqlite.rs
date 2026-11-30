@@ -187,6 +187,11 @@ impl Dialect for SQLiteDialect {
         true
     }
 
+    /// See: <https://sqlite.org/lang_expr.html#hexint>
+    fn supports_hex_integer_literals(&self) -> bool {
+        true
+    }
+
     fn supports_double_eq_assignment(&self) -> bool {
         true
     }

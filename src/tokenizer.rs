@@ -1609,11 +1609,17 @@ impl<'a> Tokenizer<'a> {
                         return Ok(Some(Token::Number(s, false)));
                     }
 
-                    if s == "0" && self.dialect.supports_non_decimal_integer_literals() {
+                    if s == "0" {
                         let radix = match chars.peek() {
-                            Some('x' | 'X') => Some((16, "a hexadecimal")),
-                            Some('o' | 'O') => Some((8, "an octal")),
-                            Some('b' | 'B') => Some((2, "a binary")),
+                            Some('x' | 'X') if self.dialect.supports_hex_integer_literals() => {
+                                Some((16, "a hexadecimal"))
+                            }
+                            Some('o' | 'O') if self.dialect.supports_octal_integer_literals() => {
+                                Some((8, "an octal"))
+                            }
+                            Some('b' | 'B') if self.dialect.supports_binary_integer_literals() => {
+                                Some((2, "a binary"))
+                            }
                             _ => None,
                         };
                         if let Some((radix, name)) = radix {
@@ -3096,7 +3102,7 @@ mod tests {
 
         let hex_string_dialects = all_dialects_where(|dialect| {
             dialect.supports_numeric_literal_underscores()
-                && !dialect.supports_non_decimal_integer_literals()
+                && !dialect.supports_hex_integer_literals()
         });
         hex_string_dialects.tokenizes_to(
             "0xFF_FF",

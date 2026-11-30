@@ -615,10 +615,19 @@ pub trait Dialect: Debug + Any {
         false
     }
 
-    /// Returns true if the dialect supports integer literals in hexadecimal,
-    /// octal and binary, e.g. `0x1F`, `0o17` and `0b101`, which then parse as
-    /// numbers instead of `0x` hexadecimal strings.
-    fn supports_non_decimal_integer_literals(&self) -> bool {
+    /// Returns true if the dialect supports hexadecimal integer literals such
+    /// as `0x1F`, which then parse as numbers instead of `0x` hexadecimal strings.
+    fn supports_hex_integer_literals(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect supports octal integer literals such as `0o17`.
+    fn supports_octal_integer_literals(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect supports binary integer literals such as `0b101`.
+    fn supports_binary_integer_literals(&self) -> bool {
         false
     }
 

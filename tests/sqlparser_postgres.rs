@@ -1209,6 +1209,7 @@ fn parse_drop_and_comment_collation_ast() {
         Statement::Comment {
             object_type: CommentObject::Collation,
             object_name: ObjectName::from(vec![Ident::new("test0")]),
+            parent_name: None,
             comment: Some("US English".to_string()),
             if_exists: false,
         }
@@ -5547,6 +5548,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5595,6 +5597,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5647,6 +5650,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5699,6 +5703,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5744,6 +5749,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5795,6 +5801,7 @@ fn parse_create_function() {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5942,6 +5949,7 @@ fn parse_create_function_c_with_module_pathname() {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -7249,6 +7257,7 @@ fn parse_create_domain() {
     let sql1 = "CREATE DOMAIN my_domain AS INTEGER CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: None,
         default: None,
@@ -7271,6 +7280,7 @@ fn parse_create_domain() {
     let sql2 = "CREATE DOMAIN my_domain AS INTEGER COLLATE \"en_US\" CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: Some(Ident::with_quote('"', "en_US")),
         default: None,
@@ -7293,6 +7303,7 @@ fn parse_create_domain() {
     let sql3 = "CREATE DOMAIN my_domain AS INTEGER DEFAULT 1 CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: None,
         default: Some(Expr::Value(test_utils::number("1").into())),
@@ -7315,6 +7326,7 @@ fn parse_create_domain() {
     let sql4 = "CREATE DOMAIN my_domain AS INTEGER COLLATE \"en_US\" DEFAULT 1 CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: Some(Ident::with_quote('"', "en_US")),
         default: Some(Expr::Value(test_utils::number("1").into())),
@@ -7337,6 +7349,7 @@ fn parse_create_domain() {
     let sql5 = "CREATE DOMAIN my_domain AS INTEGER CONSTRAINT my_constraint CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: None,
         default: None,
@@ -7355,6 +7368,26 @@ fn parse_create_domain() {
     });
 
     assert_eq!(pg().verified_stmt(sql5), expected);
+
+    let sql6 = "CREATE DOMAIN my_domain INTEGER";
+    let expected = Statement::CreateDomain(CreateDomain {
+        name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: false,
+        data_type: DataType::Integer(None),
+        collation: None,
+        default: None,
+        constraints: vec![],
+    });
+
+    assert_eq!(pg().verified_stmt(sql6), expected);
+
+    for sql in ["CREATE DOMAIN my_domain", "CREATE DOMAIN my_domain AS"] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: a data type name, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
 }
 
 #[test]
@@ -7819,6 +7852,7 @@ fn parse_trigger_related_functions() {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -11718,6 +11752,7 @@ fn parse_comment_on_foreign_table() {
         Statement::Comment {
             object_type,
             object_name,
+            parent_name: None,
             comment,
             if_exists,
         } => {
@@ -13284,6 +13319,51 @@ fn parse_alter_table_no_inherit() {
 }
 
 #[test]
+fn parse_pg_prefix_operator_before_multiplication() {
+    for sql in ["SELECT ~ 1 * 2", "SELECT |/ 25 * 4", "SELECT # 1 * 2"] {
+        let select = pg().verified_only_select(sql);
+        let Expr::UnaryOp { expr, .. } = expr_from_projection(&select.projection[0]) else {
+            panic!("Expected prefix operator expression in {sql}")
+        };
+        assert!(
+            matches!(
+                expr.as_ref(),
+                Expr::BinaryOp {
+                    op: BinaryOperator::Multiply,
+                    ..
+                }
+            ),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_unary_plus_minus_before_pg_exponentiation() {
+    for (sql, unary_op, operand, exponent) in [
+        ("SELECT -1 ^ 0", UnaryOperator::Minus, "1", "0"),
+        ("SELECT +2 ^ 2", UnaryOperator::Plus, "2", "2"),
+    ] {
+        let select = pg().verified_only_select(sql);
+        let Expr::BinaryOp { left, op, right } = expr_from_projection(&select.projection[0]) else {
+            panic!("Expected exponentiation expression")
+        };
+        assert_eq!(*op, BinaryOperator::PGExp);
+        assert_eq!(
+            right.as_ref(),
+            &Expr::Value(number(exponent).with_empty_span())
+        );
+        assert_eq!(
+            left.as_ref(),
+            &Expr::UnaryOp {
+                op: unary_op,
+                expr: Box::new(Expr::Value(number(operand).with_empty_span())),
+            }
+        );
+    }
+}
+
+#[test]
 fn parse_create_function_cost() {
     let stmt = pg_and_generic()
         .verified_stmt("CREATE FUNCTION f() RETURNS INT LANGUAGE sql STABLE COST 2.5 RETURN 1");
@@ -13433,6 +13513,44 @@ fn parse_create_function_rows() {
 }
 
 #[test]
+fn parse_unary_minus_before_pg_at_time_zone() {
+    let select = pg().verified_only_select("SELECT -ts AT TIME ZONE 'UTC'");
+    let Expr::AtTimeZone { timestamp, .. } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected AT TIME ZONE expression")
+    };
+    assert_eq!(
+        timestamp.as_ref(),
+        &Expr::UnaryOp {
+            op: UnaryOperator::Minus,
+            expr: Box::new(Expr::Identifier(Ident::new("ts"))),
+        }
+    );
+}
+
+#[test]
+fn parse_generic_unary_minus_before_caret() {
+    let statements = Parser::parse_sql(&GenericDialect {}, "SELECT -1 ^ 0").unwrap();
+    let Statement::Query(query) = &statements[0] else {
+        panic!("Expected query")
+    };
+    let SetExpr::Select(select) = query.body.as_ref() else {
+        panic!("Expected select")
+    };
+    let Expr::BinaryOp { left, op, right } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected bitwise expression")
+    };
+    assert_eq!(*op, BinaryOperator::BitwiseXor);
+    assert_eq!(
+        left.as_ref(),
+        &Expr::UnaryOp {
+            op: UnaryOperator::Minus,
+            expr: Box::new(Expr::Value(number("1").with_empty_span())),
+        }
+    );
+    assert_eq!(right.as_ref(), &Expr::Value(number("0").with_empty_span()));
+}
+
+#[test]
 fn parse_create_function_support() {
     let stmt = pg_and_generic().verified_stmt(
         "CREATE FUNCTION f(INT) RETURNS INT LANGUAGE c IMMUTABLE STRICT SUPPORT public.f_support AS 'obj', 'f'",
@@ -13562,6 +13680,118 @@ fn parse_create_table_of_type() {
 fn display_create_table_of_type_propagates_write_errors() {
     let stmt = pg_and_generic().verified_stmt("CREATE TABLE c OF t");
     assert_display_propagates_write_errors(&stmt, &[" OF "]);
+}
+
+#[test]
+fn parse_comment_on_constraint() {
+    match pg_and_generic().verified_stmt("COMMENT ON CONSTRAINT p_a_check ON public.p IS 'x'") {
+        Statement::Comment {
+            object_type,
+            object_name,
+            parent_name,
+            comment,
+            if_exists,
+        } => {
+            assert_eq!(object_type, CommentObject::Constraint);
+            assert_eq!(object_name, ObjectName::from(vec![Ident::new("p_a_check")]));
+            assert_eq!(
+                parent_name,
+                Some(ObjectName::from(vec![
+                    Ident::new("public"),
+                    Ident::new("p")
+                ]))
+            );
+            assert_eq!(comment, Some("x".to_string()));
+            assert!(!if_exists);
+        }
+        _ => unreachable!(),
+    }
+    match pg_and_generic().verified_stmt("COMMENT ON CONSTRAINT d_check ON DOMAIN d IS NULL") {
+        Statement::Comment {
+            object_type,
+            parent_name,
+            comment,
+            ..
+        } => {
+            assert_eq!(object_type, CommentObject::DomainConstraint);
+            assert_eq!(parent_name, Some(ObjectName::from(vec![Ident::new("d")])));
+            assert_eq!(comment, None);
+        }
+        _ => unreachable!(),
+    }
+
+    for (sql, expected_type, expected_parent) in [
+        (
+            "COMMENT ON CONSTRAINT c ON domain IS 'x'",
+            CommentObject::Constraint,
+            vec!["domain"],
+        ),
+        (
+            "COMMENT ON CONSTRAINT c ON domain.t IS 'x'",
+            CommentObject::Constraint,
+            vec!["domain", "t"],
+        ),
+        (
+            "COMMENT ON CONSTRAINT c ON DOMAIN domain IS 'x'",
+            CommentObject::DomainConstraint,
+            vec!["domain"],
+        ),
+        (
+            "COMMENT ON CONSTRAINT c ON DOMAIN domain.d IS 'x'",
+            CommentObject::DomainConstraint,
+            vec!["domain", "d"],
+        ),
+    ] {
+        let Statement::Comment {
+            object_type,
+            parent_name,
+            ..
+        } = pg_and_generic().verified_stmt(sql)
+        else {
+            unreachable!()
+        };
+        assert_eq!(object_type, expected_type, "{sql}");
+        assert_eq!(
+            parent_name,
+            Some(ObjectName::from(
+                expected_parent
+                    .into_iter()
+                    .map(Ident::new)
+                    .collect::<Vec<_>>()
+            )),
+            "{sql}"
+        );
+    }
+
+    for (sql, expected) in [
+        ("COMMENT ON CONSTRAINT c IS 'x'", "Expected: ON, found: IS"),
+        (
+            "COMMENT ON CONSTRAINT c ON DOMAIN",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "COMMENT ON CONSTRAINT s.c ON t IS 'x'",
+            "Expected: ON, found: .",
+        ),
+        ("COMMENT ON CONSTRAINT", "Expected: identifier, found: EOF"),
+    ] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(sql)
+                .unwrap_err()
+                .to_string(),
+            format!("sql parser error: {expected}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn display_comment_on_constraint_propagates_write_errors() {
+    let stmt = pg().verified_stmt("COMMENT ON CONSTRAINT c ON p IS 'x'");
+    assert_display_propagates_write_errors(&stmt, &["CONSTRAINT", "p", "IS "]);
+    let stmt = pg().verified_stmt("COMMENT ON CONSTRAINT c ON DOMAIN d IS 'x'");
+    assert_display_propagates_write_errors(&stmt, &["DOMAIN "]);
 }
 
 #[test]
@@ -14593,6 +14823,53 @@ fn parse_alter_column_set_storage() {
         assert_eq!(
             pg_and_generic().parse_sql_statements(sql).unwrap_err().to_string(),
             format!("sql parser error: Expected: storage value (plain, external, extended, or main), found: {found}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_create_function_transform() {
+    let stmt = pg_and_generic().verified_stmt(
+        "CREATE FUNCTION f(x INT) RETURNS INT LANGUAGE plpython3u TRANSFORM FOR TYPE hstore, FOR TYPE public.ltree IMMUTABLE AS 'return x'",
+    );
+    assert_display_propagates_write_errors(&stmt, &[" TRANSFORM ", "FOR TYPE ", ", "]);
+    let Statement::CreateFunction(create) = stmt else {
+        unreachable!()
+    };
+    assert_eq!(
+        create.transform_types,
+        vec![
+            DataType::Custom(ObjectName::from(vec![Ident::new("hstore")]), vec![]),
+            DataType::Custom(
+                ObjectName::from(vec![Ident::new("public"), Ident::new("ltree")]),
+                vec![]
+            ),
+        ]
+    );
+
+    pg_and_generic().one_statement_parses_to(
+        "CREATE FUNCTION f(x INT) RETURNS INT IMMUTABLE TRANSFORM FOR TYPE int LANGUAGE plpython3u AS 'return x'",
+        "CREATE FUNCTION f(x INT) RETURNS INT LANGUAGE plpython3u TRANSFORM FOR TYPE INT IMMUTABLE AS 'return x'",
+    );
+
+    for (sql, expected) in [
+        (
+            "CREATE FUNCTION f() RETURNS INT TRANSFORM FOR TYPE a TRANSFORM FOR TYPE b AS 'x'",
+            "TRANSFORM specified more than once",
+        ),
+        (
+            "CREATE FUNCTION f() RETURNS INT TRANSFORM hstore AS 'x'",
+            "Expected: FOR, found: hstore",
+        ),
+        (
+            "CREATE FUNCTION f() RETURNS INT TRANSFORM FOR hstore AS 'x'",
+            "Expected: TYPE, found: hstore",
+        ),
+    ] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err().to_string(),
+            format!("sql parser error: {expected}"),
             "{sql}"
         );
     }

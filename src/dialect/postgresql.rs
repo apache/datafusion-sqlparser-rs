@@ -187,6 +187,7 @@ const TYPE_FUNC_NAME_KEYWORDS: &[Keyword] = &[
     Keyword::ILIKE,
     Keyword::INNER,
     Keyword::IS,
+    Keyword::ISNULL,
     Keyword::JOIN,
     Keyword::LEFT,
     Keyword::LIKE,
@@ -208,6 +209,7 @@ pub struct PostgreSqlDialect {}
 const PERIOD_PREC: u8 = 200;
 const DOUBLE_COLON_PREC: u8 = 140;
 const BRACKET_PREC: u8 = 130;
+const UNARY_PLUS_MINUS_PREC: u8 = 125;
 const COLLATE_PREC: u8 = 120;
 const AT_TZ_PREC: u8 = 110;
 const CARET_PREC: u8 = 100;
@@ -387,6 +389,7 @@ impl Dialect for PostgreSqlDialect {
             Precedence::UnaryNot => NOT_PREC,
             Precedence::And => AND_PREC,
             Precedence::Or => OR_PREC,
+            Precedence::UnaryPlusMinus => UNARY_PLUS_MINUS_PREC,
         }
     }
 
@@ -547,6 +550,12 @@ impl Dialect for PostgreSqlDialect {
     /// Postgres supports `NOTNULL` as an alias for `IS NOT NULL`
     /// See: <https://www.postgresql.org/docs/17/functions-comparison.html>
     fn supports_notnull_operator(&self) -> bool {
+        true
+    }
+
+    /// Postgres supports `ISNULL` as an alias for `IS NULL`
+    /// See: <https://www.postgresql.org/docs/current/functions-comparison.html>
+    fn supports_isnull_operator(&self) -> bool {
         true
     }
 

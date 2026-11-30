@@ -129,7 +129,7 @@ impl Dialect for SQLiteDialect {
             Precedence::DoubleColon => 50,
             Precedence::Collate => 42,
             Precedence::AtTz => 41,
-            Precedence::MulDivModOp => 40,
+            Precedence::MulDivModOp | Precedence::UnaryPlusMinus => 40,
             Precedence::PlusMinus => 30,
             Precedence::Xor => 25,
             Precedence::Ampersand => 24,
@@ -152,6 +152,10 @@ impl Dialect for SQLiteDialect {
         true
     }
 
+    fn supports_cte_materialization(&self) -> bool {
+        true
+    }
+
     fn supports_asc_desc_in_column_definition(&self) -> bool {
         true
     }
@@ -167,6 +171,12 @@ impl Dialect for SQLiteDialect {
     }
 
     fn supports_is_operator(&self) -> bool {
+        true
+    }
+
+    /// SQLite supports `ISNULL` as an alias for `IS NULL`
+    /// See: <https://www.sqlite.org/lang_expr.html>
+    fn supports_isnull_operator(&self) -> bool {
         true
     }
 
@@ -299,6 +309,7 @@ impl Dialect for SQLiteDialect {
                 | Keyword::INTERSECT
                 | Keyword::INTO
                 | Keyword::IS
+                | Keyword::ISNULL
                 | Keyword::JOIN
                 | Keyword::LIMIT
                 | Keyword::NOT

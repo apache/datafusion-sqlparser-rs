@@ -803,8 +803,10 @@ pub enum CastKind {
     ///
     /// See <https://cloud.google.com/bigquery/docs/reference/standard-sql/functions-and-operators#safe_casting>.
     SafeCast,
-    /// `<expr> :: <datatype>`
+    /// `<expr>::<datatype>`, shorthand for `CAST(<expr> AS <datatype>)`.
     DoubleColon,
+    /// `<expr>?::<datatype>`, shorthand for `TRY_CAST(<expr> AS <datatype>)`.
+    QuestionDoubleColon,
 }
 
 /// `MATCH` type for constraint references
@@ -1903,7 +1905,7 @@ impl fmt::Display for Expr {
                     "{} {}ILIKE {}{} ESCAPE {}",
                     expr,
                     if *negated { "NOT " } else { "" },
-                    if *any { "ANY" } else { "" },
+                    if *any { "ANY " } else { "" },
                     pattern,
                     ch
                 ),
@@ -2086,6 +2088,9 @@ impl fmt::Display for Expr {
                 }
                 CastKind::DoubleColon => {
                     write!(f, "{expr}::{data_type}")
+                }
+                CastKind::QuestionDoubleColon => {
+                    write!(f, "{expr}?::{data_type}")
                 }
             },
             Expr::Extract {
@@ -7116,6 +7121,8 @@ pub enum Privileges {
     All {
         /// Optional keyword from the spec, ignored in practice
         with_privileges_keyword: bool,
+        /// Optional list of columns, as in PostgreSQL `GRANT ALL (col) ON t`.
+        columns: Option<Vec<Ident>>,
     },
     /// Specific privileges (e.g. `SELECT`, `INSERT`)
     Actions(Vec<Action>),
@@ -7126,15 +7133,18 @@ impl fmt::Display for Privileges {
         match self {
             Privileges::All {
                 with_privileges_keyword,
+                columns,
             } => {
+                use crate::ast::ddl::display_option;
                 write!(
                     f,
-                    "ALL{}",
+                    "ALL{}{}",
                     if *with_privileges_keyword {
                         " PRIVILEGES"
                     } else {
                         ""
-                    }
+                    },
+                    display_option(" (", ")", &columns.as_deref().map(display_comma_separated))
                 )
             }
             Privileges::Actions(actions) => {

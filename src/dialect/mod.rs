@@ -1019,6 +1019,9 @@ pub trait Dialect: Debug + Any {
             Token::Word(w) if w.keyword == Keyword::NOTNULL && self.supports_notnull_operator() => {
                 Ok(p!(Is))
             }
+            Token::Word(w) if w.keyword == Keyword::ISNULL && self.supports_isnull_operator() => {
+                Ok(p!(Is))
+            }
             Token::Word(w) if w.keyword == Keyword::IS => Ok(p!(Is)),
             Token::Word(w) if w.keyword == Keyword::GLOBAL && self.supports_global_in() => {
                 match (
@@ -1095,9 +1098,11 @@ pub trait Dialect: Debug + Any {
             Token::Mul | Token::Div | Token::DuckIntDiv | Token::Mod | Token::StringConcat => {
                 Ok(p!(MulDivModOp))
             }
-            Token::DoubleColon | Token::ExclamationMark | Token::LBracket | Token::CaretAt => {
-                Ok(p!(DoubleColon))
-            }
+            Token::DoubleColon
+            | Token::QuestionDoubleColon
+            | Token::ExclamationMark
+            | Token::LBracket
+            | Token::CaretAt => Ok(p!(DoubleColon)),
             Token::Colon => match &parser.peek_nth_token_ref(1).token {
                 // When colon is followed by a string or a number, it's usually in MAP syntax.
                 Token::SingleQuotedString(_) | Token::Number(_, _) => Ok(self.prec_unknown()),
@@ -1158,7 +1163,7 @@ pub trait Dialect: Debug + Any {
             Precedence::DoubleColon => 50,
             Precedence::Collate => 42,
             Precedence::AtTz => 41,
-            Precedence::MulDivModOp => 40,
+            Precedence::MulDivModOp | Precedence::UnaryPlusMinus => 40,
             Precedence::PlusMinus => 30,
             Precedence::Xor => 24,
             Precedence::Ampersand => 23,
@@ -1956,6 +1961,12 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports the `x ISNULL`
+    /// operator expression.
+    fn supports_isnull_operator(&self) -> bool {
+        false
+    }
+
     /// Returns true if this dialect allows an optional `SIGNED` suffix after integer data types.
     ///
     /// Example:
@@ -2386,6 +2397,8 @@ pub enum Precedence {
     Collate,
     /// Timezone operator (e.g. `AT TIME ZONE`).
     AtTz,
+    /// Unary `+` and `-`, bounding their operand.
+    UnaryPlusMinus,
     /// Multiplication / Division / Modulo operators (`*`, `/`, `%`).
     MulDivModOp,
     /// Addition / Subtraction (`+`, `-`).

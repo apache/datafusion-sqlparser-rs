@@ -1259,6 +1259,7 @@ fn parse_alter_table_alter_column() {
                 op,
                 AlterColumnOperation::SetDataType {
                     data_type: DataType::Text,
+                    collation: None,
                     using: Some(using_expr),
                     had_set: true,
                 }
@@ -1266,6 +1267,35 @@ fn parse_alter_table_alter_column() {
         }
         _ => unreachable!(),
     }
+
+    match alter_table_op(pg().verified_stmt(
+        r#"ALTER TABLE tab ALTER COLUMN a SET DATA TYPE TEXT COLLATE pg_catalog."C" USING a::TEXT"#,
+    )) {
+        AlterTableOperation::AlterColumn {
+            op:
+                AlterColumnOperation::SetDataType {
+                    collation, using, ..
+                },
+            ..
+        } => {
+            assert_eq!(
+                collation,
+                Some(ObjectName::from(vec![
+                    Ident::new("pg_catalog"),
+                    Ident::with_quote('"', "C"),
+                ]))
+            );
+            assert_eq!(using.unwrap().to_string(), "a::TEXT");
+        }
+        _ => unreachable!(),
+    }
+    pg().verified_stmt(r#"ALTER TABLE tab ALTER COLUMN a TYPE TEXT COLLATE "C""#);
+
+    assert_eq!(
+        pg().parse_sql_statements("ALTER TABLE tab ALTER COLUMN a TYPE TEXT COLLATE")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
 }
 
 #[test]
@@ -5517,6 +5547,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5565,6 +5596,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5617,6 +5649,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5669,6 +5702,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5714,6 +5748,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5765,6 +5800,7 @@ fn parse_create_function() {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5912,6 +5948,7 @@ fn parse_create_function_c_with_module_pathname() {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -7219,6 +7256,7 @@ fn parse_create_domain() {
     let sql1 = "CREATE DOMAIN my_domain AS INTEGER CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: None,
         default: None,
@@ -7241,6 +7279,7 @@ fn parse_create_domain() {
     let sql2 = "CREATE DOMAIN my_domain AS INTEGER COLLATE \"en_US\" CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: Some(Ident::with_quote('"', "en_US")),
         default: None,
@@ -7263,6 +7302,7 @@ fn parse_create_domain() {
     let sql3 = "CREATE DOMAIN my_domain AS INTEGER DEFAULT 1 CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: None,
         default: Some(Expr::Value(test_utils::number("1").into())),
@@ -7285,6 +7325,7 @@ fn parse_create_domain() {
     let sql4 = "CREATE DOMAIN my_domain AS INTEGER COLLATE \"en_US\" DEFAULT 1 CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: Some(Ident::with_quote('"', "en_US")),
         default: Some(Expr::Value(test_utils::number("1").into())),
@@ -7307,6 +7348,7 @@ fn parse_create_domain() {
     let sql5 = "CREATE DOMAIN my_domain AS INTEGER CONSTRAINT my_constraint CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: None,
         default: None,
@@ -7325,6 +7367,26 @@ fn parse_create_domain() {
     });
 
     assert_eq!(pg().verified_stmt(sql5), expected);
+
+    let sql6 = "CREATE DOMAIN my_domain INTEGER";
+    let expected = Statement::CreateDomain(CreateDomain {
+        name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: false,
+        data_type: DataType::Integer(None),
+        collation: None,
+        default: None,
+        constraints: vec![],
+    });
+
+    assert_eq!(pg().verified_stmt(sql6), expected);
+
+    for sql in ["CREATE DOMAIN my_domain", "CREATE DOMAIN my_domain AS"] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: a data type name, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
 }
 
 #[test]
@@ -7722,6 +7784,7 @@ fn parse_trigger_related_functions() {
             inherits: None,
             partition_of: None,
             for_values: None,
+            of_type: None,
             copy_grants: false,
             enable_schema_evolution: None,
             change_tracking: None,
@@ -7788,6 +7851,7 @@ fn parse_trigger_related_functions() {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -13253,6 +13317,51 @@ fn parse_alter_table_no_inherit() {
 }
 
 #[test]
+fn parse_pg_prefix_operator_before_multiplication() {
+    for sql in ["SELECT ~ 1 * 2", "SELECT |/ 25 * 4", "SELECT # 1 * 2"] {
+        let select = pg().verified_only_select(sql);
+        let Expr::UnaryOp { expr, .. } = expr_from_projection(&select.projection[0]) else {
+            panic!("Expected prefix operator expression in {sql}")
+        };
+        assert!(
+            matches!(
+                expr.as_ref(),
+                Expr::BinaryOp {
+                    op: BinaryOperator::Multiply,
+                    ..
+                }
+            ),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_unary_plus_minus_before_pg_exponentiation() {
+    for (sql, unary_op, operand, exponent) in [
+        ("SELECT -1 ^ 0", UnaryOperator::Minus, "1", "0"),
+        ("SELECT +2 ^ 2", UnaryOperator::Plus, "2", "2"),
+    ] {
+        let select = pg().verified_only_select(sql);
+        let Expr::BinaryOp { left, op, right } = expr_from_projection(&select.projection[0]) else {
+            panic!("Expected exponentiation expression")
+        };
+        assert_eq!(*op, BinaryOperator::PGExp);
+        assert_eq!(
+            right.as_ref(),
+            &Expr::Value(number(exponent).with_empty_span())
+        );
+        assert_eq!(
+            left.as_ref(),
+            &Expr::UnaryOp {
+                op: unary_op,
+                expr: Box::new(Expr::Value(number(operand).with_empty_span())),
+            }
+        );
+    }
+}
+
+#[test]
 fn parse_create_function_cost() {
     let stmt = pg_and_generic()
         .verified_stmt("CREATE FUNCTION f() RETURNS INT LANGUAGE sql STABLE COST 2.5 RETURN 1");
@@ -13402,6 +13511,44 @@ fn parse_create_function_rows() {
 }
 
 #[test]
+fn parse_unary_minus_before_pg_at_time_zone() {
+    let select = pg().verified_only_select("SELECT -ts AT TIME ZONE 'UTC'");
+    let Expr::AtTimeZone { timestamp, .. } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected AT TIME ZONE expression")
+    };
+    assert_eq!(
+        timestamp.as_ref(),
+        &Expr::UnaryOp {
+            op: UnaryOperator::Minus,
+            expr: Box::new(Expr::Identifier(Ident::new("ts"))),
+        }
+    );
+}
+
+#[test]
+fn parse_generic_unary_minus_before_caret() {
+    let statements = Parser::parse_sql(&GenericDialect {}, "SELECT -1 ^ 0").unwrap();
+    let Statement::Query(query) = &statements[0] else {
+        panic!("Expected query")
+    };
+    let SetExpr::Select(select) = query.body.as_ref() else {
+        panic!("Expected select")
+    };
+    let Expr::BinaryOp { left, op, right } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected bitwise expression")
+    };
+    assert_eq!(*op, BinaryOperator::BitwiseXor);
+    assert_eq!(
+        left.as_ref(),
+        &Expr::UnaryOp {
+            op: UnaryOperator::Minus,
+            expr: Box::new(Expr::Value(number("1").with_empty_span())),
+        }
+    );
+    assert_eq!(right.as_ref(), &Expr::Value(number("0").with_empty_span()));
+}
+
+#[test]
 fn parse_create_function_support() {
     let stmt = pg_and_generic().verified_stmt(
         "CREATE FUNCTION f(INT) RETURNS INT LANGUAGE c IMMUTABLE STRICT SUPPORT public.f_support AS 'obj', 'f'",
@@ -13439,6 +13586,98 @@ fn parse_create_function_support() {
             "{sql}"
         );
     }
+}
+
+#[test]
+fn parse_create_table_of_type() {
+    let create_table = |sql: &str| match pg_and_generic().verified_stmt(sql) {
+        Statement::CreateTable(create_table) => create_table,
+        stmt => panic!("unexpected statement: {stmt:?}"),
+    };
+
+    let stmt = create_table("CREATE TABLE c OF t");
+    assert_eq!(stmt.of_type, Some(ObjectName::from(vec![Ident::new("t")])));
+    assert_eq!(stmt.partition_of, None);
+    assert!(stmt.columns.is_empty());
+
+    let stmt = create_table(
+        "CREATE UNLOGGED TABLE IF NOT EXISTS s.c OF s.t (a NOT NULL, b DEFAULT 1, CONSTRAINT pk PRIMARY KEY (a)) WITH (fillfactor = 70)",
+    );
+    assert_eq!(
+        stmt.of_type,
+        Some(ObjectName::from(vec![Ident::new("s"), Ident::new("t")]))
+    );
+    assert_eq!(
+        stmt.columns,
+        vec![
+            ColumnDef {
+                name: Ident::new("a"),
+                data_type: DataType::Unspecified,
+                options: vec![ColumnOptionDef {
+                    name: None,
+                    option: ColumnOption::NotNull,
+                }],
+            },
+            ColumnDef {
+                name: Ident::new("b"),
+                data_type: DataType::Unspecified,
+                options: vec![ColumnOptionDef {
+                    name: None,
+                    option: ColumnOption::Default(Expr::value(number("1"))),
+                }],
+            },
+        ]
+    );
+    assert_eq!(stmt.constraints.len(), 1);
+
+    pg_and_generic().verified_stmt(
+        "CREATE TEMPORARY TABLE c OF t (CONSTRAINT positive CHECK (a > 0)) ON COMMIT DROP",
+    );
+    pg_and_generic().verified_stmt("CREATE TABLE c OF t PARTITION BY RANGE(a)");
+    pg_and_generic().one_statement_parses_to(
+        "CREATE TABLE c OF t (a WITH OPTIONS NOT NULL, b WITH OPTIONS)",
+        "CREATE TABLE c OF t (a NOT NULL, b)",
+    );
+
+    let Statement::CreateTable(stmt) = Parser::new(&PostgreSqlDialect {})
+        .try_with_sql("CREATE TABLE c OF public.t")
+        .unwrap()
+        .parse_statement()
+        .unwrap()
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        stmt.span(),
+        Span::new(Location::new(1, 14), Location::new(1, 27))
+    );
+
+    for (sql, expected) in [
+        ("CREATE TABLE c OF", "Expected: identifier, found: EOF"),
+        (
+            "CREATE TABLE c OF t (a INT)",
+            "Expected: ',' or ')' after column definition, found: INT",
+        ),
+        (
+            "CREATE TABLE c (a INT) OF t",
+            "Expected: end of statement, found: OF",
+        ),
+    ] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(sql)
+                .unwrap_err()
+                .to_string(),
+            format!("sql parser error: {expected}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn display_create_table_of_type_propagates_write_errors() {
+    let stmt = pg_and_generic().verified_stmt("CREATE TABLE c OF t");
+    assert_display_propagates_write_errors(&stmt, &[" OF "]);
 }
 
 #[test]
@@ -14349,6 +14588,169 @@ fn parse_alter_index_attach_partition() {
         (
             "ALTER INDEX i DETACH PARTITION p",
             "Expected: RENAME or ATTACH PARTITION after ALTER INDEX, found: DETACH",
+        ),
+    ] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err().to_string(),
+            format!("sql parser error: {expected}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_create_table_generated_column_mode() {
+    for (sql, expected_mode) in [
+        (
+            "CREATE TABLE t (a INT, b INT GENERATED ALWAYS AS (a * 2) VIRTUAL)",
+            Some(GeneratedExpressionMode::Virtual),
+        ),
+        (
+            "CREATE TABLE t (a INT, b INT GENERATED ALWAYS AS (a * 2) STORED)",
+            Some(GeneratedExpressionMode::Stored),
+        ),
+        (
+            "CREATE TABLE t (a INT, b INT GENERATED ALWAYS AS (a * 2))",
+            None,
+        ),
+    ] {
+        let Statement::CreateTable(create) = pg_and_generic().verified_stmt(sql) else {
+            unreachable!()
+        };
+        let ColumnOption::Generated {
+            generation_expr_mode,
+            ..
+        } = &create.columns[1].options[0].option
+        else {
+            unreachable!()
+        };
+        assert_eq!(generation_expr_mode, &expected_mode, "{sql}");
+    }
+
+    pg_and_generic()
+        .verified_stmt("CREATE TABLE t (a TEXT, b TEXT GENERATED ALWAYS AS (a || 'x') NOT NULL)");
+
+    assert_eq!(
+        pg().parse_sql_statements(
+            "CREATE TABLE t (a INT, b INT GENERATED ALWAYS AS (a) VIRTUAL STORED)"
+        )
+        .unwrap_err()
+        .to_string(),
+        "sql parser error: Expected: ',' or ')' after column definition, found: STORED"
+    );
+}
+
+#[test]
+fn parse_alter_table_set_schema() {
+    let Statement::AlterTable(alter) =
+        pg_and_generic().verified_stmt("ALTER TABLE IF EXISTS public.p SET SCHEMA o")
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        alter.operations,
+        vec![AlterTableOperation::SetSchema {
+            schema_name: ObjectName::from(vec![Ident::new("o")]),
+        }]
+    );
+
+    let Statement::AlterTable(alter) = Parser::new(&PostgreSqlDialect {})
+        .try_with_sql("ALTER TABLE p SET SCHEMA o")
+        .unwrap()
+        .parse_statement()
+        .unwrap()
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        alter.operations[0].span(),
+        Span::new(Location::new(1, 26), Location::new(1, 27))
+    );
+
+    pg_and_generic().verified_stmt("ALTER FOREIGN TABLE ft SET SCHEMA o");
+
+    assert_eq!(
+        pg().parse_sql_statements("ALTER TABLE p SET SCHEMA")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: identifier, found: EOF"
+    );
+}
+
+#[test]
+fn parse_alter_column_set_storage() {
+    for (input, output, storage) in [
+        ("PLAIN", "plain", UserDefinedTypeStorage::Plain),
+        ("EXTERNAL", "external", UserDefinedTypeStorage::External),
+        ("EXTENDED", "extended", UserDefinedTypeStorage::Extended),
+        ("MAIN", "main", UserDefinedTypeStorage::Main),
+    ] {
+        let statement = pg_and_generic().one_statement_parses_to(
+            &format!("ALTER TABLE t ALTER COLUMN b SET STORAGE {input}"),
+            &format!("ALTER TABLE t ALTER COLUMN b SET STORAGE {output}"),
+        );
+
+        let Statement::AlterTable(AlterTable { operations, .. }) = statement else {
+            panic!("expected ALTER TABLE, got {statement:?}")
+        };
+        assert_eq!(
+            operations,
+            vec![AlterTableOperation::AlterColumn {
+                column_name: Ident::new("b"),
+                op: AlterColumnOperation::SetStorage { storage }
+            }]
+        )
+    }
+
+    for (sql, found) in [
+        ("ALTER TABLE t ALTER COLUMN b SET STORAGE", "EOF"),
+        ("ALTER TABLE t ALTER COLUMN b SET STORAGE fast", "fast"),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql).unwrap_err().to_string(),
+            format!("sql parser error: Expected: storage value (plain, external, extended, or main), found: {found}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_create_function_transform() {
+    let stmt = pg_and_generic().verified_stmt(
+        "CREATE FUNCTION f(x INT) RETURNS INT LANGUAGE plpython3u TRANSFORM FOR TYPE hstore, FOR TYPE public.ltree IMMUTABLE AS 'return x'",
+    );
+    assert_display_propagates_write_errors(&stmt, &[" TRANSFORM ", "FOR TYPE ", ", "]);
+    let Statement::CreateFunction(create) = stmt else {
+        unreachable!()
+    };
+    assert_eq!(
+        create.transform_types,
+        vec![
+            DataType::Custom(ObjectName::from(vec![Ident::new("hstore")]), vec![]),
+            DataType::Custom(
+                ObjectName::from(vec![Ident::new("public"), Ident::new("ltree")]),
+                vec![]
+            ),
+        ]
+    );
+
+    pg_and_generic().one_statement_parses_to(
+        "CREATE FUNCTION f(x INT) RETURNS INT IMMUTABLE TRANSFORM FOR TYPE int LANGUAGE plpython3u AS 'return x'",
+        "CREATE FUNCTION f(x INT) RETURNS INT LANGUAGE plpython3u TRANSFORM FOR TYPE INT IMMUTABLE AS 'return x'",
+    );
+
+    for (sql, expected) in [
+        (
+            "CREATE FUNCTION f() RETURNS INT TRANSFORM FOR TYPE a TRANSFORM FOR TYPE b AS 'x'",
+            "TRANSFORM specified more than once",
+        ),
+        (
+            "CREATE FUNCTION f() RETURNS INT TRANSFORM hstore AS 'x'",
+            "Expected: FOR, found: hstore",
+        ),
+        (
+            "CREATE FUNCTION f() RETURNS INT TRANSFORM FOR hstore AS 'x'",
+            "Expected: TYPE, found: hstore",
         ),
     ] {
         assert_eq!(

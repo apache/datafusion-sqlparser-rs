@@ -572,6 +572,13 @@ pub enum AlterTableOperation {
         /// Parent table to remove.
         parent: ObjectName,
     },
+    /// `SET SCHEMA <new_schema>`
+    ///
+    /// Note: this is PostgreSQL-specific <https://www.postgresql.org/docs/current/sql-altertable.html>
+    SetSchema {
+        /// Target schema name.
+        schema_name: ObjectName,
+    },
     /// Arbitrary parenthesized `SET` options.
     ///
     /// Example:
@@ -1176,6 +1183,9 @@ impl fmt::Display for AlterTableOperation {
             }
             AlterTableOperation::Inherit { parent } => write!(f, "INHERIT {parent}"),
             AlterTableOperation::NoInherit { parent } => write!(f, "NO INHERIT {parent}"),
+            AlterTableOperation::SetSchema { schema_name } => {
+                write!(f, "SET SCHEMA {schema_name}")
+            }
             AlterTableOperation::SetOptionsParens { options } => {
                 write!(f, "SET ({})", display_comma_separated(options))
             }
@@ -1422,10 +1432,12 @@ pub enum AlterColumnOperation {
     },
     /// `DROP DEFAULT`
     DropDefault,
-    /// `[SET DATA] TYPE <data_type> [USING <expr>]`
+    /// `[SET DATA] TYPE <data_type> [COLLATE <collation>] [USING <expr>]`
     SetDataType {
         /// Target data type for the column.
         data_type: DataType,
+        /// Optional `COLLATE <collation>` clause.
+        collation: Option<ObjectName>,
         /// PostgreSQL-specific `USING <expr>` expression for conversion.
         using: Option<Expr>,
         /// Set to true if the statement includes the `SET DATA TYPE` keywords.
@@ -1448,6 +1460,13 @@ pub enum AlterColumnOperation {
     DropExpression {
         /// Whether `IF EXISTS` was specified.
         if_exists: bool,
+    },
+    /// `SET STORAGE { PLAIN | EXTERNAL | EXTENDED | MAIN }`
+    ///
+    /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-altertable.html)
+    SetStorage {
+        /// The type of storage.
+        storage: UserDefinedTypeStorage,
     },
     /// `OPTIONS ( [ ADD | SET | DROP ] option ['value'] [, ...] )`, changing the
     /// options of a foreign table column.
@@ -1472,6 +1491,7 @@ impl fmt::Display for AlterColumnOperation {
             }
             AlterColumnOperation::SetDataType {
                 data_type,
+                collation,
                 using,
                 had_set,
             } => {
@@ -1479,6 +1499,9 @@ impl fmt::Display for AlterColumnOperation {
                     write!(f, "SET DATA ")?;
                 }
                 write!(f, "TYPE {data_type}")?;
+                if let Some(collation) = collation {
+                    write!(f, " COLLATE {collation}")?;
+                }
                 if let Some(expr) = using {
                     write!(f, " USING {expr}")?;
                 }
@@ -1512,6 +1535,9 @@ impl fmt::Display for AlterColumnOperation {
                     write!(f, " IF EXISTS")?;
                 }
                 Ok(())
+            }
+            AlterColumnOperation::SetStorage { storage } => {
+                write!(f, "SET STORAGE {storage}")
             }
             AlterColumnOperation::GenericOptions { options } => {
                 write!(f, "OPTIONS ({})", display_comma_separated(options))
@@ -1674,7 +1700,7 @@ impl fmt::Display for IndexOption {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Self::Using(index_type) => write!(f, "USING {index_type}"),
-            Self::Comment(s) => write!(f, "COMMENT '{s}'"),
+            Self::Comment(s) => write!(f, "COMMENT '{}'", escape_single_quote_string(s)),
         }
     }
 }
@@ -3316,6 +3342,9 @@ pub struct CreateTable {
     /// PostgreSQL partition bound specification for PARTITION OF.
     /// <https://www.postgresql.org/docs/current/sql-createtable.html>
     pub for_values: Option<ForValues>,
+    /// PostgreSQL `OF type_name` clause of a typed table, naming its composite type.
+    /// <https://www.postgresql.org/docs/current/sql-createtable.html>
+    pub of_type: Option<ObjectName>,
     /// Snowflake "COPY GRANTS" clause
     /// <https://docs.snowflake.com/en/sql-reference/sql/create-table>
     pub copy_grants: bool,
@@ -3450,6 +3479,9 @@ impl fmt::Display for CreateTable {
         if let Some(partition_of) = &self.partition_of {
             write!(f, " PARTITION OF {partition_of}")?;
         }
+        if let Some(of_type) = &self.of_type {
+            write!(f, " OF {of_type}")?;
+        }
         if let Some(on_cluster) = &self.on_cluster {
             write!(f, " ON CLUSTER {on_cluster}")?;
         }
@@ -3468,6 +3500,7 @@ impl fmt::Display for CreateTable {
             && self.like.is_none()
             && self.clone.is_none()
             && self.partition_of.is_none()
+            && self.of_type.is_none()
         {
             // PostgreSQL allows `CREATE TABLE t ();`, but requires empty parens
             f.write_str(" ()")?;
@@ -3902,6 +3935,8 @@ impl fmt::Display for DistStyle {
 pub struct CreateDomain {
     /// The name of the domain to be created.
     pub name: ObjectName,
+    /// Whether the `AS` keyword was present in the original syntax.
+    pub as_keyword: bool,
     /// The data type of the domain.
     pub data_type: DataType,
     /// The collation of the domain.
@@ -3914,12 +3949,11 @@ pub struct CreateDomain {
 
 impl fmt::Display for CreateDomain {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(
-            f,
-            "CREATE DOMAIN {name} AS {data_type}",
-            name = self.name,
-            data_type = self.data_type
-        )?;
+        write!(f, "CREATE DOMAIN {name}", name = self.name)?;
+        if self.as_keyword {
+            write!(f, " AS")?;
+        }
+        write!(f, " {data_type}", data_type = self.data_type)?;
         if let Some(collation) = &self.collation {
             write!(f, " COLLATE {collation}")?;
         }
@@ -4010,6 +4044,10 @@ pub struct CreateFunction {
     ///
     /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-createfunction.html)
     pub window: bool,
+    /// Types listed in `TRANSFORM { FOR TYPE type_name } [, ...]`
+    ///
+    /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-createfunction.html)
+    pub transform_types: Vec<DataType>,
     /// `COST execution_cost`
     ///
     /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-createfunction.html)
@@ -4082,6 +4120,15 @@ impl fmt::Display for CreateFunction {
         }
         if let Some(language) = &self.language {
             write!(f, " LANGUAGE {language}")?;
+        }
+        if !self.transform_types.is_empty() {
+            write!(f, " TRANSFORM ")?;
+            for (i, transform_type) in self.transform_types.iter().enumerate() {
+                if i > 0 {
+                    write!(f, ", ")?;
+                }
+                write!(f, "FOR TYPE {transform_type}")?;
+            }
         }
         if self.window {
             write!(f, " WINDOW")?;

@@ -243,16 +243,18 @@ impl Spanned for SetExpr {
 impl Spanned for Values {
     fn span(&self) -> Span {
         let Values {
+            values_token,
             explicit_row: _, // bool,
             value_keyword: _,
             rows,
         } = self;
 
-        match &rows[..] {
+        let rows_span = match &rows[..] {
             [] => Span::empty(),
             [f] => f.span(),
             [f, .., l] => f.span().union(&l.span()),
-        }
+        };
+        values_token.0.span.union(&rows_span)
     }
 }
 
@@ -3057,6 +3059,47 @@ pub mod tests {
     }
 
     #[test]
+    fn test_values_span() {
+        let sql = "VALUES (1), (2)";
+        let mut test = SpanTest::new(&GenericDialect, sql);
+        let query = test.0.parse_query().unwrap();
+        let SetExpr::Values(values) = query.body.as_ref() else {
+            panic!("expected VALUES");
+        };
+        assert_eq!(test.get_source(values.span()), sql);
+    }
+
+    #[test]
+    fn test_parse_values_without_keyword() {
+        let mut test = SpanTest::new(&GenericDialect, "SELECT (1), (2)");
+        assert!(test.0.parse_keyword(crate::keywords::Keyword::SELECT));
+        let values = test.0.parse_values(false, false).unwrap();
+        assert_eq!(test.get_source(values.span()), "(1), (2)");
+    }
+
+    #[cfg(feature = "json_example")]
+    #[test]
+    fn test_values_span_json_compatibility() {
+        let sql = "VALUES (1), (2)";
+        let mut test = SpanTest::new(&GenericDialect, sql);
+        let query = test.0.parse_query().unwrap();
+        let SetExpr::Values(values) = query.body.as_ref() else {
+            panic!("expected VALUES");
+        };
+        let old_json = serde_json::json!({
+            "explicit_row": values.explicit_row,
+            "value_keyword": values.value_keyword,
+            "rows": values.rows,
+        });
+        let old_values: Values = serde_json::from_value(old_json).unwrap();
+        assert_eq!(&old_values, values);
+        assert_eq!(test.get_source(old_values.span()), "(1), (2)");
+        let json = serde_json::to_value(values).unwrap();
+        let round_trip: Values = serde_json::from_value(json).unwrap();
+        assert_eq!(test.get_source(round_trip.span()), sql);
+    }
+
+    #[test]
     fn test_placeholder_span() {
         let sql = "\nSELECT\n  :fooBar";
         let r = Parser::parse_sql(&GenericDialect, sql).unwrap();
@@ -3282,6 +3325,7 @@ SETTINGS update_parallel_mode = 'auto'"#;
         if let MergeAction::Insert(MergeInsertExpr {
             insert_token,
             kind_token,
+            kind: MergeInsertKind::Values(values),
             ..
         }) = &clauses[0].action
         {
@@ -3293,6 +3337,7 @@ SETTINGS update_parallel_mode = 'auto'"#;
                 kind_token.0.span,
                 Span::new(Location::new(9, 16), Location::new(9, 22))
             );
+            assert_eq!(values.span(), Span::new((9, 16).into(), (9, 66).into()));
         } else {
             panic!("not a MERGE INSERT clause");
         }

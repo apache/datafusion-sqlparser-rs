@@ -6832,7 +6832,8 @@ fn test_simple_postgres_insert_with_alias() {
                     rows: vec![Parens::with_empty_span(vec![
                         Expr::Identifier(Ident::new("DEFAULT")),
                         Expr::Value((Value::Number("123".to_string(), false)).with_empty_span())
-                    ])]
+                    ])],
+                    values_token: AttachedToken::empty(),
                 })),
                 order_by: None,
                 limit_clause: None,
@@ -6917,7 +6918,8 @@ fn test_simple_postgres_insert_with_alias() {
                             (Value::Number(bigdecimal::BigDecimal::new(123.into(), 0), false))
                                 .with_empty_span()
                         )
-                    ])]
+                    ])],
+                    values_token: AttachedToken::empty(),
                 })),
                 order_by: None,
                 limit_clause: None,
@@ -7000,7 +7002,8 @@ fn test_simple_insert_with_quoted_alias() {
                         Expr::Value(
                             (Value::SingleQuotedString("0123".to_string())).with_empty_span()
                         )
-                    ])]
+                    ])],
+                    values_token: AttachedToken::empty(),
                 })),
                 order_by: None,
                 limit_clause: None,

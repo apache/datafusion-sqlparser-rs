@@ -196,6 +196,7 @@ fn test_values_clause() {
                 Expr::value(number("2")),
             ]),
         ],
+        values_token: AttachedToken::empty(),
     };
 
     let query = databricks().verified_query(r#"VALUES ("one", 1), ('two', 2)"#);
@@ -796,4 +797,20 @@ fn parse_databricks_collated_data_types() {
             "Expected: >, found: COLLATE".to_string()
         ))
     );
+}
+
+#[test]
+fn test_databricks_from_values_span() {
+    let sql = "SELECT * FROM VALUES (1), (2)";
+    let query = databricks()
+        .run_parser_method(sql, |p| p.parse_query())
+        .unwrap();
+    let select = query.body.as_select().expect("expected SELECT");
+    let TableFactor::Derived { subquery, .. } = &select.from[0].relation else {
+        panic!("expected derived table");
+    };
+    let SetExpr::Values(values) = subquery.body.as_ref() else {
+        panic!("expected VALUES subquery");
+    };
+    assert_eq!(values.span(), Span::new((1, 15).into(), (1, 30).into()));
 }

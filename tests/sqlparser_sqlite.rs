@@ -2192,3 +2192,40 @@ fn parse_create_virtual_table_module_arguments_unbalanced_err() {
         );
     }
 }
+
+#[test]
+fn parse_hex_integer_literals() {
+    let sql = "SELECT 0x1F, 0X1f, 0xFF_FF";
+    let canonical = if cfg!(feature = "bigdecimal") {
+        "SELECT 31, 31, 65535"
+    } else {
+        sql
+    };
+    let select = sqlite().verified_only_select_with_canonical(sql, canonical);
+    for item in &select.projection {
+        assert!(
+            matches!(
+                item,
+                UnnamedExpr(Expr::Value(ValueWithSpan {
+                    value: Value::Number(_, false),
+                    ..
+                }))
+            ),
+            "{item:?}"
+        );
+    }
+
+    assert_eq!(
+        expr_from_projection(&sqlite().verified_only_select("SELECT X'1F'").projection[0]),
+        &Expr::Value(Value::HexStringLiteral("1F".to_string()).with_empty_span())
+    );
+
+    for (sql, message) in [
+        ("SELECT 0x", "Expected a hexadecimal digit after '0x'"),
+        ("SELECT 0Xg", "Expected a hexadecimal digit after '0X'"),
+        ("SELECT 0x1_", "Unexpected character '_'"),
+    ] {
+        let err = sqlite().parse_sql_statements(sql).unwrap_err().to_string();
+        assert!(err.contains(message), "{sql}: {err}");
+    }
+}

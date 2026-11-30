@@ -2220,6 +2220,16 @@ fn parse_hex_integer_literals() {
         &Expr::Value(Value::HexStringLiteral("1F".to_string()).with_empty_span())
     );
 
+    for (sql, word) in [("0o17", "o17"), ("0b101", "b101")] {
+        sqlite().tokenizes_to(
+            sql,
+            vec![
+                Token::Number("0".to_string(), false),
+                Token::make_word(word, None),
+            ],
+        );
+    }
+
     for (sql, message) in [
         ("SELECT 0x", "Expected a hexadecimal digit after '0x'"),
         ("SELECT 0Xg", "Expected a hexadecimal digit after '0X'"),

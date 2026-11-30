@@ -2192,3 +2192,41 @@ fn parse_create_virtual_table_module_arguments_unbalanced_err() {
         );
     }
 }
+
+#[test]
+fn parse_prefix_operator_before_collate() {
+    for (sql, expected_op) in [
+        ("SELECT -(-1) COLLATE BINARY", UnaryOperator::Minus),
+        ("SELECT +x COLLATE NOCASE", UnaryOperator::Plus),
+        ("SELECT ~ x COLLATE NOCASE", UnaryOperator::BitwiseNot),
+    ] {
+        let select = sqlite().verified_only_select(sql);
+        let Expr::Collate { expr, .. } = expr_from_projection(only(&select.projection)) else {
+            panic!("Expected COLLATE expression in {sql}")
+        };
+        assert!(
+            matches!(expr.as_ref(), Expr::UnaryOp { op, .. } if *op == expected_op),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_bitwise_not_before_multiplication() {
+    let select = sqlite().verified_only_select("SELECT ~ 1 * 2");
+    let Expr::BinaryOp {
+        left,
+        op: BinaryOperator::Multiply,
+        ..
+    } = expr_from_projection(only(&select.projection))
+    else {
+        panic!("Expected multiplication")
+    };
+    assert!(matches!(
+        left.as_ref(),
+        Expr::UnaryOp {
+            op: UnaryOperator::BitwiseNot,
+            ..
+        }
+    ));
+}

@@ -14760,3 +14760,28 @@ fn parse_create_function_transform() {
         );
     }
 }
+
+#[test]
+fn parse_prefix_operator_and_collate() {
+    let select = pg().verified_only_select(r#"SELECT -x COLLATE "C""#);
+    let Expr::Collate { expr, .. } = expr_from_projection(only(&select.projection)) else {
+        panic!("Expected COLLATE expression")
+    };
+    assert!(matches!(
+        expr.as_ref(),
+        Expr::UnaryOp {
+            op: UnaryOperator::Minus,
+            ..
+        }
+    ));
+
+    let select = pg().verified_only_select(r#"SELECT ~ x COLLATE "C""#);
+    let Expr::UnaryOp {
+        op: UnaryOperator::BitwiseNot,
+        expr,
+    } = expr_from_projection(only(&select.projection))
+    else {
+        panic!("Expected prefix operator expression")
+    };
+    assert!(matches!(expr.as_ref(), Expr::Collate { .. }));
+}

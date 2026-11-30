@@ -14877,27 +14877,35 @@ fn parse_create_function_transform() {
 
 #[test]
 fn parse_fetch_optional_direction_and_position() {
-    pg_and_generic().one_statement_parses_to("FETCH c", "FETCH NEXT FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH FROM c", "FETCH NEXT FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH IN c", "FETCH NEXT IN c");
-    pg_and_generic().one_statement_parses_to("FETCH NEXT c", "FETCH NEXT FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH PRIOR c", "FETCH PRIOR FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH FIRST c", "FETCH FIRST FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH LAST c", "FETCH LAST FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH ALL c", "FETCH ALL FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH 5 c", "FETCH 5 FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH FORWARD c", "FETCH FORWARD FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH FORWARD ALL c", "FETCH FORWARD ALL FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH BACKWARD c", "FETCH BACKWARD FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH BACKWARD 5 c", "FETCH BACKWARD 5 FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH BACKWARD ALL c", "FETCH BACKWARD ALL FROM c");
-    pg_and_generic().one_statement_parses_to(
-        "FETCH c INTO \"new_table\"",
-        "FETCH NEXT FROM c INTO \"new_table\"",
-    );
-    pg_and_generic().verified_stmt("FETCH FORWARD FROM c");
-    pg_and_generic().verified_stmt("FETCH BACKWARD IN c");
-    pg_and_generic().verified_stmt("FETCH $1 FROM c");
+    for (sql, canonical) in [
+        ("FETCH c", "FETCH NEXT FROM c"),
+        ("FETCH FROM c", "FETCH NEXT FROM c"),
+        ("FETCH IN c", "FETCH NEXT IN c"),
+        ("FETCH NEXT c", "FETCH NEXT FROM c"),
+        ("FETCH PRIOR c", "FETCH PRIOR FROM c"),
+        ("FETCH FIRST c", "FETCH FIRST FROM c"),
+        ("FETCH LAST c", "FETCH LAST FROM c"),
+        ("FETCH ALL c", "FETCH ALL FROM c"),
+        ("FETCH 5 c", "FETCH 5 FROM c"),
+        ("FETCH FORWARD c", "FETCH FORWARD FROM c"),
+        ("FETCH FORWARD ALL c", "FETCH FORWARD ALL FROM c"),
+        ("FETCH BACKWARD c", "FETCH BACKWARD FROM c"),
+        ("FETCH BACKWARD 5 c", "FETCH BACKWARD 5 FROM c"),
+        ("FETCH BACKWARD ALL c", "FETCH BACKWARD ALL FROM c"),
+        (
+            "FETCH c INTO \"new_table\"",
+            "FETCH NEXT FROM c INTO \"new_table\"",
+        ),
+    ] {
+        pg_and_generic().one_statement_parses_to(sql, canonical);
+    }
+    for sql in [
+        "FETCH FORWARD FROM c",
+        "FETCH BACKWARD IN c",
+        "FETCH $1 FROM c",
+    ] {
+        pg_and_generic().verified_stmt(sql);
+    }
 
     // Unreserved direction keywords are valid bare cursor names.
     for kw in [
@@ -14908,48 +14916,55 @@ fn parse_fetch_optional_direction_and_position() {
         pg_and_generic()
             .one_statement_parses_to(&format!("FETCH {kw};"), &format!("FETCH NEXT FROM {kw}"));
     }
-    pg_and_generic().one_statement_parses_to("FETCH NEXT INTO t", "FETCH NEXT FROM NEXT INTO t");
-    pg_and_generic().one_statement_parses_to("FETCH NEXT NEXT", "FETCH NEXT FROM NEXT");
-    pg_and_generic().one_statement_parses_to("FETCH FORWARD NEXT", "FETCH FORWARD FROM NEXT");
+    for (sql, canonical) in [
+        ("FETCH NEXT INTO t", "FETCH NEXT FROM NEXT INTO t"),
+        ("FETCH NEXT NEXT", "FETCH NEXT FROM NEXT"),
+        ("FETCH FORWARD NEXT", "FETCH FORWARD FROM NEXT"),
+    ] {
+        pg_and_generic().one_statement_parses_to(sql, canonical);
+    }
 
     match pg_and_generic().verified_stmt("FETCH NEXT FROM \"C\"") {
         Statement::Fetch { name, .. } => assert_eq!(name, Ident::with_quote('"', "C")),
         stmt => panic!("Expected Fetch, got: {stmt:?}"),
     }
 
-    for sql in [
-        "FETCH",
-        "FETCH FROM",
-        "FETCH IN",
-        "FETCH ALL",
-        "FETCH FORWARD ALL",
-        "FETCH BACKWARD ALL",
+    for (sql, expected) in [
+        ("FETCH", "Expected: identifier, found: EOF"),
+        ("FETCH FROM", "Expected: identifier, found: EOF"),
+        ("FETCH IN", "Expected: identifier, found: EOF"),
+        ("FETCH ALL", "Expected: identifier, found: EOF"),
+        ("FETCH FORWARD ALL", "Expected: identifier, found: EOF"),
+        ("FETCH BACKWARD ALL", "Expected: identifier, found: EOF"),
+        ("FETCH ABSOLUTE c", "Expected: a concrete value, found: c"),
     ] {
         assert_eq!(
-            pg().parse_sql_statements(sql).unwrap_err().to_string(),
-            "sql parser error: Expected: identifier, found: EOF",
+            pg_and_generic().parse_sql_statements(sql),
+            Err(ParserError::ParserError(expected.to_string())),
             "{sql}"
         );
     }
-    assert_eq!(
-        pg().parse_sql_statements("FETCH ABSOLUTE c")
-            .unwrap_err()
-            .to_string(),
-        "sql parser error: Expected: a concrete value, found: c"
-    );
 }
 
 #[test]
 fn parse_fetch_signed_count() {
-    pg_and_generic().verified_stmt("FETCH -1 FROM c");
-    pg_and_generic().verified_stmt("FETCH ABSOLUTE -1 FROM c");
-    pg_and_generic().verified_stmt("FETCH RELATIVE -5 IN c");
-    pg_and_generic().verified_stmt("FETCH FORWARD -5 FROM c");
-    pg_and_generic().verified_stmt("FETCH BACKWARD -5 FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH +5 FROM c", "FETCH 5 FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH -1 c", "FETCH -1 FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH - 5 FROM c", "FETCH -5 FROM c");
-    pg_and_generic().one_statement_parses_to("FETCH + 5 c", "FETCH 5 FROM c");
+    for sql in [
+        "FETCH -1 FROM c",
+        "FETCH ABSOLUTE -1 FROM c",
+        "FETCH RELATIVE -5 IN c",
+        "FETCH FORWARD -5 FROM c",
+        "FETCH BACKWARD -5 FROM c",
+    ] {
+        pg_and_generic().verified_stmt(sql);
+    }
+    for (sql, canonical) in [
+        ("FETCH +5 FROM c", "FETCH 5 FROM c"),
+        ("FETCH -1 c", "FETCH -1 FROM c"),
+        ("FETCH - 5 FROM c", "FETCH -5 FROM c"),
+        ("FETCH + 5 c", "FETCH 5 FROM c"),
+    ] {
+        pg_and_generic().one_statement_parses_to(sql, canonical);
+    }
 
     match pg_and_generic().verified_stmt("FETCH RELATIVE -5 FROM c") {
         Statement::Fetch {
@@ -14959,16 +14974,14 @@ fn parse_fetch_signed_count() {
         stmt => panic!("Expected Fetch, got: {stmt:?}"),
     }
 
-    assert_eq!(
-        pg().parse_sql_statements("FETCH - FROM c")
-            .unwrap_err()
-            .to_string(),
-        "sql parser error: Expected: a concrete value, found: FROM"
-    );
-    assert_eq!(
-        pg().parse_sql_statements("FETCH -$1 FROM c")
-            .unwrap_err()
-            .to_string(),
-        "sql parser error: Expected: literal number, found: $1"
-    );
+    for (sql, expected) in [
+        ("FETCH - FROM c", "Expected: a concrete value, found: FROM"),
+        ("FETCH -$1 FROM c", "Expected: literal number, found: $1"),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql),
+            Err(ParserError::ParserError(expected.to_string())),
+            "{sql}"
+        );
+    }
 }

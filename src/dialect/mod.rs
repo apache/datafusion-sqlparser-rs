@@ -1164,7 +1164,7 @@ pub trait Dialect: Debug + Any {
             Precedence::Collate => 42,
             Precedence::AtTz => 41,
             Precedence::MulDivModOp | Precedence::UnaryPlusMinus => 40,
-            Precedence::PlusMinus => 30,
+            Precedence::PlusMinus | Precedence::UnaryBitwiseNot => 30,
             Precedence::Xor => 24,
             Precedence::Ampersand => 23,
             Precedence::Caret => 22,
@@ -2403,6 +2403,8 @@ pub enum Precedence {
     MulDivModOp,
     /// Addition / Subtraction (`+`, `-`).
     PlusMinus,
+    /// Unary `~`, bounding its operand.
+    UnaryBitwiseNot,
     /// Bitwise `XOR` operator (`^`).
     Xor,
     /// Bitwise `AND` operator (`&`).

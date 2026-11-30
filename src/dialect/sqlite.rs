@@ -127,9 +127,11 @@ impl Dialect for SQLiteDialect {
         match prec {
             Precedence::Period => 100,
             Precedence::DoubleColon => 50,
+            // `parse.y` ranks the prefix operators above `COLLATE`
+            Precedence::UnaryPlusMinus | Precedence::UnaryBitwiseNot => 43,
             Precedence::Collate => 42,
             Precedence::AtTz => 41,
-            Precedence::MulDivModOp | Precedence::UnaryPlusMinus => 40,
+            Precedence::MulDivModOp => 40,
             Precedence::PlusMinus => 30,
             Precedence::Xor => 25,
             Precedence::Ampersand => 24,

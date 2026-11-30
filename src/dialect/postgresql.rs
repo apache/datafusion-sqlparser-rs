@@ -371,7 +371,7 @@ impl Dialect for PostgreSqlDialect {
             Precedence::Collate => COLLATE_PREC,
             Precedence::AtTz => AT_TZ_PREC,
             Precedence::MulDivModOp => MUL_DIV_MOD_OP_PREC,
-            Precedence::PlusMinus => PLUS_MINUS_PREC,
+            Precedence::PlusMinus | Precedence::UnaryBitwiseNot => PLUS_MINUS_PREC,
             Precedence::Xor => XOR_PREC,
             Precedence::Ampersand => PG_OTHER_PREC,
             Precedence::Caret => CARET_PREC,

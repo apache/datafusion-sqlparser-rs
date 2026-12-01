@@ -2239,7 +2239,7 @@ fn parse_pg_other_operator_precedence() {
         all_dialects().verified_expr("t.a -> 'k' = b")
     );
 
-    // `LIKE` sits below `=` in the precedence table, so cover that boundary too.
+    // `->` also binds tighter than `LIKE`.
     assert_eq!(
         Expr::Like {
             negated: false,

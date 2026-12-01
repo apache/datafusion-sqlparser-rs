@@ -2244,6 +2244,12 @@ fn parse_like_glob_match_regexp_group_with_equality() {
         pattern: Box::new(pattern),
         escape_char: escape_char.map(Box::new),
     };
+    let not_regexp = |expr: Expr, pattern: Expr| Expr::RLike {
+        negated: true,
+        expr: Box::new(expr),
+        pattern: Box::new(pattern),
+        regexp: true,
+    };
     use BinaryOperator::{Eq, Glob, Lt, Match, NotEq, Regexp};
 
     for (sql, expected) in [
@@ -2266,6 +2272,28 @@ fn parse_like_glob_match_regexp_group_with_equality() {
         (
             "a LIKE b ESCAPE c = d",
             binary(like(false, id("a"), id("b"), Some(id("c"))), Eq, id("d")),
+        ),
+        (
+            "a NOT LIKE b ESCAPE c <> d",
+            binary(like(true, id("a"), id("b"), Some(id("c"))), NotEq, id("d")),
+        ),
+        (
+            "a LIKE b IN (c)",
+            Expr::In {
+                expr: Box::new(like(false, id("a"), id("b"), None)),
+                target: InTarget::List(vec![id("c")]),
+                negated: false,
+                global: false,
+            },
+        ),
+        (
+            "a LIKE b BETWEEN c AND d",
+            Expr::Between {
+                expr: Box::new(like(false, id("a"), id("b"), None)),
+                negated: false,
+                low: Box::new(id("c")),
+                high: Box::new(id("d")),
+            },
         ),
         (
             "a GLOB b = c",
@@ -2292,10 +2320,32 @@ fn parse_like_glob_match_regexp_group_with_equality() {
             binary(binary(id("a"), Eq, id("b")), Regexp, id("c")),
         ),
         (
+            "a NOT REGEXP b = c",
+            binary(not_regexp(id("a"), id("b")), Eq, id("c")),
+        ),
+        (
+            "a = b NOT REGEXP c",
+            not_regexp(binary(id("a"), Eq, id("b")), id("c")),
+        ),
+        (
             "a GLOB b < c",
             binary(id("a"), Glob, binary(id("b"), Lt, id("c"))),
         ),
     ] {
         assert_eq!(sqlite().verified_expr(sql), expected, "{sql}");
     }
+}
+
+// sqlite3: near "ESCAPE": syntax error
+#[test]
+fn parse_unquoted_escape_is_not_an_alias() {
+    for sql in [
+        "SELECT 1 ESCAPE",
+        "SELECT 'a' LIKE 'b' = 0 ESCAPE",
+        "SELECT 'a' LIKE 'b' IN (0) ESCAPE",
+    ] {
+        let parsed = sqlite().parse_sql_statements(sql);
+        assert!(parsed.is_err(), "{sql} parsed as {parsed:?}");
+    }
+    sqlite().verified_stmt(r#"SELECT 'a' LIKE 'b' = 0 AS "ESCAPE""#);
 }

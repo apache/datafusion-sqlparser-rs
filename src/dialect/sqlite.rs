@@ -228,6 +228,7 @@ impl Dialect for SQLiteDialect {
                 | Keyword::VALUES
                 | Keyword::FROM
                 | Keyword::INTO
+                | Keyword::ESCAPE
         )
     }
 

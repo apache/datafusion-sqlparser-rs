@@ -11960,6 +11960,10 @@ impl<'a> Parser<'a> {
                 AlterColumnOperation::SetStorage {
                     storage: self.parse_user_defined_type_storage()?,
                 }
+            } else if self.dialect.supports_alter_column_set_statistics()
+                && self.parse_keywords(&[Keyword::SET, Keyword::STATISTICS])
+            {
+                self.parse_set_statistics()?
             } else {
                 let message = if is_postgresql {
                     "SET/DROP NOT NULL, SET DEFAULT, SET DATA TYPE, ADD GENERATED, or OPTIONS after ALTER COLUMN"
@@ -12543,6 +12547,15 @@ impl<'a> Parser<'a> {
         .into())
     }
 
+    fn parse_set_statistics(&mut self) -> Result<AlterColumnOperation, ParserError> {
+        let target = if self.parse_keyword(Keyword::DEFAULT) {
+            None
+        } else {
+            Some(self.parse_signed_integer()?)
+        };
+        Ok(AlterColumnOperation::SetStatistics { target })
+    }
+
     /// Parse an `ALTER [ MATERIALIZED ] VIEW` statement.
     pub fn parse_alter_view(&mut self, materialized: bool) -> Result<Statement, ParserError> {
         let if_exists = self.parse_keywords(&[Keyword::IF, Keyword::EXISTS]);
@@ -12589,7 +12602,12 @@ impl<'a> Parser<'a> {
         } else if self.parse_keyword(Keyword::ALTER) {
             let _ = self.parse_keyword(Keyword::COLUMN);
             let column_name = self.parse_identifier()?;
-            let op = if self.parse_keywords(&[Keyword::SET, Keyword::DEFAULT]) {
+            let op = if materialized
+                && self.dialect.supports_alter_column_set_statistics()
+                && self.parse_keywords(&[Keyword::SET, Keyword::STATISTICS])
+            {
+                self.parse_set_statistics()?
+            } else if self.parse_keywords(&[Keyword::SET, Keyword::DEFAULT]) {
                 AlterColumnOperation::SetDefault {
                     value: self.parse_expr()?,
                 }

@@ -1468,6 +1468,13 @@ pub enum AlterColumnOperation {
         /// The type of storage.
         storage: UserDefinedTypeStorage,
     },
+    /// `SET STATISTICS { <integer> | DEFAULT }`
+    ///
+    /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-altertable.html)
+    SetStatistics {
+        /// The statistics target, or `None` for `DEFAULT`.
+        target: Option<i64>,
+    },
     /// `OPTIONS ( [ ADD | SET | DROP ] option ['value'] [, ...] )`, changing the
     /// options of a foreign table column.
     ///
@@ -1539,6 +1546,10 @@ impl fmt::Display for AlterColumnOperation {
             AlterColumnOperation::SetStorage { storage } => {
                 write!(f, "SET STORAGE {storage}")
             }
+            AlterColumnOperation::SetStatistics { target } => match target {
+                Some(target) => write!(f, "SET STATISTICS {target}"),
+                None => write!(f, "SET STATISTICS DEFAULT"),
+            },
             AlterColumnOperation::GenericOptions { options } => {
                 write!(f, "OPTIONS ({})", display_comma_separated(options))
             }
@@ -5392,8 +5403,7 @@ impl Spanned for AlterCollation {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct AlterView {
-    /// Whether `MATERIALIZED` was specified. A materialized view's operation is never
-    /// [`AlterViewOperation::As`] or [`AlterViewOperation::AlterColumn`].
+    /// Whether `MATERIALIZED` was specified.
     pub materialized: bool,
     /// View name being altered.
     #[cfg_attr(feature = "visitor", visit(with = "visit_relation"))]
@@ -5428,11 +5438,12 @@ pub enum AlterViewOperation {
     },
     /// ```sql
     /// ALTER VIEW name ALTER [ COLUMN ] column_name { SET DEFAULT expression | DROP DEFAULT }
+    /// ALTER MATERIALIZED VIEW name ALTER [ COLUMN ] column_name SET STATISTICS { <integer> | DEFAULT }
     /// ```
     AlterColumn {
         /// The column to alter.
         column_name: Ident,
-        /// Either [`AlterColumnOperation::SetDefault`] or [`AlterColumnOperation::DropDefault`].
+        /// A column default operation, or [`AlterColumnOperation::SetStatistics`] for a materialized view.
         op: AlterColumnOperation,
     },
     /// ```sql

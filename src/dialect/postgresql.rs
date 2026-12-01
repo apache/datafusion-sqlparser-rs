@@ -583,6 +583,10 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    fn supports_on_conflict_index_expressions(&self) -> bool {
+        true
+    }
+
     fn supports_create_table_like_parenthesized(&self) -> bool {
         true
     }

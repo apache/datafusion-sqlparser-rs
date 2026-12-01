@@ -1726,6 +1726,11 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Does the dialect support index expressions in `ON CONFLICT (...)` targets?
+    fn supports_on_conflict_index_expressions(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect accepts `VALUE` as a synonym of `VALUES`.
     ///
     /// [MySQL](https://dev.mysql.com/doc/refman/8.4/en/insert.html)

@@ -141,6 +141,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_on_conflict_index_expressions(&self) -> bool {
+        true
+    }
+
     fn supports_sql_option_without_value(&self) -> bool {
         true
     }

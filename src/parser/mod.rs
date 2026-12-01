@@ -15424,6 +15424,30 @@ impl<'a> Parser<'a> {
         })
     }
 
+    fn parse_conflict_target_columns(&mut self) -> Result<Vec<IndexColumn>, ParserError> {
+        if !self.dialect.supports_on_conflict_index_expressions() {
+            return self.parse_parenthesized_column_list_inner(Mandatory, false, |p| {
+                p.parse_identifier().map(IndexColumn::from)
+            });
+        }
+
+        self.parse_parenthesized_column_list_inner(Mandatory, false, |p| {
+            let column = p.parse_create_index_expr()?;
+            let order = &column.column;
+            // PostgreSQL's shared grammar accepts ordering, but index inference rejects it.
+            if order.options.sort.is_some()
+                || order.options.nulls_first.is_some()
+                || order.with_fill.is_some()
+            {
+                return parser_err!(
+                    "Ordering options are not allowed in an ON CONFLICT target",
+                    p.get_current_token().span.start
+                );
+            }
+            Ok(column)
+        })
+    }
+
     /// Parses a parenthesized comma-separated list of qualified, possibly quoted identifiers.
     /// For example: `(db1.sc1.tbl1.col1, db1.sc1.tbl1."col 2", ...)`
     pub fn parse_parenthesized_qualified_column_list(
@@ -20274,9 +20298,7 @@ impl<'a> Parser<'a> {
                         if self.parse_keywords(&[Keyword::ON, Keyword::CONSTRAINT]) {
                             Some(ConflictTarget::OnConstraint(self.parse_object_name(false)?))
                         } else if self.peek_token_ref().token == Token::LParen {
-                            let columns =
-                                self.parse_parenthesized_column_list(IsOptional::Mandatory, false)?;
-                            // PostgreSQL: `( column [, ...] ) [ WHERE index_predicate ]`.
+                            let columns = self.parse_conflict_target_columns()?;
                             let predicate = if self.parse_keyword(Keyword::WHERE) {
                                 Some(self.parse_expr()?)
                             } else {

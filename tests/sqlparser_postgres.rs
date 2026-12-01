@@ -14874,3 +14874,122 @@ fn parse_create_function_transform() {
         );
     }
 }
+
+#[test]
+fn parse_alter_column_set_statistics() {
+    for (sql, canonical, target) in [
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS 100",
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS 100",
+            Some(100),
+        ),
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS -1",
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS -1",
+            Some(-1),
+        ),
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS DEFAULT",
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS DEFAULT",
+            None,
+        ),
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS +5",
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS 5",
+            Some(5),
+        ),
+    ] {
+        let statement = pg_and_generic().one_statement_parses_to(sql, canonical);
+        let Statement::AlterTable(AlterTable { operations, .. }) = statement else {
+            panic!("expected ALTER TABLE, got {statement:?}")
+        };
+        assert_eq!(
+            operations,
+            vec![AlterTableOperation::AlterColumn {
+                column_name: Ident::new("c"),
+                op: AlterColumnOperation::SetStatistics { target },
+            }]
+        );
+    }
+
+    for (sql, expected) in [
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS",
+            "Expected: number, found: EOF",
+        ),
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS c",
+            "Expected: number, found: c",
+        ),
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS 1.5",
+            "Could not parse '1.5' as i64: invalid digit found in string",
+        ),
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS '5'",
+            "Expected: number, found: '5'",
+        ),
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS 1 + 2",
+            "Expected: end of statement, found: +",
+        ),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(expected.to_string()),
+            "{sql}"
+        );
+    }
+
+    assert_eq!(
+        TestedDialects::new(vec![Box::new(MySqlDialect {})])
+            .parse_sql_statements("ALTER TABLE t ALTER COLUMN c SET STATISTICS 1")
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Expected: SET/DROP NOT NULL, SET DEFAULT, SET DATA TYPE, or OPTIONS after ALTER COLUMN, found: SET"
+                .to_string()
+        )
+    );
+}
+
+#[test]
+fn parse_alter_materialized_view_column_set_statistics() {
+    let statement = pg_and_generic().one_statement_parses_to(
+        "ALTER MATERIALIZED VIEW m ALTER c SET STATISTICS 10",
+        "ALTER MATERIALIZED VIEW m ALTER COLUMN c SET STATISTICS 10",
+    );
+    assert_eq!(
+        statement,
+        Statement::AlterView(AlterView {
+            materialized: true,
+            name: ObjectName::from(vec![Ident::new("m")]),
+            if_exists: false,
+            operation: AlterViewOperation::AlterColumn {
+                column_name: Ident::new("c"),
+                op: AlterColumnOperation::SetStatistics { target: Some(10) },
+            },
+        })
+    );
+
+    let Statement::AlterView(AlterView { operation, .. }) = pg_and_generic().verified_stmt(
+        "ALTER MATERIALIZED VIEW IF EXISTS s.m ALTER COLUMN c SET STATISTICS DEFAULT",
+    ) else {
+        unreachable!()
+    };
+    assert_eq!(
+        operation,
+        AlterViewOperation::AlterColumn {
+            column_name: Ident::new("c"),
+            op: AlterColumnOperation::SetStatistics { target: None },
+        }
+    );
+
+    assert_eq!(
+        pg_and_generic()
+            .parse_sql_statements("ALTER VIEW v ALTER COLUMN c SET STATISTICS 1")
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Expected: SET DEFAULT or DROP DEFAULT after ALTER COLUMN, found: SET".to_string()
+        )
+    );
+}

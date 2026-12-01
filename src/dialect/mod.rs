@@ -508,6 +508,16 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports `^=` as an alternate spelling of
+    /// the not-equal operator, e.g. `SELECT * FROM t WHERE a ^= b`.
+    ///
+    /// The tokenizer emits [`Token::Neq`] for `^=`, so it is displayed as `<>`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Comparison-Conditions.html)
+    fn supports_caret_not_equal(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports a join specification on CROSS JOIN.
     fn supports_cross_join_constraint(&self) -> bool {
         false

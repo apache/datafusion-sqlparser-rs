@@ -12840,6 +12840,10 @@ fn parse_alter_foreign_table() {
             "Expected: (, found: column_name",
         ),
         (
+            "ALTER FOREIGN TABLE ft ALTER COLUMN id RESET",
+            "Expected: (, found: EOF",
+        ),
+        (
             "ALTER FOREIGN ft OWNER TO app",
             "Expected: TABLE, found: ft",
         ),
@@ -12853,20 +12857,6 @@ fn parse_alter_foreign_table() {
             "{sql}"
         );
     }
-
-    assert_eq!(
-        pg().parse_sql_statements("ALTER FOREIGN TABLE ft ALTER COLUMN id RESET")
-            .unwrap_err()
-            .to_string(),
-        "sql parser error: Expected: SET/DROP NOT NULL, SET DEFAULT, SET DATA TYPE, ADD GENERATED, or OPTIONS after ALTER COLUMN, found: RESET"
-    );
-    assert_eq!(
-        TestedDialects::new(vec![Box::new(GenericDialect {})])
-            .parse_sql_statements("ALTER FOREIGN TABLE ft ALTER COLUMN id RESET")
-            .unwrap_err()
-            .to_string(),
-        "sql parser error: Expected: SET/DROP NOT NULL, SET DEFAULT, SET DATA TYPE, or OPTIONS after ALTER COLUMN, found: RESET"
-    );
 }
 
 #[test]
@@ -14793,39 +14783,72 @@ fn parse_alter_table_set_schema() {
 
 #[test]
 fn parse_alter_column_set_storage() {
+    let dialects = pg_and_generic();
     for (input, output, storage) in [
-        ("PLAIN", "plain", UserDefinedTypeStorage::Plain),
-        ("EXTERNAL", "external", UserDefinedTypeStorage::External),
-        ("EXTENDED", "extended", UserDefinedTypeStorage::Extended),
-        ("MAIN", "main", UserDefinedTypeStorage::Main),
+        ("PLAIN", "plain", Some(UserDefinedTypeStorage::Plain)),
+        (
+            "EXTERNAL",
+            "external",
+            Some(UserDefinedTypeStorage::External),
+        ),
+        (
+            "EXTENDED",
+            "extended",
+            Some(UserDefinedTypeStorage::Extended),
+        ),
+        ("MAIN", "main", Some(UserDefinedTypeStorage::Main)),
+        ("DEFAULT", "DEFAULT", None),
     ] {
-        let statement = pg_and_generic().one_statement_parses_to(
+        let statement = dialects.one_statement_parses_to(
             &format!("ALTER TABLE t ALTER COLUMN b SET STORAGE {input}"),
             &format!("ALTER TABLE t ALTER COLUMN b SET STORAGE {output}"),
         );
-
-        let Statement::AlterTable(AlterTable { operations, .. }) = statement else {
-            panic!("expected ALTER TABLE, got {statement:?}")
-        };
+        let op = AlterColumnOperation::SetStorage { storage };
         assert_eq!(
-            operations,
-            vec![AlterTableOperation::AlterColumn {
+            alter_table_op_with_name(statement, "t"),
+            AlterTableOperation::AlterColumn {
                 column_name: Ident::new("b"),
-                op: AlterColumnOperation::SetStorage { storage }
-            }]
-        )
-    }
-
-    for (sql, found) in [
-        ("ALTER TABLE t ALTER COLUMN b SET STORAGE", "EOF"),
-        ("ALTER TABLE t ALTER COLUMN b SET STORAGE fast", "fast"),
-    ] {
+                op: op.clone(),
+            }
+        );
         assert_eq!(
-            pg_and_generic().parse_sql_statements(sql).unwrap_err().to_string(),
-            format!("sql parser error: Expected: storage value (plain, external, extended, or main), found: {found}"),
-            "{sql}"
+            dialects.one_statement_parses_to(
+                &format!("ALTER MATERIALIZED VIEW IF EXISTS m ALTER b SET STORAGE {input}"),
+                &format!("ALTER MATERIALIZED VIEW IF EXISTS m ALTER COLUMN b SET STORAGE {output}"),
+            ),
+            Statement::AlterView(AlterView {
+                materialized: true,
+                name: ObjectName::from(Ident::new("m")),
+                if_exists: true,
+                operation: AlterViewOperation::AlterColumn {
+                    column_name: Ident::new("b"),
+                    op,
+                },
+            })
         );
     }
+
+    for relation in ["TABLE", "MATERIALIZED VIEW"] {
+        for (suffix, found) in [("", "EOF"), (" fast", "fast")] {
+            let sql = format!("ALTER {relation} t ALTER COLUMN b SET STORAGE{suffix}");
+            assert_eq!(
+                dialects.parse_sql_statements(&sql).unwrap_err().to_string(),
+                format!("sql parser error: Expected: storage value (plain, external, extended, main, or default), found: {found}"),
+                "{sql}"
+            );
+        }
+    }
+
+    TestedDialects::new(vec![Box::new(MySqlDialect {})])
+        .verified_stmt("ALTER TABLE t ALTER COLUMN b SET STORAGE external");
+
+    assert_eq!(
+        dialects
+            .parse_sql_statements("CREATE TYPE t (INPUT = f_in, OUTPUT = f_out, STORAGE = DEFAULT)")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: storage value (plain, external, extended, or main), found: DEFAULT"
+    );
 }
 
 #[test]
@@ -14870,6 +14893,152 @@ fn parse_create_function_transform() {
         assert_eq!(
             pg().parse_sql_statements(sql).unwrap_err().to_string(),
             format!("sql parser error: {expected}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_column_options() {
+    let dialects = pg_and_generic();
+    let name = ObjectName::from(vec![Ident::new("s"), Ident::new("r")]);
+    let key = ObjectName::from(Ident::with_quote('"', "n_distinct"));
+    let qualified_key =
+        ObjectName::from(vec![Ident::new("ns"), Ident::new("n_distinct_inherited")]);
+    for (input, canonical, op) in [
+        (
+            r#"c SET ("n_distinct"=5, ns.n_distinct_inherited='0.25')"#,
+            r#"COLUMN c SET ("n_distinct" = 5, ns.n_distinct_inherited = '0.25')"#,
+            AlterColumnOperation::SetOptions {
+                options: vec![
+                    SqlOption::KeyValue {
+                        key: key.clone(),
+                        value: Expr::value(number("5")),
+                    },
+                    SqlOption::KeyValue {
+                        key: qualified_key.clone(),
+                        value: Expr::value(Value::SingleQuotedString("0.25".into())),
+                    },
+                ],
+            },
+        ),
+        (
+            r#"COLUMN c RESET ( "n_distinct", ns.n_distinct_inherited )"#,
+            r#"COLUMN c RESET ("n_distinct", ns.n_distinct_inherited)"#,
+            AlterColumnOperation::ResetOptions {
+                options: vec![key, qualified_key],
+            },
+        ),
+    ] {
+        let statement = dialects.one_statement_parses_to(
+            &format!("ALTER TABLE IF EXISTS s.r ALTER {input}"),
+            &format!("ALTER TABLE IF EXISTS s.r ALTER {canonical}"),
+        );
+        let Statement::AlterTable(AlterTable {
+            name: table_name,
+            if_exists: true,
+            operations,
+            ..
+        }) = statement
+        else {
+            panic!("Expected ALTER TABLE IF EXISTS, got {statement:?}");
+        };
+        assert_eq!(table_name, name);
+        assert_eq!(
+            operations,
+            vec![AlterTableOperation::AlterColumn {
+                column_name: Ident::new("c"),
+                op: op.clone(),
+            }]
+        );
+        assert_eq!(
+            dialects.one_statement_parses_to(
+                &format!("ALTER MATERIALIZED VIEW IF EXISTS s.r ALTER {input}"),
+                &format!("ALTER MATERIALIZED VIEW IF EXISTS s.r ALTER {canonical}"),
+            ),
+            Statement::AlterView(AlterView {
+                materialized: true,
+                name: name.clone(),
+                if_exists: true,
+                operation: AlterViewOperation::AlterColumn {
+                    column_name: Ident::new("c"),
+                    op,
+                },
+            })
+        );
+    }
+
+    dialects.verified_stmt(
+        "ALTER TABLE foo ALTER COLUMN baz SET (opt1, opt2 = 5, opt3 = 'str', ns.opt4, ns.opt5 = 6, ns.opt6 = 'str', opt7 = asc)",
+    );
+}
+
+#[test]
+fn parse_alter_column_option_spans() {
+    let dialects = pg_and_generic();
+    for relation in ["TABLE", "MATERIALIZED VIEW"] {
+        for (operation, start, end) in [
+            (
+                "ALTER c SET (n_distinct = 2, n_distinct_inherited = 3)",
+                7,
+                54,
+            ),
+            (
+                "ALTER COLUMN c RESET (n_distinct, n_distinct_inherited)",
+                14,
+                55,
+            ),
+            ("ALTER c SET STORAGE DEFAULT", 7, 8),
+        ] {
+            let sql = format!("ALTER {relation} r\n{operation}");
+            let span = dialects.run_parser_method(&sql, |parser| {
+                match parser.parse_statement().unwrap() {
+                    Statement::AlterTable(AlterTable { operations, .. }) => only(operations).span(),
+                    Statement::AlterView(AlterView { operation, .. }) => operation.span(),
+                    statement => {
+                        panic!("Expected ALTER TABLE or ALTER MATERIALIZED VIEW, got {statement:?}")
+                    }
+                }
+            });
+            assert_eq!(
+                span,
+                Span::new(Location::new(2, start), Location::new(2, end)),
+                "{sql}"
+            );
+        }
+    }
+}
+
+#[test]
+fn parse_alter_column_rejects_invalid_options() {
+    let dialects = pg_and_generic();
+    for relation in ["TABLE", "MATERIALIZED VIEW"] {
+        for (operation, expected) in [
+            ("SET ()", "Expected: identifier, found: )"),
+            ("SET (n_distinct = )", "Expected: an expression, found: )"),
+            ("SET (n_distinct = 1", "Expected: ), found: EOF"),
+            ("RESET", "Expected: (, found: EOF"),
+            ("RESET ()", "Expected: identifier, found: )"),
+            ("RESET (n_distinct = 1)", "Expected: ), found: ="),
+        ] {
+            let sql = format!("ALTER {relation} r ALTER COLUMN c {operation}");
+            assert_eq!(
+                dialects.parse_sql_statements(&sql).unwrap_err().to_string(),
+                format!("sql parser error: {expected}"),
+                "{sql}"
+            );
+        }
+    }
+
+    for (operation, found) in [
+        ("SET (n_distinct = 1)", "SET"),
+        ("RESET (n_distinct)", "RESET"),
+        ("SET STORAGE DEFAULT", "SET"),
+    ] {
+        let sql = format!("ALTER VIEW v ALTER c {operation}");
+        assert_eq!(
+            dialects.parse_sql_statements(&sql).unwrap_err().to_string(),
+            format!("sql parser error: Expected: SET DEFAULT or DROP DEFAULT after ALTER COLUMN, found: {found}"),
             "{sql}"
         );
     }

@@ -1,0 +1,3 @@
+ALTER MATERIALIZED VIEW IF EXISTS v ALTER c SET (n_distinct = -0.5, n_distinct_inherited = 3);
+ALTER MATERIALIZED VIEW v ALTER COLUMN c RESET (n_distinct, n_distinct_inherited);
+ALTER MATERIALIZED VIEW v ALTER c SET STORAGE DEFAULT;

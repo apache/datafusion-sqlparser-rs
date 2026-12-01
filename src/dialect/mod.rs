@@ -1367,6 +1367,12 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Whether `ALTER COLUMN` supports `SET (...)`, `RESET (...)`, and `SET STORAGE DEFAULT`,
+    /// as well as explicit `SET STORAGE` modes on materialized views.
+    fn supports_alter_column_options(&self) -> bool {
+        false
+    }
+
     /// Whether `INTERVAL` expressions require units (called "qualifiers" in the ANSI SQL spec) to be specified,
     /// e.g. `INTERVAL 1 DAY` vs `INTERVAL 1`.
     ///

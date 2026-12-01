@@ -579,19 +579,18 @@ fn parse_caret_not_equal() {
 
     // the caret and equals sign must be contiguous
     assert_eq!(
-        oracle()
-            .parse_sql_statements("SELECT id FROM t WHERE id ^ = 1")
-            .unwrap_err()
-            .to_string(),
-        "sql parser error: Expected: an expression, found: ="
+        oracle().parse_sql_statements("SELECT id FROM t WHERE id ^ = 1"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: =".into()
+        ))
     );
 
     // dialects without `^=` support reject it
     assert_eq!(
         all_dialects_where(|d| !d.supports_caret_not_equal())
-            .parse_sql_statements("SELECT id FROM t WHERE id ^= 1")
-            .unwrap_err()
-            .to_string(),
-        "sql parser error: Expected: an expression, found: ="
+            .parse_sql_statements("SELECT id FROM t WHERE id ^= 1"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: =".into()
+        ))
     );
 }

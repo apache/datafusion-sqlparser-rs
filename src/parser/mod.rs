@@ -14719,9 +14719,6 @@ impl<'a> Parser<'a> {
     /// Optionally parses an alias for a select list item
     fn maybe_parse_select_item_alias(&mut self) -> Result<Option<Ident>, ParserError> {
         fn validator(explicit: bool, kw: &Keyword, parser: &mut Parser) -> bool {
-            if !explicit && kw == &Keyword::ON && parser.peek_keyword(Keyword::CONFLICT) {
-                return false;
-            }
             parser.dialect.is_select_item_alias(explicit, kw, parser)
         }
         self.parse_optional_alias_inner(None, AliasKind::Column, validator)

@@ -226,6 +226,7 @@ impl Dialect for SQLiteDialect {
                 | Keyword::INTERSECT
                 | Keyword::RETURNING
                 | Keyword::VALUES
+                | Keyword::ON
                 | Keyword::FROM
                 | Keyword::INTO
         )

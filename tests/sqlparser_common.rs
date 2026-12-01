@@ -23852,8 +23852,9 @@ fn parse_insert_select_on_conflict() {
         Box::new(GenericDialect {}),
     ]);
     pg_and_generic.verified_stmt("INSERT INTO t SELECT 1 AS ON ON CONFLICT DO NOTHING");
-    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
-    generic.one_statement_parses_to("SELECT 1 ON", "SELECT 1 AS ON");
+    let mysql_and_generic =
+        TestedDialects::new(vec![Box::new(MySqlDialect {}), Box::new(GenericDialect {})]);
+    mysql_and_generic.verified_stmt("INSERT INTO t SELECT 1 ON DUPLICATE KEY UPDATE a = 1");
 
     let err = dialects
         .parse_sql_statements("INSERT INTO t SELECT 1 ON CONFLICT")

@@ -1703,7 +1703,7 @@ fn parse_on_conflict_target_predicate() {
                 })),
             ..
         }) => {
-            assert_eq!(columns, vec![Ident::new("a")]);
+            assert_eq!(columns, vec![IndexColumn::from("a")]);
             assert_eq!(predicate.to_string(), "b > 0");
         }
         other => panic!("unexpected statement: {other:?}"),
@@ -2227,4 +2227,20 @@ fn parse_is_null_test_precedence() {
 
     let without_is_operator = all_dialects_where(|d| !d.supports_is_operator());
     assert_eq!(top_operator(&without_is_operator, "a IS NULL + 1"), Plus);
+}
+
+#[test]
+fn parse_on_conflict_target_rejects_index_expressions() {
+    let dialect = sqlite();
+    for (target, error) in [
+        ("(lower(a))", "Expected: ), found: ("),
+        (r#"(a COLLATE "C")"#, "Expected: ), found: COLLATE"),
+    ] {
+        let sql = format!("INSERT INTO t VALUES (1) ON CONFLICT {target} DO NOTHING");
+        assert_eq!(
+            dialect.parse_sql_statements(&sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
 }

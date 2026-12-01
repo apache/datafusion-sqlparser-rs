@@ -2687,7 +2687,7 @@ fn parse_pg_on_conflict() {
                 })),
             ..
         }) => {
-            assert_eq!(vec![Ident::from("did")], cols);
+            assert_eq!(vec![IndexColumn::from("did")], cols);
             assert_eq!(
                 OnConflictAction::DoUpdate(DoUpdate {
                     assignments: vec![Assignment {
@@ -2723,7 +2723,10 @@ fn parse_pg_on_conflict() {
                 })),
             ..
         }) => {
-            assert_eq!(vec![Ident::from("did"), Ident::from("area"),], cols);
+            assert_eq!(
+                vec![IndexColumn::from("did"), IndexColumn::from("area")],
+                cols
+            );
             assert_eq!(
                 OnConflictAction::DoUpdate(DoUpdate {
                     assignments: vec![
@@ -2789,7 +2792,7 @@ fn parse_pg_on_conflict() {
                 })),
             ..
         }) => {
-            assert_eq!(vec![Ident::from("did")], cols);
+            assert_eq!(vec![IndexColumn::from("did")], cols);
             assert_eq!(
                 OnConflictAction::DoUpdate(DoUpdate {
                     assignments: vec![Assignment {
@@ -14873,4 +14876,155 @@ fn parse_create_function_transform() {
             "{sql}"
         );
     }
+}
+
+#[test]
+fn parse_pg_on_conflict_index_expressions() {
+    let stmt = pg_and_generic().one_statement_parses_to(
+        "INSERT INTO tbl_a (val1, val2) SELECT val1, val2 FROM tbl_2 \
+         ON CONFLICT (val1, COALESCE(val2, '')) DO NOTHING",
+        "INSERT INTO tbl_a (val1, val2) SELECT val1, val2 FROM tbl_2 \
+         ON CONFLICT(val1, COALESCE(val2, '')) DO NOTHING",
+    );
+    let Statement::Insert(Insert {
+        on:
+            Some(OnInsert::OnConflict(OnConflict {
+                conflict_target:
+                    Some(ConflictTarget::Columns {
+                        columns,
+                        predicate: None,
+                    }),
+                action: OnConflictAction::DoNothing,
+            })),
+        ..
+    }) = stmt
+    else {
+        panic!("expected an INSERT with a conflict target, got {stmt:?}");
+    };
+    let [name, expression] = columns.as_slice() else {
+        panic!("expected a name and an expression, got {columns:?}");
+    };
+    assert_eq!(name, &IndexColumn::from("val1"));
+    let Expr::Function(Function {
+        name,
+        args: FunctionArguments::List(FunctionArgumentList { args, .. }),
+        ..
+    }) = &expression.column.expr
+    else {
+        panic!("expected a function call, got {:?}", expression.column.expr);
+    };
+    assert_eq!(*name, ObjectName::from(vec![Ident::new("COALESCE")]));
+    assert_eq!(
+        args.as_slice(),
+        &[
+            FunctionArg::Unnamed(FunctionArgExpr::Expr(Expr::Identifier("val2".into()))),
+            FunctionArg::Unnamed(FunctionArgExpr::Expr(Expr::value(single_quoted_string("")))),
+        ]
+    );
+}
+
+#[test]
+fn parse_pg_on_conflict_index_options() {
+    let dialects = pg_and_generic();
+    let stmt = dialects.verified_stmt(
+        "INSERT INTO t VALUES ('x', 1) ON CONFLICT(lower(a) COLLATE \"C\" pg_catalog.text_pattern_ops, \
+         (b + 1)) WHERE b > 0 DO UPDATE SET a = EXCLUDED.a WHERE t.b < 10",
+    );
+    let Statement::Insert(Insert {
+        on:
+            Some(OnInsert::OnConflict(OnConflict {
+                conflict_target:
+                    Some(ConflictTarget::Columns {
+                        columns,
+                        predicate: Some(predicate),
+                    }),
+                action:
+                    OnConflictAction::DoUpdate(DoUpdate {
+                        selection: Some(selection),
+                        ..
+                    }),
+            })),
+        ..
+    }) = stmt
+    else {
+        panic!("expected an INSERT with a conflict target and an update condition, got {stmt:?}");
+    };
+    assert_eq!(
+        columns,
+        vec![
+            IndexColumn {
+                column: OrderByExpr {
+                    expr: Expr::Collate {
+                        expr: Box::new(dialects.verified_expr("lower(a)")),
+                        collation: ObjectName::from(vec![Ident::with_quote('"', "C")]),
+                    },
+                    options: OrderByOptions::default(),
+                    with_fill: None,
+                },
+                operator_class: Some(ObjectName::from(vec![
+                    "pg_catalog".into(),
+                    "text_pattern_ops".into(),
+                ])),
+            },
+            IndexColumn {
+                column: OrderByExpr {
+                    expr: Expr::Nested(Box::new(dialects.verified_expr("b + 1"))),
+                    options: OrderByOptions::default(),
+                    with_fill: None,
+                },
+                operator_class: None,
+            },
+        ]
+    );
+    assert_eq!(predicate, dialects.verified_expr("b > 0"));
+    assert_eq!(selection, dialects.verified_expr("t.b < 10"));
+}
+
+#[test]
+fn parse_pg_on_conflict_index_target_errors() {
+    let dialects = pg_and_generic();
+    let ordering_error = "Ordering options are not allowed in an ON CONFLICT target";
+    for (target, error) in [
+        ("()", "Expected: an expression, found: )"),
+        ("((a + ))", "Expected: an expression, found: )"),
+        ("(a,)", "Expected: an expression, found: )"),
+        ("(a ops (x = 1))", "Expected: ), found: ("),
+        ("(a DESC)", ordering_error),
+        ("(a NULLS LAST)", ordering_error),
+    ] {
+        let sql = format!("INSERT INTO t VALUES (1) ON CONFLICT {target} DO NOTHING");
+        assert_eq!(
+            dialects.parse_sql_statements(&sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    assert_eq!(
+        generic
+            .parse_sql_statements("INSERT INTO t VALUES (1) ON CONFLICT (a WITH FILL) DO NOTHING")
+            .unwrap_err(),
+        ParserError::ParserError(ordering_error.to_string()),
+    );
+}
+
+#[cfg(feature = "visitor")]
+#[test]
+fn parse_pg_on_conflict_index_expressions_are_visitable() {
+    let mut stmt = pg_and_generic().verified_stmt(
+        "INSERT INTO t VALUES ('x') ON CONFLICT(lower(a)) WHERE b > 0 \
+         DO UPDATE SET a = EXCLUDED.a WHERE c < 10",
+    );
+    let _ = visit_expressions_mut(&mut stmt, |expr| {
+        if let Expr::Identifier(ident) = expr {
+            ident.value.push_str("_new");
+        }
+        core::ops::ControlFlow::<()>::Continue(())
+    });
+    assert_eq!(
+        stmt.to_string(),
+        "INSERT INTO t VALUES ('x') ON CONFLICT(lower(a_new)) WHERE b_new > 0 \
+         DO UPDATE SET a = EXCLUDED.a WHERE c_new < 10"
+    );
 }

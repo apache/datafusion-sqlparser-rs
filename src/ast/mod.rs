@@ -7083,7 +7083,7 @@ pub struct TableAliasWithoutColumns {
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// `ON CONFLICT` clause representation.
 pub struct OnConflict {
-    /// Optional conflict target specifying columns or constraint.
+    /// Optional conflict target for index inference or a named constraint.
     pub conflict_target: Option<ConflictTarget>,
     /// Action to take when a conflict occurs.
     pub action: OnConflictAction,
@@ -7093,16 +7093,16 @@ pub struct OnConflict {
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Target specification for an `ON CONFLICT` clause.
 pub enum ConflictTarget {
-    /// Target specified as a list of columns, optionally followed by
+    /// Target specified as a list of index columns or expressions, optionally followed by
     /// `WHERE index_predicate`, which lets a partial unique index be inferred as the arbiter:
     /// `ON CONFLICT (a) WHERE b > 0 DO ...`. PostgreSQL and SQLite both accept the predicate.
     ///
     /// See <https://www.postgresql.org/docs/current/sql-insert.html>
     /// and <https://www.sqlite.org/lang_upsert.html>
     Columns {
-        /// The columns of the conflict target.
-        columns: Vec<Ident>,
-        /// The `WHERE index_predicate` after the columns, if any.
+        /// The index inference terms of the conflict target.
+        columns: Vec<IndexColumn>,
+        /// The `WHERE index_predicate` after the list, if any.
         predicate: Option<Expr>,
     },
     /// Target specified as a named constraint.

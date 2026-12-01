@@ -499,6 +499,12 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    /// Every keyword that can follow an empty target list is reserved, see
+    /// <https://www.postgresql.org/docs/current/sql-keywords-appendix.html>
+    fn supports_empty_projections_without_from(&self) -> bool {
+        true
+    }
+
     fn supports_nested_comments(&self) -> bool {
         true
     }

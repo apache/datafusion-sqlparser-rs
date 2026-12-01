@@ -16,6 +16,8 @@
 // under the License.
 
 use crate::dialect::Dialect;
+use crate::keywords::Keyword;
+use crate::parser::Parser;
 
 /// A permissive, general purpose [`Dialect`], which parses a wide variety of SQL
 /// statements, from many different dialects.
@@ -230,6 +232,11 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_empty_projections(&self) -> bool {
+        true
+    }
+
+    /// The generic dialect reserves no keyword as a table name.
+    fn is_table_factor(&self, _kw: &Keyword, _parser: &mut Parser) -> bool {
         true
     }
 

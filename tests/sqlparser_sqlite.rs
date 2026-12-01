@@ -2250,7 +2250,7 @@ fn parse_like_glob_match_regexp_group_with_equality() {
         pattern: Box::new(pattern),
         regexp: true,
     };
-    use BinaryOperator::{Eq, Glob, Lt, Match, NotEq, Regexp};
+    use BinaryOperator::{Eq, Glob, Lt, Match, NotEq, NotGlob, NotMatch, Regexp};
 
     for (sql, expected) in [
         (
@@ -2312,6 +2312,22 @@ fn parse_like_glob_match_regexp_group_with_equality() {
             binary(binary(id("a"), NotEq, id("b")), Match, id("c")),
         ),
         (
+            "a NOT GLOB b = c",
+            binary(binary(id("a"), NotGlob, id("b")), Eq, id("c")),
+        ),
+        (
+            "a = b NOT GLOB c",
+            binary(binary(id("a"), Eq, id("b")), NotGlob, id("c")),
+        ),
+        (
+            "a NOT MATCH b <> c",
+            binary(binary(id("a"), NotMatch, id("b")), NotEq, id("c")),
+        ),
+        (
+            "a <> b NOT MATCH c",
+            binary(binary(id("a"), NotEq, id("b")), NotMatch, id("c")),
+        ),
+        (
             "a REGEXP b = c",
             binary(binary(id("a"), Regexp, id("b")), Eq, id("c")),
         ),
@@ -2348,4 +2364,44 @@ fn parse_unquoted_escape_is_not_an_alias() {
         assert!(parsed.is_err(), "{sql} parsed as {parsed:?}");
     }
     sqlite().verified_stmt(r#"SELECT 'a' LIKE 'b' = 0 AS "ESCAPE""#);
+}
+
+#[test]
+fn parse_negated_glob_and_match() {
+    for (operator, expected) in [
+        ("NOT GLOB", BinaryOperator::NotGlob),
+        ("NOT MATCH", BinaryOperator::NotMatch),
+    ] {
+        let where_operator = |sql: &str| match sqlite().verified_only_select(sql).selection {
+            Some(Expr::BinaryOp { op, .. }) => op,
+            selection => panic!("{selection:?}"),
+        };
+        assert_eq!(
+            where_operator(&format!("SELECT 1 FROM t WHERE a {operator} 'p' AND b = 1")),
+            BinaryOperator::And
+        );
+        assert_eq!(
+            where_operator(&format!("SELECT 1 FROM t WHERE a {operator} 'p' || 'q'")),
+            expected
+        );
+
+        assert_eq!(
+            sqlite().verified_expr(&format!("col {operator} 'pattern'")),
+            Expr::BinaryOp {
+                op: expected,
+                left: Box::new(Expr::Identifier(Ident::new("col"))),
+                right: Box::new(Expr::Value(
+                    (Value::SingleQuotedString("pattern".to_string())).with_empty_span()
+                ))
+            }
+        );
+
+        assert_eq!(
+            sqlite().parse_sql_statements(&format!("SELECT 1 {operator}")),
+            Err(ParserError::ParserError(
+                "Expected: an expression, found: EOF".to_string()
+            ))
+        );
+    }
+    sqlite().verified_stmt("CREATE INDEX i ON t(id) WHERE id NOT GLOB 'h-*'");
 }

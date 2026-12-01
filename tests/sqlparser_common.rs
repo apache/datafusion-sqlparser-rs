@@ -23830,3 +23830,36 @@ fn parse_try_cast_shortcut() {
     dialects.one_statement_parses_to("SELECT ? ::INT", "SELECT ?::INT");
     dialects.verified_stmt("SELECT v:items[0].price?::DECIMAL(10,2)");
 }
+
+#[test]
+fn parse_insert_select_on_conflict() {
+    let dialects = TestedDialects::new(vec![
+        Box::new(PostgreSqlDialect {}),
+        Box::new(GenericDialect {}),
+        Box::new(SQLiteDialect {}),
+    ]);
+
+    for sql in [
+        "INSERT INTO t SELECT 1 ON CONFLICT DO NOTHING",
+        "INSERT INTO t SELECT 1 AS \"ON\" ON CONFLICT DO NOTHING",
+        "INSERT INTO t SELECT 1 ON CONFLICT(a) DO UPDATE SET a = 1",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+
+    let pg_and_generic = TestedDialects::new(vec![
+        Box::new(PostgreSqlDialect {}),
+        Box::new(GenericDialect {}),
+    ]);
+    pg_and_generic.verified_stmt("INSERT INTO t SELECT 1 AS ON ON CONFLICT DO NOTHING");
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    generic.one_statement_parses_to("SELECT 1 ON", "SELECT 1 AS ON");
+
+    let err = dialects
+        .parse_sql_statements("INSERT INTO t SELECT 1 ON CONFLICT")
+        .unwrap_err();
+    assert_eq!(
+        err,
+        ParserError::ParserError("Expected: DO, found: EOF".to_string())
+    );
+}

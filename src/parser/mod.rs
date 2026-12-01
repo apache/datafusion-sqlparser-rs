@@ -8409,6 +8409,9 @@ impl<'a> Parser<'a> {
             ObjectType::Sequence
         } else if self.parse_keyword(Keyword::STAGE) {
             ObjectType::Stage
+        } else if self.dialect.supports_drop_statistics() && self.parse_keyword(Keyword::STATISTICS)
+        {
+            ObjectType::Statistics
         } else if self.parse_keyword(Keyword::TYPE) {
             ObjectType::Type
         } else if self.parse_keyword(Keyword::USER) {
@@ -8475,9 +8478,13 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
-        if object_type == ObjectType::ForeignTable && (temporary || purge || table.is_some()) {
+        if matches!(
+            object_type,
+            ObjectType::ForeignTable | ObjectType::Statistics
+        ) && (temporary || purge || table.is_some())
+        {
             return parser_err!(
-                "Cannot specify TEMPORARY, PURGE, or ON in DROP FOREIGN TABLE",
+                format_args!("Cannot specify TEMPORARY, PURGE, or ON in DROP {object_type}"),
                 loc
             );
         }

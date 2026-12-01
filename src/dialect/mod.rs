@@ -430,6 +430,13 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports `DROP STATISTICS`.
+    ///
+    /// <https://www.postgresql.org/docs/18/sql-dropstatistics.html>
+    fn supports_drop_statistics(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect treats `ALTER USER` as a synonym for `ALTER ROLE`.
     ///
     /// In PostgreSQL, `ALTER USER` and `ALTER ROLE` are synonyms that accept the same

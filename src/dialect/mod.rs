@@ -1739,6 +1739,14 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports setting query tags with
+    /// `SET QUERY_TAGS[<key>] = <value> [, ...]` and reading them with `SET QUERY_TAGS`.
+    ///
+    /// [Databricks](https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-aux-conf-mgmt-set-query-tags)
+    fn supports_set_query_tags(&self) -> bool {
+        false
+    }
+
     /// Returns true if the specified keyword should be parsed as a column identifier.
     /// See [keywords::RESERVED_FOR_COLUMN_ALIAS]
     fn is_column_alias(&self, kw: &Keyword, _parser: &mut Parser) -> bool {

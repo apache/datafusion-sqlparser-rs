@@ -17166,6 +17166,32 @@ impl<'a> Parser<'a> {
         Ok(SetAssignment { scope, name, value })
     }
 
+    /// Parse `QUERY_TAGS[<key>] = <value> [, ...]` or a bare `QUERY_TAGS` after `SET`.
+    fn parse_set_query_tags(&mut self) -> Result<Statement, ParserError> {
+        let assignments = if self.peek_nth_token_ref(1).token == Token::LBracket {
+            self.parse_comma_separated(Parser::parse_query_tag_assignment)?
+        } else {
+            self.expect_keyword_is(Keyword::QUERY_TAGS)?;
+            vec![]
+        };
+        Ok(Set::SetQueryTags { assignments }.into())
+    }
+
+    /// Parse a single `QUERY_TAGS[<key>] = <value>` assignment of a `SET QUERY_TAGS` statement.
+    fn parse_query_tag_assignment(&mut self) -> Result<QueryTagAssignment, ParserError> {
+        self.expect_keyword_is(Keyword::QUERY_TAGS)?;
+        self.expect_token(&Token::LBracket)?;
+        let key = self.parse_value()?;
+        self.expect_token(&Token::RBracket)?;
+        self.expect_token(&Token::Eq)?;
+        let value = if self.parse_keyword(Keyword::UNSET) {
+            QueryTagValue::Unset
+        } else {
+            QueryTagValue::Value(self.parse_value()?)
+        };
+        Ok(QueryTagAssignment { key, value })
+    }
+
     fn parse_set(&mut self) -> Result<Statement, ParserError> {
         let hivevar = self.parse_keyword(Keyword::HIVEVAR);
 
@@ -17178,6 +17204,18 @@ impl<'a> Parser<'a> {
 
         if hivevar {
             self.expect_token(&Token::Colon)?;
+        }
+
+        if self.dialect.supports_set_query_tags()
+            && scope.is_none()
+            && !hivevar
+            && self.peek_keyword(Keyword::QUERY_TAGS)
+            && matches!(
+                self.peek_nth_token_ref(1).token,
+                Token::LBracket | Token::SemiColon | Token::EOF
+            )
+        {
+            return self.parse_set_query_tags();
         }
 
         if let Some(set_role_stmt) = self.maybe_parse(|parser| parser.parse_set_role(scope))? {

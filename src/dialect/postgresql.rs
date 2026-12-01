@@ -31,7 +31,7 @@ use log::debug;
 use crate::dialect::{BindPlaceholderStyle, Dialect, Precedence};
 use crate::keywords::Keyword;
 use crate::parser::{Parser, ParserError};
-use crate::tokenizer::Token;
+use crate::tokenizer::{Token, Word};
 
 use super::keywords::{self, RESERVED_FOR_IDENTIFIER};
 
@@ -200,6 +200,15 @@ const TYPE_FUNC_NAME_KEYWORDS: &[Keyword] = &[
     Keyword::TABLESAMPLE,
     Keyword::VERBOSE,
 ];
+
+/// PostgreSQL `ColId` excludes reserved and type/function-name keywords.
+pub(crate) fn is_postgresql_col_id(word: &Word) -> bool {
+    word.quote_style.is_some()
+        || (!RESERVED_TYPE_NAME_KEYWORDS.contains(&word.keyword)
+            && !TYPE_FUNC_NAME_KEYWORDS.contains(&word.keyword)
+            // The tokenizer does not classify the reserved spelling `ANALYSE` as a keyword.
+            && !word.value.eq_ignore_ascii_case("analyse"))
+}
 
 /// A [`Dialect`] for [PostgreSQL](https://www.postgresql.org/)
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -538,6 +547,10 @@ impl Dialect for PostgreSqlDialect {
     }
 
     fn supports_alter_column_type_using(&self) -> bool {
+        true
+    }
+
+    fn supports_alter_set_access_method(&self) -> bool {
         true
     }
 

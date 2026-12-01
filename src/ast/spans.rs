@@ -1213,6 +1213,7 @@ impl Spanned for AlterView {
 ///
 /// Missing spans:
 /// - [AlterViewOperation::OwnerTo]
+/// - [AlterViewOperation::SetAccessMethod] with `DEFAULT`
 impl Spanned for AlterViewOperation {
     fn span(&self) -> Span {
         match self {
@@ -1237,6 +1238,9 @@ impl Spanned for AlterViewOperation {
             } => old_column_name.span.union(&new_column_name.span),
             AlterViewOperation::RenameTo { new_name } => new_name.span(),
             AlterViewOperation::SetSchema { schema_name } => schema_name.span(),
+            AlterViewOperation::SetAccessMethod { access_method } => access_method
+                .as_ref()
+                .map_or(Span::empty(), |name| name.span),
             AlterViewOperation::SetOptions { options } => {
                 union_spans(options.iter().map(|i| i.span()))
             }
@@ -1251,6 +1255,7 @@ impl Spanned for AlterViewOperation {
 ///
 /// Missing spans:
 /// - [AlterTableOperation::OwnerTo]
+/// - [AlterTableOperation::SetAccessMethod] with `DEFAULT`
 impl Spanned for AlterTableOperation {
     fn span(&self) -> Span {
         match self {
@@ -1399,6 +1404,9 @@ impl Spanned for AlterTableOperation {
                 parent.span()
             }
             AlterTableOperation::SetSchema { schema_name } => schema_name.span(),
+            AlterTableOperation::SetAccessMethod { access_method } => access_method
+                .as_ref()
+                .map_or(Span::empty(), |name| name.span),
             AlterTableOperation::SetOptionsParens { options } => {
                 union_spans(options.iter().map(|i| i.span()))
             }

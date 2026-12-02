@@ -23867,3 +23867,52 @@ fn parse_quantified_comparison_with_arbitrary_operator() {
         );
     }
 }
+
+#[test]
+fn parse_pipe_operator_named_window() {
+    let dialects = all_dialects_where(|d| d.supports_pipe_operator());
+    let expected = vec![NamedWindowDefinition(
+        Ident::new("w"),
+        NamedWindowExpr::WindowSpec(WindowSpec {
+            window_name: None,
+            partition_by: vec![Expr::Identifier(Ident::new("k"))],
+            order_by: vec![],
+            window_frame: None,
+        }),
+    )];
+    for sql in [
+        "SELECT * FROM t |> SELECT k, SUM(v) OVER w AS s WINDOW w AS (PARTITION BY k)",
+        "SELECT * FROM t |> EXTEND SUM(v) OVER w AS s WINDOW w AS (PARTITION BY k)",
+    ] {
+        match &dialects.verified_query(sql).pipe_operators[..] {
+            [PipeOperator::Select { named_window, .. }]
+            | [PipeOperator::Extend { named_window, .. }] => assert_eq!(named_window, &expected),
+            other => panic!("unexpected pipe operators: {other:?}"),
+        }
+    }
+    dialects.verified_stmt(
+        "SELECT * FROM t |> EXTEND SUM(v) OVER w1 AS s, RANK() OVER w2 AS r WINDOW w1 AS (PARTITION BY k), w2 AS (ORDER BY v DESC) |> WHERE r = 1",
+    );
+
+    assert_eq!(
+        dialects
+            .parse_sql_statements("SELECT * FROM t |> SELECT SUM(v) OVER w AS s WINDOW")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
+    assert_eq!(
+        dialects
+            .parse_sql_statements(
+                "SELECT * FROM t |> EXTEND SUM(v) OVER w AS s WINDOW w (PARTITION BY k)"
+            )
+            .unwrap_err(),
+        ParserError::ParserError("Expected: AS, found: (".to_string())
+    );
+    // WINDOW belongs to SELECT and EXTEND only
+    assert_eq!(
+        dialects
+            .parse_sql_statements("SELECT * FROM t |> WHERE a > 1 WINDOW w AS (PARTITION BY k)")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: WINDOW".to_string())
+    );
+}

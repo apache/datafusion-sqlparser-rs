@@ -78,6 +78,11 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Aggregate-Functions.html>
+    fn supports_unique_in_function_args(&self) -> bool {
+        true
+    }
+
     fn supports_boolean_literals(&self) -> bool {
         false
     }

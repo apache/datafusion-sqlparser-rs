@@ -2103,7 +2103,10 @@ impl<'a> Tokenizer<'a> {
         chars: &mut State,
     ) -> Result<String, TokenizerError> {
         let error_loc = chars.location();
-        let raw = self.tokenize_single_quoted_string(chars, '\'', false)?;
+        let mut raw = self.tokenize_single_quoted_string(chars, '\'', false)?;
+        if !self.unescape {
+            raw = raw.replace("''", "'");
+        }
         let escape_char = take_uescape_char(chars)?;
         decode_unicode_escapes(&raw, escape_char, error_loc)
     }

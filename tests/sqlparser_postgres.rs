@@ -7212,6 +7212,15 @@ fn test_unicode_string_literal_uescape() {
 }
 
 #[test]
+fn test_unicode_string_literal_no_unescape() {
+    TestedDialects::new_with_options(
+        vec![Box::new(PostgreSqlDialect {})],
+        sqlparser::parser::ParserOptions::new().with_unescape(false),
+    )
+    .verified_expr("U&'a''b'");
+}
+
+#[test]
 fn test_unicode_quoted_identifier() {
     // U&"..." identifiers decode to a plain quoted identifier
     pg_and_generic().one_statement_parses_to(

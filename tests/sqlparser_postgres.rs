@@ -11164,6 +11164,19 @@ fn parse_bitstring_literal_escaping() {
 }
 
 #[test]
+fn parse_group_by_modifier() {
+    for modifier in ["ALL", "DISTINCT"] {
+        pg().verified_stmt(&format!("SELECT a FROM t GROUP BY {modifier} a"));
+        assert_eq!(
+            pg().parse_sql_statements(&format!("SELECT a FROM t GROUP BY {modifier}")),
+            Err(ParserError::ParserError(
+                "Expected: an expression, found: EOF".to_string()
+            ))
+        );
+    }
+}
+
+#[test]
 fn parse_join_using_alias() {
     let sql = "SELECT * FROM t1 JOIN t2 USING (id) AS joined_cols";
     let dialect = PostgreSqlDialect {};

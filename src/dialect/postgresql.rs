@@ -353,6 +353,10 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    fn supports_group_by_modifier(&self) -> bool {
+        true
+    }
+
     fn supports_drop_group(&self) -> bool {
         true
     }

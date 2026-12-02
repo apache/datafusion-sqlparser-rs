@@ -345,6 +345,7 @@ fn parse_alter_table_add_projection() {
                                 with_fill: None,
                             }]),
                             interpolate: None,
+                            siblings: false,
                         }),
                     }
                 }
@@ -1209,7 +1210,8 @@ fn parse_select_order_by_with_fill_interpolate() {
                         right: Box::new(Expr::value(number("1"))),
                     }),
                 }])
-            })
+            }),
+            siblings: false,
         },
         select.order_by.expect("ORDER BY expected")
     );

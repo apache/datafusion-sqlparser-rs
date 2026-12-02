@@ -1010,6 +1010,7 @@ define_keywords!(
     SHARED,
     SHARING,
     SHOW,
+    SIBLINGS,
     SIGNED,
     SIMILAR,
     SIMPLE,

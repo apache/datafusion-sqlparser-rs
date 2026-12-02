@@ -66,6 +66,11 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_order_siblings_by(&self) -> bool {
+        true
+    }
+
     fn supports_execute_immediate(&self) -> bool {
         true
     }

@@ -2788,6 +2788,7 @@ fn test_export_data() {
                         with_fill: None,
                     },]),
                     interpolate: None,
+                    siblings: false,
                 }),
                 limit_clause: Some(LimitClause::LimitOffset {
                     limit: Some(Expr::Value(number("10").with_empty_span())),
@@ -2894,6 +2895,7 @@ fn test_export_data() {
                         with_fill: None,
                     },]),
                     interpolate: None,
+                    siblings: false,
                 }),
                 limit_clause: Some(LimitClause::LimitOffset {
                     limit: Some(Expr::Value(number("10").with_empty_span())),

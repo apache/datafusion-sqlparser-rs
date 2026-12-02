@@ -241,6 +241,16 @@ fn parse_flush() {
 }
 
 #[test]
+fn parse_flush_preserves_keyword_table_names() {
+    for sql in [
+        "FLUSH TABLES handler WITH READ LOCK",
+        "FLUSH TABLES validator WITH READ LOCK",
+    ] {
+        mysql_and_generic().verified_stmt(sql);
+    }
+}
+
+#[test]
 fn parse_show_columns() {
     assert_eq!(
         mysql_and_generic().verified_stmt("SHOW COLUMNS FROM mytable"),
@@ -529,22 +539,21 @@ fn parse_show_tables() {
 
 #[test]
 fn parse_show_extended_full() {
-    assert!(mysql_and_generic()
-        .parse_sql_statements("SHOW EXTENDED FULL TABLES")
-        .is_ok());
-    assert!(mysql_and_generic()
-        .parse_sql_statements("SHOW EXTENDED FULL COLUMNS FROM mytable")
-        .is_ok());
+    mysql_and_generic().verified_stmt("SHOW EXTENDED FULL TABLES");
+    mysql_and_generic().verified_stmt("SHOW EXTENDED FULL COLUMNS FROM mytable");
     // SHOW EXTENDED/FULL can only be used with COLUMNS and TABLES
-    assert!(mysql_and_generic()
-        .parse_sql_statements("SHOW EXTENDED FULL CREATE TABLE mytable")
-        .is_err());
-    assert!(mysql_and_generic()
-        .parse_sql_statements("SHOW EXTENDED FULL COLLATION")
-        .is_err());
-    assert!(mysql_and_generic()
-        .parse_sql_statements("SHOW EXTENDED FULL VARIABLES")
-        .is_err());
+    for sql in [
+        "SHOW EXTENDED FULL CREATE TABLE mytable",
+        "SHOW EXTENDED FULL COLLATION",
+        "SHOW EXTENDED FULL VARIABLES",
+    ] {
+        assert_eq!(
+            mysql_and_generic().parse_sql_statements(sql),
+            Err(ParserError::ParserError(
+                "EXTENDED/FULL are not supported with this type of SHOW query".to_string()
+            ))
+        );
+    }
 }
 
 #[test]
@@ -658,6 +667,7 @@ fn parse_create_table_auto_increment() {
                                 include: vec![],
                                 index_options: vec![],
                                 characteristics: None,
+                                on_conflict: None,
                             }),
                         },
                         ColumnOptionDef {
@@ -711,6 +721,7 @@ fn table_constraint_unique_primary_ctor(
             index_options,
             characteristics,
             nulls_distinct: NullsDistinctOption::None,
+            on_conflict: None,
         }
         .into(),
         None => PrimaryKeyConstraint {
@@ -721,6 +732,7 @@ fn table_constraint_unique_primary_ctor(
             include: vec![],
             index_options,
             characteristics,
+            on_conflict: None,
         }
         .into(),
     }
@@ -770,6 +782,7 @@ fn parse_create_table_primary_and_unique_key() {
                                         include: vec![],
                                         index_options: vec![],
                                         characteristics: None,
+                                        on_conflict: None,
                                     }),
                                 },
                                 ColumnOptionDef {
@@ -1019,7 +1032,7 @@ fn parse_create_table_auto_increment_offset() {
             };
 
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("AUTO_INCREMENT"),
+                key: Ident::new("AUTO_INCREMENT").into(),
                 value: Expr::Value(test_utils::number("123").with_empty_span())
             }));
         }
@@ -1056,7 +1069,7 @@ fn parse_create_table_multiple_options_order_independent() {
                 )));
 
                 assert!(plain_options.contains(&SqlOption::KeyValue {
-                    key: Ident::new("KEY_BLOCK_SIZE"),
+                    key: Ident::new("KEY_BLOCK_SIZE").into(),
                     value: Expr::Value(test_utils::number("8").with_empty_span())
                 }));
 
@@ -1064,7 +1077,7 @@ fn parse_create_table_multiple_options_order_independent() {
                     .contains(&SqlOption::Comment(CommentDef::WithEq("abc".to_owned()))));
 
                 assert!(plain_options.contains(&SqlOption::KeyValue {
-                    key: Ident::new("ROW_FORMAT"),
+                    key: Ident::new("ROW_FORMAT").into(),
                     value: Expr::Identifier(Ident::new("DYNAMIC".to_owned()))
                 }));
             }
@@ -1100,96 +1113,96 @@ fn parse_create_table_with_all_table_options() {
             )));
 
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("COLLATE"),
+                key: Ident::new("COLLATE").into(),
                 value: Expr::Identifier(Ident::new("utf8mb4_0900_ai_ci".to_owned()))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("DEFAULT CHARSET"),
+                key: Ident::new("DEFAULT CHARSET").into(),
                 value: Expr::Identifier(Ident::new("utf8mb4".to_owned()))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("AUTO_INCREMENT"),
+                key: Ident::new("AUTO_INCREMENT").into(),
                 value: Expr::value(test_utils::number("123"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("KEY_BLOCK_SIZE"),
+                key: Ident::new("KEY_BLOCK_SIZE").into(),
                 value: Expr::value(test_utils::number("8"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("ROW_FORMAT"),
+                key: Ident::new("ROW_FORMAT").into(),
                 value: Expr::Identifier(Ident::new("DYNAMIC".to_owned()))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("PACK_KEYS"),
+                key: Ident::new("PACK_KEYS").into(),
                 value: Expr::value(test_utils::number("1"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("STATS_AUTO_RECALC"),
+                key: Ident::new("STATS_AUTO_RECALC").into(),
                 value: Expr::value(test_utils::number("1"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("STATS_PERSISTENT"),
+                key: Ident::new("STATS_PERSISTENT").into(),
                 value: Expr::value(test_utils::number("0"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("STATS_SAMPLE_PAGES"),
+                key: Ident::new("STATS_SAMPLE_PAGES").into(),
                 value: Expr::value(test_utils::number("128"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("STATS_SAMPLE_PAGES"),
+                key: Ident::new("STATS_SAMPLE_PAGES").into(),
                 value: Expr::value(test_utils::number("128"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("INSERT_METHOD"),
+                key: Ident::new("INSERT_METHOD").into(),
                 value: Expr::Identifier(Ident::new("FIRST".to_owned()))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("COMPRESSION"),
+                key: Ident::new("COMPRESSION").into(),
                 value: Expr::value(Value::SingleQuotedString("ZLIB".to_owned()))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("ENCRYPTION"),
+                key: Ident::new("ENCRYPTION").into(),
                 value: Expr::value(Value::SingleQuotedString("Y".to_owned()))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("MAX_ROWS"),
+                key: Ident::new("MAX_ROWS").into(),
                 value: Expr::value(test_utils::number("10000"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("MIN_ROWS"),
+                key: Ident::new("MIN_ROWS").into(),
                 value: Expr::value(test_utils::number("10"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("AUTOEXTEND_SIZE"),
+                key: Ident::new("AUTOEXTEND_SIZE").into(),
                 value: Expr::value(test_utils::number("64"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("AVG_ROW_LENGTH"),
+                key: Ident::new("AVG_ROW_LENGTH").into(),
                 value: Expr::value(test_utils::number("128"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("CHECKSUM"),
+                key: Ident::new("CHECKSUM").into(),
                 value: Expr::value(test_utils::number("1"))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("CONNECTION"),
+                key: Ident::new("CONNECTION").into(),
                 value: Expr::value(Value::SingleQuotedString("mysql://localhost".to_owned()))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("ENGINE_ATTRIBUTE"),
+                key: Ident::new("ENGINE_ATTRIBUTE").into(),
                 value: Expr::value(Value::SingleQuotedString("primary".to_owned()))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("PASSWORD"),
+                key: Ident::new("PASSWORD").into(),
                 value: Expr::value(Value::SingleQuotedString("secure_password".to_owned()))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("SECONDARY_ENGINE_ATTRIBUTE"),
+                key: Ident::new("SECONDARY_ENGINE_ATTRIBUTE").into(),
                 value: Expr::value(Value::SingleQuotedString("secondary_attr".to_owned()))
             }));
-            assert!(plain_options.contains(&SqlOption::Ident(Ident::new(
-                "START TRANSACTION".to_owned()
-            ))));
+            assert!(plain_options.contains(&SqlOption::Ident(
+                Ident::new("START TRANSACTION".to_owned()).into()
+            )));
             assert!(
                 plain_options.contains(&SqlOption::TableSpace(TablespaceOption {
                     name: "my_tablespace".to_string(),
@@ -1210,11 +1223,11 @@ fn parse_create_table_with_all_table_options() {
             )));
 
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("DATA DIRECTORY"),
+                key: Ident::new("DATA DIRECTORY").into(),
                 value: Expr::value(Value::SingleQuotedString("/var/lib/mysql/data".to_owned()))
             }));
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("INDEX DIRECTORY"),
+                key: Ident::new("INDEX DIRECTORY").into(),
                 value: Expr::value(Value::SingleQuotedString("/var/lib/mysql/index".to_owned()))
             }));
         }
@@ -1280,7 +1293,7 @@ fn parse_create_table_engine_default_charset() {
             };
 
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("DEFAULT CHARSET"),
+                key: Ident::new("DEFAULT CHARSET").into(),
                 value: Expr::Identifier(Ident::new("utf8mb3".to_owned()))
             }));
 
@@ -1322,7 +1335,7 @@ fn parse_create_table_collate() {
             };
 
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("COLLATE"),
+                key: Ident::new("COLLATE").into(),
                 value: Expr::Identifier(Ident::new("utf8mb4_0900_ai_ci".to_owned()))
             }));
         }
@@ -1348,7 +1361,7 @@ fn parse_create_table_both_options_and_as_query() {
             };
 
             assert!(plain_options.contains(&SqlOption::KeyValue {
-                key: Ident::new("COLLATE"),
+                key: Ident::new("COLLATE").into(),
                 value: Expr::Identifier(Ident::new("utf8mb4_0900_ai_ci".to_owned()))
             }));
 
@@ -1443,6 +1456,7 @@ fn parse_quote_identifiers() {
                             include: vec![],
                             index_options: vec![],
                             characteristics: None,
+                            on_conflict: None,
                         }),
                     }],
                 }],
@@ -1664,12 +1678,20 @@ fn parse_escaped_backticks_with_no_escape() {
 #[test]
 fn parse_unterminated_escape() {
     let sql = r"SELECT 'I\'m not fine\'";
-    let result = std::panic::catch_unwind(|| mysql().one_statement_parses_to(sql, ""));
-    assert!(result.is_err());
+    assert_eq!(
+        mysql().parse_sql_statements(sql),
+        Err(ParserError::TokenizerError(
+            "Unterminated string literal at Line: 1, Column: 8".to_string()
+        ))
+    );
 
     let sql = r"SELECT 'I\\'m not fine'";
-    let result = std::panic::catch_unwind(|| mysql().one_statement_parses_to(sql, ""));
-    assert!(result.is_err());
+    assert_eq!(
+        mysql().parse_sql_statements(sql),
+        Err(ParserError::TokenizerError(
+            "Unterminated string literal at Line: 1, Column: 23".to_string()
+        ))
+    );
 }
 
 #[test]
@@ -1913,6 +1935,45 @@ fn parse_deprecated_mysql_unsigned_data_types() {
         }
         _ => unreachable!(),
     }
+}
+
+#[test]
+fn parse_zerofill() {
+    for data_type in [
+        "TINYINT",
+        "SMALLINT",
+        "MEDIUMINT",
+        "INT",
+        "INTEGER",
+        "BIGINT",
+        "INT2",
+        "INT4",
+        "INT8",
+        "DECIMAL",
+        "DEC",
+        "NUMERIC",
+        "FLOAT",
+        "FLOAT4",
+        "FLOAT8",
+        "DOUBLE",
+        "REAL",
+    ] {
+        mysql_and_generic().verified_stmt(&format!("CREATE TABLE t (a {data_type} ZEROFILL)"));
+    }
+    mysql_and_generic().verified_stmt("CREATE TABLE t (a INT(10) UNSIGNED ZEROFILL)");
+    assert_eq!(
+        mysql_and_generic().parse_sql_statements("CREATE TABLE t (a VARCHAR(10) ZEROFILL)"),
+        Err(ParserError::ParserError(
+            "Expected: ',' or ')' after column definition, found: ZEROFILL".to_string()
+        ))
+    );
+    assert_eq!(
+        all_dialects_except(|d| d.supports_data_type_zerofill_suffix())
+            .parse_sql_statements("CREATE TABLE t (a INT ZEROFILL)"),
+        Err(ParserError::ParserError(
+            "Expected: ',' or ')' after column definition, found: ZEROFILL".to_string()
+        ))
+    );
 }
 
 #[test]
@@ -2733,6 +2794,8 @@ fn parse_update_with_joins() {
             optimizer_hints,
             update_token: _,
             output: _,
+            on_cluster: None,
+            settings: None,
         }) if optimizer_hints.is_empty() => {
             assert_eq!(
                 TableWithJoins {
@@ -2746,7 +2809,8 @@ fn parse_update_with_joins() {
                         with_ordinality: false,
                         json_path: None,
                         sample: None,
-                        index_hints: vec![],
+                        index_directives: vec![],
+                        inheritance: None,
                     },
                     joins: vec![Join {
                         relation: TableFactor::Table {
@@ -2759,7 +2823,8 @@ fn parse_update_with_joins() {
                             with_ordinality: false,
                             json_path: None,
                             sample: None,
-                            index_hints: vec![],
+                            index_directives: vec![],
+                            inheritance: None,
                         },
                         global: false,
                         join_operator: JoinOperator::Join(JoinConstraint::On(Expr::BinaryOp {
@@ -3587,10 +3652,14 @@ fn parse_create_table_with_index_definition() {
 #[test]
 fn parse_create_table_unallow_constraint_then_index() {
     let sql = "CREATE TABLE foo (bar INT, CONSTRAINT constr INDEX index (bar))";
-    assert!(mysql_and_generic().parse_sql_statements(sql).is_err());
+    assert_eq!(
+        mysql_and_generic().parse_sql_statements(sql),
+        Err(ParserError::ParserError(
+            "Expected: PRIMARY, UNIQUE, FOREIGN, CHECK, or EXCLUDE, found: INDEX".to_string()
+        ))
+    );
 
-    let sql = "CREATE TABLE foo (bar INT, INDEX index (bar))";
-    assert!(mysql_and_generic().parse_sql_statements(sql).is_ok());
+    mysql_and_generic().verified_stmt("CREATE TABLE foo (bar INT, INDEX index (bar))");
 }
 
 #[test]
@@ -3743,6 +3812,7 @@ fn parse_string_introducers() {
     mysql().verified_stmt("SELECT _binary 'abc'");
     mysql().one_statement_parses_to("SELECT _utf8'abc'", "SELECT _utf8 'abc'");
     mysql().one_statement_parses_to("SELECT _utf8mb4'abc'", "SELECT _utf8mb4 'abc'");
+    mysql().one_statement_parses_to("SELECT _utf8mb4\"abc\"", "SELECT _utf8mb4 \"abc\"");
     mysql().verified_stmt("SELECT _binary 'abc', _utf8mb4 'abc'");
 }
 
@@ -4035,7 +4105,8 @@ fn parse_grant() {
         assert_eq!(
             privileges,
             Privileges::All {
-                with_privileges_keyword: false
+                with_privileges_keyword: false,
+                columns: None,
             }
         );
         assert_eq!(
@@ -4080,7 +4151,8 @@ fn parse_revoke() {
         assert_eq!(
             privileges,
             Privileges::All {
-                with_privileges_keyword: false
+                with_privileges_keyword: false,
+                columns: None,
             }
         );
         assert_eq!(
@@ -4686,27 +4758,35 @@ fn parse_select_modifiers_canonical_ordering() {
 
 #[test]
 fn parse_select_modifiers_errors() {
-    assert!(mysql()
-        .parse_sql_statements("SELECT DISTINCT DISTINCT * FROM t")
-        .is_err());
-    assert!(mysql()
-        .parse_sql_statements("SELECT DISTINCTROW DISTINCTROW * FROM t")
-        .is_err());
-    assert!(mysql()
-        .parse_sql_statements("SELECT DISTINCT DISTINCTROW * FROM t")
-        .is_err());
-    assert!(mysql()
-        .parse_sql_statements("SELECT ALL DISTINCT * FROM t")
-        .is_err());
-    assert!(mysql()
-        .parse_sql_statements("SELECT DISTINCT ALL * FROM t")
-        .is_err());
-    assert!(mysql()
-        .parse_sql_statements("SELECT ALL DISTINCTROW * FROM t")
-        .is_err());
-    assert!(mysql()
-        .parse_sql_statements("SELECT ALL ALL * FROM t")
-        .is_err());
+    for (sql, err) in [
+        (
+            "SELECT DISTINCT DISTINCT * FROM t",
+            "Expected: HIGH_PRIORITY, STRAIGHT_JOIN, or other MySQL select modifier, found: DISTINCT",
+        ),
+        (
+            "SELECT DISTINCTROW DISTINCTROW * FROM t",
+            "Expected: HIGH_PRIORITY, STRAIGHT_JOIN, or other MySQL select modifier, found: DISTINCTROW",
+        ),
+        (
+            "SELECT DISTINCT DISTINCTROW * FROM t",
+            "Expected: HIGH_PRIORITY, STRAIGHT_JOIN, or other MySQL select modifier, found: DISTINCTROW",
+        ),
+        ("SELECT ALL DISTINCT * FROM t", "Cannot specify ALL then DISTINCT"),
+        ("SELECT DISTINCT ALL * FROM t", "Cannot specify DISTINCT then ALL"),
+        (
+            "SELECT ALL DISTINCTROW * FROM t",
+            "Expected: HIGH_PRIORITY, STRAIGHT_JOIN, or other MySQL select modifier, found: DISTINCTROW",
+        ),
+        (
+            "SELECT ALL ALL * FROM t",
+            "Expected: HIGH_PRIORITY, STRAIGHT_JOIN, or other MySQL select modifier, found: ALL",
+        ),
+    ] {
+        assert_eq!(
+            mysql().parse_sql_statements(sql),
+            Err(ParserError::ParserError(err.to_string()))
+        );
+    }
 }
 
 #[test]
@@ -4956,25 +5036,22 @@ fn parse_create_database_with_charset() {
 
 #[test]
 fn parse_create_database_with_charset_errors() {
-    // Missing charset name after CHARACTER SET
-    assert!(mysql_and_generic()
-        .parse_sql_statements("CREATE DATABASE mydb DEFAULT CHARACTER SET")
-        .is_err());
-
-    // Missing charset name after CHARSET
-    assert!(mysql_and_generic()
-        .parse_sql_statements("CREATE DATABASE mydb CHARSET")
-        .is_err());
-
-    // Missing collation name after COLLATE
-    assert!(mysql_and_generic()
-        .parse_sql_statements("CREATE DATABASE mydb DEFAULT COLLATE")
-        .is_err());
-
-    // Equals sign but no value
-    assert!(mysql_and_generic()
-        .parse_sql_statements("CREATE DATABASE mydb CHARACTER SET =")
-        .is_err());
+    let missing = "Expected: identifier, found: EOF";
+    for sql in [
+        // Missing charset name after CHARACTER SET
+        "CREATE DATABASE mydb DEFAULT CHARACTER SET",
+        // Missing charset name after CHARSET
+        "CREATE DATABASE mydb CHARSET",
+        // Missing collation name after COLLATE
+        "CREATE DATABASE mydb DEFAULT COLLATE",
+        // Equals sign but no value
+        "CREATE DATABASE mydb CHARACTER SET =",
+    ] {
+        assert_eq!(
+            mysql_and_generic().parse_sql_statements(sql),
+            Err(ParserError::ParserError(missing.to_string()))
+        );
+    }
 }
 
 #[test]
@@ -5110,16 +5187,188 @@ fn parse_alter_table_column_position() {
     mysql_and_generic().verified_stmt("ALTER TABLE tab ADD COLUMN a INT FIRST, CHANGE COLUMN b c INT AFTER a, MODIFY COLUMN d INT AFTER c");
 
     // FIRST and AFTER are mutually exclusive, and AFTER needs a target.
-    for sql in [
-        "ALTER TABLE tab ADD COLUMN c INT FIRST AFTER b",
-        "ALTER TABLE tab ADD COLUMN c INT AFTER b FIRST",
-        "ALTER TABLE tab ADD COLUMN c INT AFTER",
-        "ALTER TABLE tab CHANGE COLUMN a b INT AFTER",
-        "ALTER TABLE tab MODIFY COLUMN c INT AFTER",
+    for (sql, err) in [
+        (
+            "ALTER TABLE tab ADD COLUMN c INT FIRST AFTER b",
+            "Expected: end of statement, found: AFTER",
+        ),
+        (
+            "ALTER TABLE tab ADD COLUMN c INT AFTER b FIRST",
+            "Expected: end of statement, found: FIRST",
+        ),
+        (
+            "ALTER TABLE tab ADD COLUMN c INT AFTER",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER TABLE tab CHANGE COLUMN a b INT AFTER",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER TABLE tab MODIFY COLUMN c INT AFTER",
+            "Expected: identifier, found: EOF",
+        ),
     ] {
-        assert!(
-            mysql_and_generic().parse_sql_statements(sql).is_err(),
+        assert_eq!(
+            mysql_and_generic().parse_sql_statements(sql),
+            Err(ParserError::ParserError(err.to_string())),
             "{sql}"
         );
     }
+}
+
+#[test]
+fn parse_create_table_engine_name_quoting() {
+    mysql_and_generic().verified_stmt("CREATE TABLE t (a INT) ENGINE = `InnoDB`");
+    mysql_and_generic().verified_stmt("CREATE TABLE t (a INT) ENGINE = InnoDB");
+}
+
+#[test]
+fn parse_key_constraint_index_type_before_columns() {
+    for key in ["PRIMARY KEY", "UNIQUE", "UNIQUE KEY"] {
+        let sql = format!("CREATE TABLE t (id INT, {key} USING BTREE (id))");
+        let Statement::CreateTable(CreateTable { constraints, .. }) =
+            mysql_and_generic().verified_stmt(&sql)
+        else {
+            unreachable!()
+        };
+        let (index_name, index_type) = match &constraints[..] {
+            [TableConstraint::PrimaryKey(c)] => (&c.index_name, &c.index_type),
+            [TableConstraint::Unique(c)] => (&c.index_name, &c.index_type),
+            _ => unreachable!(),
+        };
+        assert_eq!(index_name, &None, "{sql}");
+        assert_eq!(index_type, &Some(IndexType::BTree), "{sql}");
+
+        mysql_and_generic().verified_stmt(&format!(
+            "ALTER TABLE t ADD CONSTRAINT c {key} USING HASH (id)"
+        ));
+
+        let sql = format!("CREATE TABLE t (id INT, {key} USING (id))");
+        assert_eq!(
+            mysql_and_generic().parse_sql_statements(&sql),
+            Err(ParserError::ParserError(
+                "Expected: identifier, found: (".to_string()
+            )),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_create_trigger_single_statement_body() {
+    let sql = "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET NEW.id = 1; DROP TRIGGER tr";
+    let statements = mysql_and_generic().parse_sql_statements(sql).unwrap();
+    let [Statement::CreateTrigger(CreateTrigger {
+        statements: Some(body),
+        ..
+    }), Statement::DropTrigger(_)] = &statements[..]
+    else {
+        panic!("{statements:?}")
+    };
+    assert!(
+        matches!(body.statements()[..], [Statement::Set(_)]),
+        "{body:?}"
+    );
+
+    assert_eq!(
+        mysql_and_generic()
+            .parse_sql_statements("CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW"),
+        Err(ParserError::ParserError(
+            "Expected: an SQL statement, found: EOF".to_string()
+        ))
+    );
+}
+
+#[test]
+fn test_index_option_comment_escape() {
+    match mysql_and_generic()
+        .verified_stmt("CREATE TABLE t (a INT, INDEX idx (a) COMMENT 'foo''bar')")
+    {
+        Statement::CreateTable(CreateTable { constraints, .. }) => match &constraints[..] {
+            [TableConstraint::Index(c)] => {
+                assert_eq!(
+                    c.index_options,
+                    vec![IndexOption::Comment("foo'bar".to_string())]
+                );
+            }
+            _ => unreachable!(),
+        },
+        _ => unreachable!(),
+    }
+
+    match mysql_and_generic()
+        .verified_stmt("CREATE TABLE t (a INT, UNIQUE KEY uk (a) COMMENT 'it''s an ''index''')")
+    {
+        Statement::CreateTable(CreateTable { constraints, .. }) => match &constraints[..] {
+            [TableConstraint::Unique(c)] => {
+                assert_eq!(
+                    c.index_options,
+                    vec![IndexOption::Comment("it's an 'index'".to_string())]
+                );
+            }
+            _ => unreachable!(),
+        },
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        mysql_and_generic()
+            .parse_sql_statements("CREATE TABLE t (a INT, INDEX idx (a) COMMENT 'unterminated)")
+            .unwrap_err(),
+        ParserError::TokenizerError(
+            "Unterminated string literal at Line: 1, Column: 46".to_string()
+        )
+    );
+}
+
+#[test]
+fn test_index_constraint_multiple_index_options() {
+    match mysql_and_generic().verified_stmt(
+        "CREATE TABLE t (a INT, b INT, INDEX idx (a, b) USING BTREE COMMENT 'lookup')",
+    ) {
+        Statement::CreateTable(CreateTable { constraints, .. }) => match &constraints[..] {
+            [TableConstraint::Index(c)] => {
+                assert!(!c.display_as_key);
+                assert_eq!(
+                    c.index_options,
+                    vec![
+                        IndexOption::Using(IndexType::BTree),
+                        IndexOption::Comment("lookup".to_string()),
+                    ]
+                );
+            }
+            _ => unreachable!(),
+        },
+        _ => unreachable!(),
+    }
+
+    match mysql_and_generic().verified_stmt(
+        "CREATE TABLE t (a INT, KEY k (a) USING HASH COMMENT 'hash index' USING BTREE)",
+    ) {
+        Statement::CreateTable(CreateTable { constraints, .. }) => match &constraints[..] {
+            [TableConstraint::Index(c)] => {
+                assert!(c.display_as_key);
+                assert_eq!(
+                    c.index_options,
+                    vec![
+                        IndexOption::Using(IndexType::Hash),
+                        IndexOption::Comment("hash index".to_string()),
+                        IndexOption::Using(IndexType::BTree),
+                    ]
+                );
+            }
+            _ => unreachable!(),
+        },
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        mysql_and_generic()
+            .parse_sql_statements(
+                "CREATE TABLE t (a INT, INDEX idx (a) USING BTREE, COMMENT 'lookup')",
+            )
+            .unwrap_err(),
+        ParserError::ParserError("Expected: a data type name, found: 'lookup'".to_string())
+    );
 }

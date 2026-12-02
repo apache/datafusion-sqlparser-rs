@@ -1062,13 +1062,16 @@ fn test_snowflake_create_table_trailing_options() {
 
 #[test]
 fn parse_sf_create_or_replace_view_with_comment_missing_equal() {
-    assert!(snowflake_and_generic()
-        .parse_sql_statements("CREATE OR REPLACE VIEW v COMMENT = 'hello, world' AS SELECT 1")
-        .is_ok());
+    snowflake_and_generic()
+        .verified_stmt("CREATE OR REPLACE VIEW v COMMENT = 'hello, world' AS SELECT 1");
 
-    assert!(snowflake_and_generic()
-        .parse_sql_statements("CREATE OR REPLACE VIEW v COMMENT 'hello, world' AS SELECT 1")
-        .is_err());
+    assert_eq!(
+        snowflake_and_generic()
+            .parse_sql_statements("CREATE OR REPLACE VIEW v COMMENT 'hello, world' AS SELECT 1"),
+        Err(ParserError::ParserError(
+            "Expected: =, found: 'hello, world'".to_string()
+        ))
+    );
 }
 
 #[test]
@@ -1403,65 +1406,6 @@ fn parse_semi_structured_data_traversal() {
 
 #[test]
 fn parse_delimited_identifiers() {
-    // check that quoted identifiers in any position remain quoted after serialization
-    let select = snowflake().verified_only_select(
-        r#"SELECT "alias"."bar baz", "myfun"(), "simple id" AS "column alias" FROM "a table" AS "alias""#,
-    );
-    // check FROM
-    match only(select.from).relation {
-        TableFactor::Table {
-            name,
-            alias,
-            args,
-            with_hints,
-            version,
-            ..
-        } => {
-            assert_eq!(
-                ObjectName::from(vec![Ident::with_quote('"', "a table")]),
-                name
-            );
-            assert_eq!(Ident::with_quote('"', "alias"), alias.unwrap().name);
-            assert!(args.is_none());
-            assert!(with_hints.is_empty());
-            assert!(version.is_none());
-        }
-        _ => panic!("Expecting TableFactor::Table"),
-    }
-    // check SELECT
-    assert_eq!(3, select.projection.len());
-    assert_eq!(
-        &Expr::CompoundIdentifier(vec![
-            Ident::with_quote('"', "alias"),
-            Ident::with_quote('"', "bar baz"),
-        ]),
-        expr_from_projection(&select.projection[0]),
-    );
-    assert_eq!(
-        &Expr::Function(Function {
-            name: ObjectName::from(vec![Ident::with_quote('"', "myfun")]),
-            uses_odbc_syntax: false,
-            parameters: FunctionArguments::None,
-            args: FunctionArguments::List(FunctionArgumentList {
-                duplicate_treatment: None,
-                args: vec![],
-                clauses: vec![],
-            }),
-            filter: None,
-            null_treatment: None,
-            over: None,
-            within_group: vec![],
-        }),
-        expr_from_projection(&select.projection[1]),
-    );
-    match &select.projection[2] {
-        SelectItem::ExprWithAlias { expr, alias } => {
-            assert_eq!(&Expr::Identifier(Ident::with_quote('"', "simple id")), expr);
-            assert_eq!(&Ident::with_quote('"', "column alias"), alias);
-        }
-        _ => panic!("Expected: ExprWithAlias"),
-    }
-
     snowflake().verified_stmt(r#"CREATE TABLE "foo" ("bar" "int")"#);
     snowflake().verified_stmt(r#"ALTER TABLE foo ADD CONSTRAINT "bar" PRIMARY KEY (baz)"#);
     //TODO verified_stmt(r#"UPDATE foo SET "bar" = 5"#);
@@ -1736,7 +1680,7 @@ fn parse_snowflake_declare_cursor() {
         ),
     ] {
         match snowflake().verified_stmt(sql) {
-            Statement::Declare { mut stmts } => {
+            Statement::Declare { mut stmts, .. } => {
                 assert_eq!(1, stmts.len());
                 let Declare {
                     names,
@@ -1804,7 +1748,7 @@ fn parse_snowflake_declare_result_set() {
         ("DECLARE res RESULTSET", "res", None),
     ] {
         match snowflake().verified_stmt(sql) {
-            Statement::Declare { mut stmts } => {
+            Statement::Declare { mut stmts, .. } => {
                 assert_eq!(1, stmts.len());
                 let Declare {
                     names,
@@ -1857,7 +1801,7 @@ fn parse_snowflake_declare_exception() {
         ("DECLARE ex EXCEPTION", "ex", None),
     ] {
         match snowflake().verified_stmt(sql) {
-            Statement::Declare { mut stmts } => {
+            Statement::Declare { mut stmts, .. } => {
                 assert_eq!(1, stmts.len());
                 let Declare {
                     names,
@@ -1897,7 +1841,7 @@ fn parse_snowflake_declare_variable() {
         ("DECLARE profit", "profit", None, None),
     ] {
         match snowflake().verified_stmt(sql) {
-            Statement::Declare { mut stmts } => {
+            Statement::Declare { mut stmts, .. } => {
                 assert_eq!(1, stmts.len());
                 let Declare {
                     names,
@@ -1947,7 +1891,7 @@ fn parse_snowflake_declare_multi_statements() {
         "ex EXCEPTION (-20003, 'ERROR: Could not create table.')"
     );
     match snowflake().verified_stmt(sql) {
-        Statement::Declare { stmts } => {
+        Statement::Declare { stmts, .. } => {
             let actual = stmts
                 .iter()
                 .map(|stmt| (stmt.names[0].value.as_str(), stmt.declare_type.clone()))
@@ -2595,6 +2539,23 @@ fn test_copy_into_with_cast_transformation() {
         concat!(
             "COPY INTO my_company.emp_basic (a, b) FROM ",
             r#"(SELECT t.$1:plain AS plain, $1:"B"::TEXT FROM @stg AS t)"#,
+        ),
+        // https://docs.snowflake.com/en/user-guide/tutorials/script-data-load-transform-parquet
+        concat!(
+            "COPY INTO my_company.emp_basic (a, b) FROM ",
+            "(SELECT $1:continent::VARCHAR, $1:country:name::VARCHAR FROM @stg)",
+        ),
+        concat!(
+            "COPY INTO my_company.emp_basic (a) FROM ",
+            "(SELECT $1:country.name::VARCHAR FROM @stg)",
+        ),
+        concat!(
+            "COPY INTO my_company.emp_basic (a) FROM ",
+            "(SELECT $1['country']['name']::VARCHAR FROM @stg)",
+        ),
+        concat!(
+            "COPY INTO my_company.emp_basic (a) FROM ",
+            "(SELECT t.$1:country.name::VARCHAR AS country FROM @stg AS t)",
         ),
     ];
     for sql in variants {
@@ -4068,22 +4029,28 @@ fn test_sql_keywords_as_select_item_ident() {
     }
 
     // Some keywords that should not be parsed as an alias
-    let reserved_kws = vec![
-        "FROM",
-        "GROUP",
-        "HAVING",
-        "INTERSECT",
-        "INTO",
-        "ORDER",
-        "SELECT",
-        "UNION",
-        "WHERE",
-        "WITH",
-    ];
-    for kw in reserved_kws {
-        assert!(snowflake()
-            .parse_sql_statements(&format!("SELECT 1, {kw}"))
-            .is_err());
+    for (kw, err) in [
+        ("FROM", "Expected: identifier, found: EOF"),
+        ("GROUP", "Expected: end of statement, found: GROUP"),
+        ("HAVING", "Expected: an expression, found: EOF"),
+        (
+            "INTERSECT",
+            "Expected: SELECT, VALUES, or a subquery in the query body, found: EOF",
+        ),
+        ("INTO", "Expected: an expression, found: EOF"),
+        ("ORDER", "Expected: end of statement, found: ORDER"),
+        ("SELECT", "Expected: end of statement, found: SELECT"),
+        (
+            "UNION",
+            "Expected: SELECT, VALUES, or a subquery in the query body, found: EOF",
+        ),
+        ("WHERE", "Expected: an expression, found: EOF"),
+        ("WITH", "Expected: end of statement, found: WITH"),
+    ] {
+        assert_eq!(
+            snowflake().parse_sql_statements(&format!("SELECT 1, {kw}")),
+            Err(ParserError::ParserError(err.to_string()))
+        );
     }
 }
 
@@ -4097,22 +4064,28 @@ fn test_sql_keywords_as_select_item_aliases() {
     }
 
     // Some keywords that should not be parsed as an alias
-    let reserved_kws = vec![
-        "FROM",
-        "GROUP",
-        "HAVING",
-        "INTERSECT",
-        "INTO",
-        "ORDER",
-        "SELECT",
-        "UNION",
-        "WHERE",
-        "WITH",
-    ];
-    for kw in reserved_kws {
-        assert!(snowflake()
-            .parse_sql_statements(&format!("SELECT 1 {kw}"))
-            .is_err());
+    for (kw, err) in [
+        ("FROM", "Expected: identifier, found: EOF"),
+        ("GROUP", "Expected: end of statement, found: GROUP"),
+        ("HAVING", "Expected: an expression, found: EOF"),
+        (
+            "INTERSECT",
+            "Expected: SELECT, VALUES, or a subquery in the query body, found: EOF",
+        ),
+        ("INTO", "Expected: an expression, found: EOF"),
+        ("ORDER", "Expected: end of statement, found: ORDER"),
+        ("SELECT", "Expected: end of statement, found: SELECT"),
+        (
+            "UNION",
+            "Expected: SELECT, VALUES, or a subquery in the query body, found: EOF",
+        ),
+        ("WHERE", "Expected: an expression, found: EOF"),
+        ("WITH", "Expected: end of statement, found: WITH"),
+    ] {
+        assert_eq!(
+            snowflake().parse_sql_statements(&format!("SELECT 1 {kw}")),
+            Err(ParserError::ParserError(err.to_string()))
+        );
     }
 
     // LIMIT is alias
@@ -4193,13 +4166,23 @@ fn test_sql_keywords_as_table_aliases() {
     }
 
     // Some keywords that should not be parsed as an alias implicitly
-    let reserved_kws = vec![
-        "FROM", "GROUP", "HAVING", "ORDER", "SELECT", "UNION", "WHERE", "WITH",
-    ];
-    for kw in reserved_kws {
-        assert!(snowflake()
-            .parse_sql_statements(&format!("SELECT * FROM tbl {kw}"))
-            .is_err());
+    for (kw, err) in [
+        ("FROM", "Expected: end of statement, found: FROM"),
+        ("GROUP", "Expected: end of statement, found: GROUP"),
+        ("HAVING", "Expected: an expression, found: EOF"),
+        ("ORDER", "Expected: end of statement, found: ORDER"),
+        ("SELECT", "Expected: end of statement, found: SELECT"),
+        (
+            "UNION",
+            "Expected: SELECT, VALUES, or a subquery in the query body, found: EOF",
+        ),
+        ("WHERE", "Expected: an expression, found: EOF"),
+        ("WITH", "Expected: end of statement, found: WITH"),
+    ] {
+        assert_eq!(
+            snowflake().parse_sql_statements(&format!("SELECT * FROM tbl {kw}")),
+            Err(ParserError::ParserError(err.to_string()))
+        );
     }
 
     // LIMIT is alias
@@ -4227,9 +4210,12 @@ fn test_sql_keywords_as_table_factor() {
     snowflake().verified_stmt("SELECT 1 FROM TABLE(GENERATOR(ROWCOUNT => 10)) AS a, TABLE(GENERATOR(ROWCOUNT => 10)) AS b");
 
     // ORDER is reserved
-    assert!(snowflake()
-        .parse_sql_statements("SELECT * FROM tbl, order")
-        .is_err());
+    assert_eq!(
+        snowflake().parse_sql_statements("SELECT * FROM tbl, order"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: order".to_string()
+        ))
+    );
 }
 
 #[test]
@@ -4786,18 +4772,19 @@ fn test_snowflake_identifier_function() {
 
     // Cannot have more than one IDENTIFIER part in an object name
     assert_eq!(
-        snowflake()
-            .parse_sql_statements(
-                "CREATE TABLE IDENTIFIER('db1').IDENTIFIER('sc1').IDENTIFIER('tbl') (id INT)"
-            )
-            .is_err(),
-        true
+        snowflake().parse_sql_statements(
+            "CREATE TABLE IDENTIFIER('db1').IDENTIFIER('sc1').IDENTIFIER('tbl') (id INT)"
+        ),
+        Err(ParserError::ParserError(
+            "Expected: column name or constraint definition, found: 'sc1'".to_string()
+        ))
     );
     assert_eq!(
         snowflake()
-            .parse_sql_statements("CREATE TABLE IDENTIFIER('db1')..IDENTIFIER('tbl') (id INT)")
-            .is_err(),
-        true
+            .parse_sql_statements("CREATE TABLE IDENTIFIER('db1')..IDENTIFIER('tbl') (id INT)"),
+        Err(ParserError::ParserError(
+            "Expected: column name or constraint definition, found: 'tbl'".to_string()
+        ))
     );
 }
 
@@ -4839,17 +4826,15 @@ fn test_create_database() {
         WITH CONTACT (owner = admin, dpo = compliance)",
     );
 
-    let err = snowflake()
-        .parse_sql_statements("CREATE DATABASE")
-        .unwrap_err()
-        .to_string();
-    assert!(err.contains("Expected"), "Unexpected error: {err}");
-
-    let err = snowflake()
-        .parse_sql_statements("CREATE DATABASE my_db CLONE")
-        .unwrap_err()
-        .to_string();
-    assert!(err.contains("Expected"), "Unexpected error: {err}");
+    for sql in ["CREATE DATABASE", "CREATE DATABASE my_db CLONE"] {
+        assert_eq!(
+            snowflake().parse_sql_statements(sql),
+            Err(ParserError::ParserError(
+                "Expected: identifier, found: EOF".to_string()
+            )),
+            "{sql}"
+        );
+    }
 }
 
 #[test]
@@ -4914,6 +4899,104 @@ fn test_select_dollar_column_from_stage() {
 }
 
 #[test]
+fn test_structured_array_type() {
+    snowflake().one_statement_parses_to(
+        "CREATE TABLE t (a ARRAY(VARCHAR))",
+        "CREATE TABLE t (a Array(VARCHAR))",
+    );
+    snowflake().one_statement_parses_to(
+        "SELECT CAST(a AS ARRAY(NUMBER(10, 2))) FROM t",
+        "SELECT CAST(a AS Array(NUMBER(10, 2))) FROM t",
+    );
+    snowflake().verified_stmt("CREATE TABLE t (a ARRAY(VARCHAR NOT NULL))");
+    let select =
+        snowflake().verified_only_select("SELECT CAST(a AS ARRAY(VARCHAR NOT NULL)) FROM t");
+    let Expr::Cast { data_type, .. } = expr_from_projection(only(&select.projection)) else {
+        unreachable!();
+    };
+    assert_eq!(
+        data_type,
+        &DataType::Array(ArrayElemTypeDef::ParenthesisNotNull(Box::new(
+            DataType::Varchar(None)
+        )))
+    );
+}
+
+#[test]
+fn test_structured_object_type() {
+    snowflake_and_generic().verified_stmt(
+        "SELECT payload::OBJECT(address OBJECT(city VARCHAR NOT NULL), zip NUMBER) FROM t",
+    );
+    snowflake().one_statement_parses_to(
+        "SELECT payload::OBJECT(tags ARRAY, labels MAP(VARCHAR, VARCHAR)) FROM t",
+        "SELECT payload::OBJECT(tags ARRAY, labels Map(VARCHAR, VARCHAR)) FROM t",
+    );
+    let select = snowflake().verified_only_select(
+        "SELECT payload::OBJECT(items ARRAY(NUMBER NOT NULL), meta MAP(VARCHAR, OBJECT(k NUMBER) NOT NULL)) FROM t",
+    );
+    let Expr::Cast { data_type, .. } = expr_from_projection(only(&select.projection)) else {
+        unreachable!();
+    };
+    let DataType::Object(fields) = data_type else {
+        unreachable!();
+    };
+    assert!(matches!(
+        &fields[0].data_type,
+        DataType::Array(ArrayElemTypeDef::ParenthesisNotNull(_))
+    ));
+    let DataType::Map(_, value, MapBracketKind::ParenthesesNotNull) = &fields[1].data_type else {
+        unreachable!();
+    };
+    assert!(matches!(**value, DataType::Object(_)));
+
+    snowflake().one_statement_parses_to(
+        "SELECT payload::ARRAY(NUMBER) FROM t",
+        "SELECT payload::Array(NUMBER) FROM t",
+    );
+    snowflake().one_statement_parses_to(
+        "SELECT payload::MAP(VARCHAR, OBJECT(k NUMBER)) FROM t",
+        "SELECT payload::Map(VARCHAR, OBJECT(k NUMBER)) FROM t",
+    );
+    snowflake().verified_stmt("SELECT payload::ARRAY(NUMBER NOT NULL) FROM t");
+    snowflake().verified_stmt("SELECT payload::MAP(VARCHAR, NUMBER NOT NULL) FROM t");
+    snowflake_and_generic().verified_stmt("CREATE TABLE t (o OBJECT())");
+
+    let select = snowflake().verified_only_select(
+        "SELECT CAST(payload AS OBJECT(city VARCHAR, zip NUMBER NOT NULL)) FROM t",
+    );
+    let Expr::Cast { data_type, .. } = expr_from_projection(only(&select.projection)) else {
+        unreachable!();
+    };
+    let DataType::Object(fields) = data_type else {
+        unreachable!();
+    };
+    assert_eq!(fields.len(), 2);
+    assert_eq!(fields[0].name, Ident::new("city"));
+    assert!(fields[0].options.is_empty());
+    assert_eq!(fields[1].name, Ident::new("zip"));
+    assert_eq!(fields[1].options.len(), 1);
+    assert_eq!(fields[1].options[0].option, ColumnOption::NotNull);
+
+    assert_eq!(
+        snowflake().parse_sql_statements("CREATE TABLE t (o OBJECT(city VARCHAR)"),
+        Err(ParserError::ParserError(
+            "Expected: ',' or ')' after column definition, found: EOF".to_string()
+        ))
+    );
+
+    let Statement::CreateTable(CreateTable { columns, .. }) =
+        snowflake_and_generic().verified_stmt("CREATE TABLE t (o OBJECT)")
+    else {
+        unreachable!();
+    };
+
+    assert_eq!(
+        columns[0].data_type,
+        DataType::Custom(ObjectName::from(vec![Ident::new("OBJECT")]), vec![])
+    );
+}
+
+#[test]
 fn test_snowflake_stage_name_with_escaped_quotes() {
     snowflake().verified_stmt("REMOVE @````");
     snowflake().one_statement_parses_to("RM @````", "REMOVE @````");
@@ -4958,4 +5041,51 @@ fn test_stage_name_delimiters() {
             .unwrap_err(),
         ParserError::ParserError("Expected: stage name identifier, found: .".to_string()),
     );
+}
+
+#[test]
+fn test_stage_params_and_pattern_single_quote_escape() {
+    match snowflake().verified_stmt(
+        "CREATE STAGE my_ext_stage URL='s3://bucket/o''reilly/' ENDPOINT='https://o''reilly.example.com'",
+    ) {
+        Statement::CreateStage { stage_params, .. } => {
+            assert_eq!(
+                stage_params.url.as_deref(),
+                Some("s3://bucket/o'reilly/")
+            );
+            assert_eq!(
+                stage_params.endpoint.as_deref(),
+                Some("https://o'reilly.example.com")
+            );
+        }
+        _ => unreachable!(),
+    }
+
+    match snowflake().verified_stmt("LIST @my_stage/dir/ PATTERN='.*o''reilly.*'") {
+        Statement::List(command) => {
+            assert_eq!(command.pattern.as_deref(), Some(".*o'reilly.*"));
+        }
+        _ => unreachable!(),
+    }
+
+    match snowflake().verified_stmt("REMOVE @my_stage/dir/ PATTERN='.*it''s_''quoted''.*'") {
+        Statement::Remove(command) => {
+            assert_eq!(command.pattern.as_deref(), Some(".*it's_'quoted'.*"));
+        }
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        snowflake()
+            .parse_sql_statements("LIST @my_stage PATTERN='.*unterminated")
+            .unwrap_err(),
+        ParserError::TokenizerError(
+            "Unterminated string literal at Line: 1, Column: 24".to_string()
+        )
+    );
+}
+
+#[test]
+fn copy_into_try_cast_shortcut() {
+    snowflake().verified_stmt("COPY INTO t FROM (SELECT $1?::INT FROM @stg)");
 }

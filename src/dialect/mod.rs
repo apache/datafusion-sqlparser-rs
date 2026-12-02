@@ -2401,6 +2401,18 @@ pub trait Dialect: Debug + Any {
     fn supports_aggregate_order_by_with_empty_args(&self) -> bool {
         false
     }
+
+    /// Returns true if the dialect accepts `UNIQUE` as a synonym of `DISTINCT`
+    /// in a function argument list, e.g. `COUNT(UNIQUE a)`.
+    ///
+    /// The modifier is parsed as
+    /// [`DuplicateTreatment::Distinct`](crate::ast::DuplicateTreatment::Distinct)
+    /// and therefore displayed as `DISTINCT`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Aggregate-Functions.html)
+    fn supports_unique_in_function_args(&self) -> bool {
+        false
+    }
 }
 
 /// Operators for which precedence must be defined.

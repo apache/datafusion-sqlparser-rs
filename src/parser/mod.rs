@@ -20896,7 +20896,9 @@ impl<'a> Parser<'a> {
         let loc = self.peek_token_ref().span.start;
         match (
             self.parse_keyword(Keyword::ALL),
-            self.parse_keyword(Keyword::DISTINCT),
+            self.parse_keyword(Keyword::DISTINCT)
+                || (self.dialect.supports_unique_in_function_args()
+                    && self.parse_keyword(Keyword::UNIQUE)),
         ) {
             (true, false) => Ok(Some(DuplicateTreatment::All)),
             (false, true) => Ok(Some(DuplicateTreatment::Distinct)),

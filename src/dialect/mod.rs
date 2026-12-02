@@ -926,6 +926,17 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect accepts `UNIQUE` as a synonym of `DISTINCT`
+    /// in a `SELECT` list, e.g. `SELECT UNIQUE a FROM t`.
+    ///
+    /// The modifier is parsed as [`Distinct::Distinct`](crate::ast::Distinct::Distinct)
+    /// and therefore displayed as `DISTINCT`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_select_unique(&self) -> bool {
+        false
+    }
+
     /// Dialect-specific infix parser override
     ///
     /// This method is called to parse the next infix expression.

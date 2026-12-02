@@ -22,8 +22,8 @@ use pretty_assertions::assert_eq;
 
 use sqlparser::{
     ast::{
-        BinaryOperator, Expr, Ident, Insert, ObjectName, Query, QuoteDelimitedString, SetExpr,
-        Statement, TableAliasWithoutColumns, TableObject, Value, ValueWithSpan,
+        BinaryOperator, Distinct, Expr, Ident, Insert, ObjectName, Query, QuoteDelimitedString,
+        SetExpr, Statement, TableAliasWithoutColumns, TableObject, Value, ValueWithSpan,
     },
     dialect::OracleDialect,
     parser::ParserError,
@@ -394,6 +394,54 @@ fn test_optimizer_hints() {
     assert_eq!(select.optimizer_hints.len(), 1);
     assert_eq!(select.optimizer_hints[0].prefix, "abc");
     assert_eq!(select.optimizer_hints[0].text, " text");
+}
+
+#[test]
+fn parse_select_unique() {
+    // `UNIQUE` is Oracle's synonym of `DISTINCT` and is displayed as `DISTINCT`
+    let select = oracle().verified_only_select_with_canonical(
+        "SELECT UNIQUE c.id FROM customers c",
+        "SELECT DISTINCT c.id FROM customers c",
+    );
+    assert_eq!(select.distinct, Some(Distinct::Distinct));
+
+    oracle().one_statement_parses_to(
+        "SELECT unique ROWID AS physical_row_id, c.id FROM customers c ORDER BY c.id",
+        "SELECT DISTINCT ROWID AS physical_row_id, c.id FROM customers c ORDER BY c.id",
+    );
+    oracle().one_statement_parses_to(
+        "SELECT COUNT(*) FROM (SELECT UNIQUE a FROM t)",
+        "SELECT COUNT(*) FROM (SELECT DISTINCT a FROM t)",
+    );
+
+    for (sql, expected) in [
+        (
+            "SELECT UNIQUE ALL a FROM t",
+            "Cannot specify UNIQUE then ALL",
+        ),
+        (
+            "SELECT UNIQUE DISTINCT a FROM t",
+            "Cannot specify UNIQUE then DISTINCT",
+        ),
+        (
+            "SELECT UNIQUE FROM t",
+            "Expected an expression, found: FROM",
+        ),
+    ] {
+        assert_eq!(
+            oracle().parse_sql_statements(sql),
+            Err(ParserError::ParserError(expected.to_string())),
+            "{sql}"
+        );
+    }
+
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_select_unique())
+            .parse_sql_statements("SELECT UNIQUE c.id FROM customers c"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: .".to_string()
+        ))
+    );
 }
 
 #[test]

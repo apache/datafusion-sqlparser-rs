@@ -16716,6 +16716,14 @@ impl<'a> Parser<'a> {
 
         let distinct = if distinct_select_modifier.is_some() {
             distinct_select_modifier
+        } else if self.dialect.supports_select_unique() && self.parse_keyword(Keyword::UNIQUE) {
+            if let Some(kw) = self.peek_one_of_keywords(&[Keyword::ALL, Keyword::DISTINCT]) {
+                return parser_err!(
+                    format!("Cannot specify UNIQUE then {kw:?}"),
+                    self.get_current_token().span.start
+                );
+            }
+            Some(Distinct::Distinct)
         } else {
             self.parse_all_or_distinct()?
         };

@@ -1172,7 +1172,7 @@ pub enum Expr {
         /// true for REGEXP, false for RLIKE (no difference in semantics)
         regexp: bool,
     },
-    /// `ANY` operation e.g. `foo > ANY(bar)`, comparison operator is one of `[=, >, <, =>, =<, !=]`
+    /// `ANY` operation e.g. `foo > ANY(bar)`
     /// <https://docs.snowflake.com/en/sql-reference/operators-subquery#all-any>
     AnyOp {
         /// Left operand.
@@ -1184,7 +1184,7 @@ pub enum Expr {
         /// ANY and SOME are synonymous: <https://docs.cloudera.com/cdw-runtime/cloud/using-hiveql/topics/hive_comparison_predicates.html>
         is_some: bool,
     },
-    /// `ALL` operation e.g. `foo > ALL(bar)`, comparison operator is one of `[=, >, <, =>, =<, !=]`
+    /// `ALL` operation e.g. `foo > ALL(bar)`
     /// <https://docs.snowflake.com/en/sql-reference/operators-subquery#all-any>
     AllOp {
         /// Left operand.
@@ -2475,6 +2475,9 @@ impl fmt::Display for WindowSpec {
             } else {
                 write!(f, "{} {}", window_frame.units, window_frame.start_bound)?;
             }
+            if let Some(exclusion) = &window_frame.exclusion {
+                write!(f, " {exclusion}")?;
+            }
         }
         Ok(())
     }
@@ -2497,7 +2500,8 @@ pub struct WindowFrame {
     /// indicates the shorthand form (e.g. `ROWS 1 PRECEDING`), which must
     /// behave the same as `end_bound = WindowFrameBound::CurrentRow`.
     pub end_bound: Option<WindowFrameBound>,
-    // TBD: EXCLUDE
+    /// The optional exclusion clause for the window frame.
+    pub exclusion: Option<WindowFrameExclusion>,
 }
 
 impl Default for WindowFrame {
@@ -2509,6 +2513,7 @@ impl Default for WindowFrame {
             units: WindowFrameUnits::Range,
             start_bound: WindowFrameBound::Preceding(None),
             end_bound: None,
+            exclusion: None,
         }
     }
 }
@@ -2581,6 +2586,36 @@ impl fmt::Display for WindowFrameBound {
             WindowFrameBound::Preceding(Some(n)) => write!(f, "{n} PRECEDING"),
             WindowFrameBound::Following(Some(n)) => write!(f, "{n} FOLLOWING"),
         }
+    }
+}
+
+/// Specifies rows to exclude from a window frame.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum WindowFrameExclusion {
+    /// `EXCLUDE CURRENT ROW`
+    CurrentRow,
+    /// `EXCLUDE GROUP`
+    Group,
+    /// `EXCLUDE TIES`
+    Ties,
+    /// `EXCLUDE NO OTHERS`
+    NoOthers,
+}
+
+impl fmt::Display for WindowFrameExclusion {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "EXCLUDE {}",
+            match self {
+                WindowFrameExclusion::CurrentRow => "CURRENT ROW",
+                WindowFrameExclusion::Group => "GROUP",
+                WindowFrameExclusion::Ties => "TIES",
+                WindowFrameExclusion::NoOthers => "NO OTHERS",
+            }
+        )
     }
 }
 

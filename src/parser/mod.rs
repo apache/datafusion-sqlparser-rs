@@ -14937,17 +14937,11 @@ impl<'a> Parser<'a> {
                     result,
                 )));
             };
-            let group_by = match (modifier, expressions) {
-                (None, None) => GroupByExpr::All(modifiers),
-                (Some(modifier), Some(exprs)) => {
+            let group_by = match (expressions, modifier) {
+                (None, _) => GroupByExpr::All(modifiers),
+                (Some(exprs), None) => GroupByExpr::Expressions(exprs, modifiers),
+                (Some(exprs), Some(modifier)) => {
                     GroupByExpr::ExpressionsWithModifier(modifier, exprs, modifiers)
-                }
-                (None, Some(exprs)) => GroupByExpr::Expressions(exprs, modifiers),
-                (Some(_), None) => {
-                    return parser_err!(
-                        "BUG: GROUP BY modifier requires expressions",
-                        self.peek_token_ref().span.start
-                    )
                 }
             };
             Ok(Some(group_by))

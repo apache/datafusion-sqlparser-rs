@@ -11167,9 +11167,12 @@ fn parse_bitstring_literal_escaping() {
 fn parse_group_by_modifier() {
     for modifier in ["ALL", "DISTINCT"] {
         pg().verified_stmt(&format!("SELECT a FROM t GROUP BY {modifier} a"));
-        assert!(pg()
-            .parse_sql_statements(&format!("SELECT a FROM t GROUP BY {modifier}"))
-            .is_err());
+        assert_eq!(
+            pg().parse_sql_statements(&format!("SELECT a FROM t GROUP BY {modifier}")),
+            Err(ParserError::ParserError(
+                "Expected: an expression, found: EOF".to_string()
+            ))
+        );
     }
 }
 

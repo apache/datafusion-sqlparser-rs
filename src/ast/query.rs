@@ -3904,8 +3904,8 @@ impl fmt::Display for GroupByModifier {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 #[cfg_attr(feature = "visitor", visit(with = "visit_group_by"))]
-/// Represents the two syntactic forms that `GROUP BY` can take, including
-/// `GROUP BY ALL` with optional modifiers and ordinary `GROUP BY <exprs>`.
+/// Represents the three syntactic forms that `GROUP BY` can take, `GROUP BY ALL`
+/// with optional modifiers, ordinary `GROUP BY <exprs>` and `GROUP BY ALL | DISTINCT <exprs>`.
 pub enum GroupByExpr {
     /// ALL syntax of [Snowflake], [DuckDB] and [ClickHouse].
     ///
@@ -3919,7 +3919,7 @@ pub enum GroupByExpr {
     All(Vec<GroupByWithModifier>),
     /// `GROUP BY <expressions>` with optional modifiers.
     Expressions(Vec<Expr>, Vec<GroupByWithModifier>),
-    /// `GROUP BY ALL | DISTINCT <expressions>` with optional modifiers.
+    /// `GROUP BY ALL | DISTINCT <expressions>` of [PostgreSQL] with optional modifiers.
     ///
     /// [PostgreSQL]: <https://www.postgresql.org/docs/current/sql-select.html#SQL-GROUPBY>
     ExpressionsWithModifier(GroupByModifier, Vec<Expr>, Vec<GroupByWithModifier>),

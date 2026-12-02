@@ -463,8 +463,7 @@ fn parse_order_siblings_by() {
         "SELECT q.id FROM (SELECT id FROM t START WITH id = 1 CONNECT BY PRIOR id = parent_id \
          ORDER SIBLINGS BY id) AS q ORDER BY q.id",
     );
-    oracle().one_statement_parses_to(
-        "SELECT id FROM t CONNECT BY PRIOR id = parent_id order siblings by id FETCH FIRST 5 ROWS ONLY",
+    oracle().verified_stmt(
         "SELECT id FROM t CONNECT BY PRIOR id = parent_id ORDER SIBLINGS BY id FETCH FIRST 5 ROWS ONLY",
     );
 

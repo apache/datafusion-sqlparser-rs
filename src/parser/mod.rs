@@ -16716,6 +16716,16 @@ impl<'a> Parser<'a> {
 
         let distinct = if distinct_select_modifier.is_some() {
             distinct_select_modifier
+        } else if self.dialect.supports_select_unique() && self.peek_keyword(Keyword::UNIQUE) {
+            let loc = self.peek_token_ref().span.start;
+            self.advance_token();
+            if self.peek_keyword(Keyword::ALL) {
+                return parser_err!("Cannot specify UNIQUE then ALL".to_string(), loc);
+            }
+            if self.peek_keyword(Keyword::DISTINCT) {
+                return parser_err!("Cannot specify UNIQUE then DISTINCT".to_string(), loc);
+            }
+            Some(Distinct::Distinct)
         } else {
             self.parse_all_or_distinct()?
         };

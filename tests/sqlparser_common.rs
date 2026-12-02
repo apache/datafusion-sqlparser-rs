@@ -35,7 +35,7 @@ use sqlparser::ast::*;
 use sqlparser::dialect::{
     AnsiDialect, BigQueryDialect, ClickHouseDialect, DatabricksDialect, Dialect, DuckDbDialect,
     GenericDialect, HiveDialect, MsSqlDialect, MySqlDialect, OracleDialect, PostgreSqlDialect,
-    RedshiftSqlDialect, SQLiteDialect, SnowflakeDialect,
+    RedshiftSqlDialect, SQLiteDialect, SnowflakeDialect, SparkSqlDialect,
 };
 use sqlparser::keywords::{Keyword, ALL_KEYWORDS};
 use sqlparser::parser::{Parser, ParserError, ParserOptions};
@@ -23829,4 +23829,41 @@ fn parse_try_cast_shortcut() {
     ]);
     dialects.one_statement_parses_to("SELECT ? ::INT", "SELECT ?::INT");
     dialects.verified_stmt("SELECT v:items[0].price?::DECIMAL(10,2)");
+}
+
+#[test]
+fn parse_quantified_comparison_with_arbitrary_operator() {
+    let supported =
+        all_dialects_where(|d| d.supports_arbitrary_operator_in_quantified_comparison());
+    supported.verified_stmt("SELECT a @@ ANY(b)");
+    supported.verified_stmt("SELECT a + ALL(SELECT b FROM t)");
+    supported.verified_stmt("SELECT 'abc' % SOME(ARRAY['abd'])");
+
+    // `any(b)` is the aggregate in ClickHouse, Spark and Databricks, which Generic covers too.
+    let aggregate_any = TestedDialects::new(vec![
+        Box::new(ClickHouseDialect {}),
+        Box::new(SparkSqlDialect {}),
+        Box::new(DatabricksDialect {}),
+        Box::new(GenericDialect {}),
+    ]);
+    assert_eq!(
+        aggregate_any
+            .parse_sql_statements("SELECT a + any(b) FROM t")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected one of [=, >, <, =>, =<, !=, ~, ~*, !~, !~*, ~~, ~~*, !~~, !~~*] as comparison operator, found: +"
+    );
+
+    for (sql, keyword) in [
+        ("SELECT a AND ANY(b)", "AND"),
+        ("SELECT a OR ALL(b)", "OR"),
+        ("SELECT a XOR SOME(b)", "XOR"),
+        ("SELECT a OVERLAPS ANY(b)", "OVERLAPS"),
+    ] {
+        assert_eq!(
+            all_dialects().parse_sql_statements(sql).unwrap_err().to_string(),
+            format!("sql parser error: Expected one of [=, >, <, =>, =<, !=, ~, ~*, !~, !~*, ~~, ~~*, !~~, !~~*] as comparison operator, found: {keyword}"),
+            "{sql}"
+        );
+    }
 }

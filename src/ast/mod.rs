@@ -1172,7 +1172,7 @@ pub enum Expr {
         /// true for REGEXP, false for RLIKE (no difference in semantics)
         regexp: bool,
     },
-    /// `ANY` operation e.g. `foo > ANY(bar)`, comparison operator is one of `[=, >, <, =>, =<, !=]`
+    /// `ANY` operation e.g. `foo > ANY(bar)`
     /// <https://docs.snowflake.com/en/sql-reference/operators-subquery#all-any>
     AnyOp {
         /// Left operand.
@@ -1184,7 +1184,7 @@ pub enum Expr {
         /// ANY and SOME are synonymous: <https://docs.cloudera.com/cdw-runtime/cloud/using-hiveql/topics/hive_comparison_predicates.html>
         is_some: bool,
     },
-    /// `ALL` operation e.g. `foo > ALL(bar)`, comparison operator is one of `[=, >, <, =>, =<, !=]`
+    /// `ALL` operation e.g. `foo > ALL(bar)`
     /// <https://docs.snowflake.com/en/sql-reference/operators-subquery#all-any>
     AllOp {
         /// Left operand.

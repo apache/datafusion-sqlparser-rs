@@ -21644,7 +21644,8 @@ fn parse_insert_by_name() {
 #[test]
 fn parse_between_symmetric() {
     // See https://www.postgresql.org/docs/current/functions-comparison.html
-    match verified_expr("1 BETWEEN SYMMETRIC 2 AND 3") {
+    let supported = all_dialects_where(|d| d.supports_between_symmetric());
+    match supported.verified_expr("1 BETWEEN SYMMETRIC 2 AND 3") {
         Expr::Between {
             symmetric, negated, ..
         } => {
@@ -21655,10 +21656,22 @@ fn parse_between_symmetric() {
     }
 
     // ASYMMETRIC is the default behavior and is not preserved as SQL text.
-    one_statement_parses_to(
+    supported.one_statement_parses_to(
         "SELECT * FROM t WHERE 1 NOT BETWEEN ASYMMETRIC 2 AND 3",
         "SELECT * FROM t WHERE 1 NOT BETWEEN 2 AND 3",
     );
+
+    // `SYMMETRIC` is reserved where supported, so it can't be the low bound
+    assert_eq!(
+        supported.parse_sql_statements("SELECT a BETWEEN symmetric AND 5"),
+        Err(ParserError::ParserError(
+            "Expected: AND, found: 5".to_string()
+        ))
+    );
+
+    let unsupported = all_dialects_where(|d| !d.supports_between_symmetric());
+    unsupported.verified_expr("a BETWEEN symmetric AND 5");
+    unsupported.verified_expr("a BETWEEN asymmetric AND 5");
 }
 
 #[test]

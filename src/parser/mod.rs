@@ -4742,12 +4742,9 @@ impl<'a> Parser<'a> {
 
     /// Parses `[ASYMMETRIC | SYMMETRIC] <low> AND <high>`, assuming the `BETWEEN` keyword was already consumed.
     pub fn parse_between(&mut self, expr: Expr, negated: bool) -> Result<Expr, ParserError> {
-        let symmetric = if self.parse_keyword(Keyword::SYMMETRIC) {
-            true
-        } else {
-            let _ = self.parse_keyword(Keyword::ASYMMETRIC);
-            false
-        };
+        let symmetric = self.dialect.supports_between_symmetric()
+            && self.parse_one_of_keywords(&[Keyword::SYMMETRIC, Keyword::ASYMMETRIC])
+                == Some(Keyword::SYMMETRIC);
         let mut low = self.parse_subexpr(self.dialect.between_low_bound_precedence())?;
         if self.dialect.supports_comparison_in_between_low_bound()
             && matches!(

@@ -143,7 +143,6 @@ impl fmt::Display for ProjectionSelect {
 
 /// A node in a tree, representing a "query body" expression, roughly:
 /// `SELECT ... [ {UNION|EXCEPT|INTERSECT} SELECT ...]`
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
@@ -191,6 +190,7 @@ impl SetExpr {
 }
 
 impl fmt::Display for SetExpr {
+    #[cfg_attr(feature = "recursive-protection", recursive::recursive)]
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             SetExpr::Select(s) => s.fmt(f),
@@ -1454,6 +1454,46 @@ impl fmt::Display for TableIndexHints {
     }
 }
 
+/// A table-level index-selection directive, see [`TableFactor::Table::index_directives`].
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum TableIndexDirective {
+    /// `{USE | IGNORE | FORCE} {INDEX | KEY} [FOR ...] (index_name, ...)`, see
+    /// [MySQL](https://dev.mysql.com/doc/refman/8.4/en/index-hints.html)
+    MySql(TableIndexHints),
+    /// Require the named index with SQLite's [`INDEXED BY`](https://www.sqlite.org/lang_indexedby.html).
+    IndexedBy(Ident),
+    /// Prohibit index use except rowid lookups with SQLite's [`NOT INDEXED`](https://www.sqlite.org/lang_indexedby.html).
+    NotIndexed,
+}
+
+impl fmt::Display for TableIndexDirective {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            TableIndexDirective::MySql(hint) => hint.fmt(f),
+            TableIndexDirective::IndexedBy(name) => write!(f, "INDEXED BY {name}"),
+            TableIndexDirective::NotIndexed => f.write_str("NOT INDEXED"),
+        }
+    }
+}
+
+/// PostgreSQL table inheritance marker, see [`TableFactor::Table::inheritance`].
+///
+/// <https://www.postgresql.org/docs/current/sql-select.html#SQL-FROM>
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum TableInheritance {
+    /// `ONLY name`, or `ONLY (name)` when `parenthesized`, excluding descendant tables.
+    Only {
+        /// Whether the name was written in parentheses.
+        parenthesized: bool,
+    },
+    /// `name *`, explicitly including descendant tables.
+    IncludeDescendants,
+}
+
 /// A table name or a parenthesized subquery with an optional alias
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -1491,9 +1531,10 @@ pub enum TableFactor {
         /// Optional table sample modifier
         /// See: <https://jakewheat.github.io/sql-overview/sql-2016-foundation-grammar.html#sample-clause>
         sample: Option<TableSampleKind>,
-        /// Optional index hints(mysql)
-        /// See: <https://dev.mysql.com/doc/refman/8.4/en/index-hints.html>
-        index_hints: Vec<TableIndexHints>,
+        /// Optional table-level index-selection hints or requirements.
+        index_directives: Vec<TableIndexDirective>,
+        /// PostgreSQL `ONLY` or `*` inheritance marker.
+        inheritance: Option<TableInheritance>,
     },
     /// A derived table (a parenthesized subquery), optionally `LATERAL`.
     Derived {
@@ -1843,6 +1884,12 @@ pub enum TableSampleMethod {
     System,
     /// `BLOCK` sampling method.
     Block,
+    /// `RESERVOIR` sampling method.
+    ///
+    /// Picks a fixed number of rows (`n ROWS`) at random, or every row when the input has fewer.
+    ///
+    /// [Spanner](https://cloud.google.com/spanner/docs/reference/standard-sql/query-syntax#tablesample_operator)
+    Reservoir,
 }
 
 impl fmt::Display for TableSampleMethod {
@@ -1852,6 +1899,7 @@ impl fmt::Display for TableSampleMethod {
             TableSampleMethod::Row => write!(f, "ROW"),
             TableSampleMethod::System => write!(f, "SYSTEM"),
             TableSampleMethod::Block => write!(f, "BLOCK"),
+            TableSampleMethod::Reservoir => write!(f, "RESERVOIR"),
         }
     }
 }
@@ -2194,6 +2242,8 @@ pub enum RepetitionQuantifier {
     AtMost(u32),
     /// `{n,m}
     Range(u32, u32),
+    /// A reluctant (non-greedy) quantifier, for example `*?` or `{n,m}?`.
+    Reluctant(Box<RepetitionQuantifier>),
 }
 
 impl fmt::Display for RepetitionQuantifier {
@@ -2207,6 +2257,7 @@ impl fmt::Display for RepetitionQuantifier {
             AtLeast(n) => write!(f, "{{{n},}}"),
             AtMost(n) => write!(f, "{{,{n}}}"),
             Range(n, m) => write!(f, "{{{n},{m}}}"),
+            Reluctant(quantifier) => write!(f, "{quantifier}?"),
         }
     }
 }
@@ -2224,9 +2275,19 @@ impl fmt::Display for TableFactor {
                 with_ordinality,
                 json_path,
                 sample,
-                index_hints,
+                index_directives,
+                inheritance,
             } => {
-                name.fmt(f)?;
+                match inheritance {
+                    Some(TableInheritance::Only {
+                        parenthesized: true,
+                    }) => write!(f, "ONLY ({name})")?,
+                    Some(TableInheritance::Only {
+                        parenthesized: false,
+                    }) => write!(f, "ONLY {name}")?,
+                    Some(TableInheritance::IncludeDescendants) => write!(f, "{name} *")?,
+                    None => name.fmt(f)?,
+                }
                 if let Some(json_path) = json_path {
                     json_path.fmt(f)?;
                 }
@@ -2253,8 +2314,8 @@ impl fmt::Display for TableFactor {
                 if let Some(alias) = alias {
                     write!(f, " {alias}")?;
                 }
-                if !index_hints.is_empty() {
-                    write!(f, " {}", display_separated(index_hints, " "))?;
+                if !index_directives.is_empty() {
+                    write!(f, " {}", display_separated(index_directives, " "))?;
                 }
                 if !with_hints.is_empty() {
                     write!(f, " WITH ({})", display_comma_separated(with_hints))?;
@@ -2701,6 +2762,9 @@ impl fmt::Display for Join {
                         JoinConstraint::Using(attrs) => {
                             write!(f, " USING({})", display_comma_separated(attrs))
                         }
+                        JoinConstraint::UsingAlias(columns, alias) => {
+                            write!(f, " USING({}) AS {alias}", display_comma_separated(columns))
+                        }
                         _ => Ok(()),
                     }
                 }
@@ -2890,6 +2954,8 @@ pub enum JoinConstraint {
     On(Expr),
     /// `USING(...)` list of column names.
     Using(Vec<ObjectName>),
+    /// `USING(...) AS alias` list of column names with an alias for the joined columns.
+    UsingAlias(Vec<ObjectName>, Ident),
     /// `NATURAL` join (columns matched automatically).
     Natural,
     /// No constraint specified (e.g. `CROSS JOIN`).
@@ -2974,8 +3040,15 @@ impl From<Ident> for OrderByExpr {
 impl fmt::Display for OrderByExpr {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}", self.expr)?;
+        self.fmt_sort_modifiers(f)
+    }
+}
+
+impl OrderByExpr {
+    /// Writes the modifiers that follow the sort expression (`ASC`/`DESC`, `NULLS`, `WITH FILL`).
+    pub(crate) fn fmt_sort_modifiers(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}", self.options)?;
-        if let Some(ref with_fill) = self.with_fill {
+        if let Some(with_fill) = &self.with_fill {
             write!(f, " {with_fill}")?
         }
         Ok(())
@@ -3593,6 +3666,10 @@ pub enum LockType {
     Share,
     /// `UPDATE` lock (exclusive/update lock).
     Update,
+    /// `NO KEY UPDATE` lock (PostgreSQL).
+    NoKeyUpdate,
+    /// `KEY SHARE` lock (PostgreSQL).
+    KeyShare,
 }
 
 impl fmt::Display for LockType {
@@ -3600,6 +3677,8 @@ impl fmt::Display for LockType {
         let select_lock = match self {
             LockType::Share => "SHARE",
             LockType::Update => "UPDATE",
+            LockType::NoKeyUpdate => "NO KEY UPDATE",
+            LockType::KeyShare => "KEY SHARE",
         };
         write!(f, "{select_lock}")
     }

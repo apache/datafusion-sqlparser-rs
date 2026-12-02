@@ -15,12 +15,8 @@
 // specific language governing permissions and limitations
 // under the License.
 
-#[cfg(not(feature = "std"))]
-use alloc::boxed::Box;
-
-use crate::ast::{BinaryOperator, Expr};
+use crate::ast::Expr;
 use crate::dialect::Dialect;
-use crate::keywords::Keyword;
 use crate::parser::{Parser, ParserError};
 
 /// A [`Dialect`] for [Apache Spark SQL](https://spark.apache.org/docs/latest/sql-ref.html).
@@ -34,6 +30,22 @@ impl Dialect for SparkSqlDialect {
     // See https://spark.apache.org/docs/latest/sql-ref-identifier.html
     fn is_delimited_identifier_start(&self, ch: char) -> bool {
         matches!(ch, '`')
+    }
+
+    /// Aliases are identifiers, see `named_expression` in
+    /// <https://spark.apache.org/docs/latest/sql-ref-syntax-qry-select.html> and
+    /// <https://spark.apache.org/docs/latest/sql-ref-identifier.html>
+    fn supports_string_literal_column_alias(&self, _explicit: bool) -> bool {
+        false
+    }
+
+    /// Aliases are identifiers, see <https://spark.apache.org/docs/latest/sql-ref-identifier.html>
+    fn supports_string_literal_table_alias(&self, _explicit: bool) -> bool {
+        false
+    }
+
+    fn supports_comparison_in_between_low_bound(&self) -> bool {
+        true
     }
 
     /// See <https://spark.apache.org/docs/latest/sql-ref-identifier.html>
@@ -80,6 +92,16 @@ impl Dialect for SparkSqlDialect {
     }
 
     fn supports_nested_comments(&self) -> bool {
+        true
+    }
+
+    /// See <https://spark.apache.org/docs/latest/sql-ref-literals.html#string-literal>
+    fn supports_string_literal_backslash_escape(&self) -> bool {
+        true
+    }
+
+    /// Spark keeps the backslash in `\%` and `\_` so they still escape `LIKE` wildcards.
+    fn ignores_wildcard_escapes(&self) -> bool {
         true
     }
 
@@ -139,19 +161,6 @@ impl Dialect for SparkSqlDialect {
         expr: &Expr,
         precedence: u8,
     ) -> Option<Result<Expr, ParserError>> {
-        if parser.parse_keyword(Keyword::DIV) {
-            let left = Box::new(expr.clone());
-            let right = Box::new(match parser.parse_subexpr(precedence) {
-                Ok(expr) => expr,
-                Err(e) => return Some(Err(e)),
-            });
-            Some(Ok(Expr::BinaryOp {
-                left,
-                op: BinaryOperator::MyIntegerDivide,
-                right,
-            }))
-        } else {
-            None
-        }
+        super::parse_div_infix(parser, expr, precedence)
     }
 }

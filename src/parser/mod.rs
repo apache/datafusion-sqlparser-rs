@@ -3606,7 +3606,9 @@ impl<'a> Parser<'a> {
                 let mut text = format!("{first_value} {first_unit}");
                 let mut more = false;
                 while let Some((v, unit)) = self.maybe_parse(|p| {
-                    let v = p.parse_prefix()?;
+                    // Not `parse_prefix`, which would parse a whole signed
+                    // operand only to discard it.
+                    let v = p.parse_interval_literal_value()?;
                     let v = Self::interval_unit_value(&v)
                         .ok_or_else(|| ParserError::ParserError("not an interval value".into()))?;
                     if !p.next_token_is_temporal_unit() {

@@ -35,7 +35,7 @@ use sqlparser::ast::*;
 use sqlparser::dialect::{
     AnsiDialect, BigQueryDialect, ClickHouseDialect, DatabricksDialect, Dialect, DuckDbDialect,
     GenericDialect, HiveDialect, MsSqlDialect, MySqlDialect, OracleDialect, PostgreSqlDialect,
-    RedshiftSqlDialect, SQLiteDialect, SnowflakeDialect,
+    RedshiftSqlDialect, SQLiteDialect, SnowflakeDialect, SparkSqlDialect,
 };
 use sqlparser::keywords::{Keyword, ALL_KEYWORDS};
 use sqlparser::parser::{Parser, ParserError, ParserOptions};
@@ -7486,6 +7486,35 @@ fn parse_interval_multi_units() {
     dialects.verified_stmt("SELECT INTERVAL 3 DAY + 1");
     dialects.verified_stmt("SELECT d + INTERVAL 1 DAY FROM t");
     dialects.verified_stmt("SELECT INTERVAL 1 DAY, 2 FROM t");
+}
+
+/// Looking for another value and unit used to parse a whole signed operand, so
+/// `INTERVAL 1 DAY - +!INTERVAL 1 DAY ...` parsed each later interval twice per
+/// junction, doubling the work.
+#[test]
+fn parse_interval_multi_units_unary_chain_no_exponential_blowup() {
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
+
+    let dialects = all_dialects_where(|d| d.supports_interval_multi_units());
+    dialects.verified_stmt("SELECT INTERVAL 1 DAY - +INTERVAL 2 HOUR");
+    dialects.verified_stmt("SELECT INTERVAL 1 DAY - -2 AS HOUR");
+
+    // Each junction nests, so the default recursion limit would stop the parse early.
+    let sql = format!("SELECT {}", ["INTERVAL -1 MONTH 1 DAY"; 40].join(" - +!"));
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        for dialect in [&SparkSqlDialect {} as &dyn Dialect, &DatabricksDialect {}] {
+            let _ = Parser::new(dialect)
+                .with_recursion_limit(256)
+                .try_with_sql(&sql)
+                .and_then(|mut p| p.parse_statements());
+        }
+        let _ = tx.send(());
+    });
+    rx.recv_timeout(Duration::from_secs(5))
+        .expect("parser should handle this quickly, not loop exponentially");
 }
 
 #[test]

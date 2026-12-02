@@ -2873,9 +2873,7 @@ impl<'a> Parser<'a> {
             Ok(WindowFrameExclusion::Group)
         } else if self.parse_keyword(Keyword::TIES) {
             Ok(WindowFrameExclusion::Ties)
-        } else if self.parse_keyword(Keyword::NO)
-            && self.consume_token(&Token::make_word("OTHERS", None))
-        {
+        } else if self.parse_keywords(&[Keyword::NO, Keyword::OTHERS]) {
             Ok(WindowFrameExclusion::NoOthers)
         } else {
             let next_token = self.next_token();

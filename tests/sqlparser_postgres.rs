@@ -11174,21 +11174,34 @@ fn parse_window_frame_exclusion() {
     ] {
         dialects.verified_stmt(sql);
     }
-
-    let invalid = "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE ALL)";
-    assert_eq!(
-        pg().parse_sql_statements(invalid).unwrap_err(),
-        ParserError::ParserError(
-            "Expected: CURRENT ROW, GROUP, TIES, or NO OTHERS, found: ALL".to_string()
-        )
+    dialects.one_statement_parses_to(
+        "SELECT sum(1) OVER (ROWS CURRENT ROW exclude no others)",
+        "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE NO OTHERS)",
     );
 
-    let unsupported = all_dialects_where(|d| !d.supports_window_frame_exclusion());
-    let sql = "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE TIES)";
-    for dialect in unsupported.dialects {
-        let parser = TestedDialects::new(vec![dialect]);
-        assert!(parser.parse_sql_statements(sql).is_err());
+    for (sql, found) in [
+        ("SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE ALL)", "ALL"),
+        (
+            "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE NO TIES)",
+            "NO",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql),
+            Err(ParserError::ParserError(format!(
+                "Expected: CURRENT ROW, GROUP, TIES, or NO OTHERS, found: {found}"
+            ))),
+            "{sql}"
+        );
     }
+
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_window_frame_exclusion())
+            .parse_sql_statements("SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE TIES)"),
+        Err(ParserError::ParserError(
+            "Expected: ), found: EXCLUDE".to_string()
+        ))
+    );
 }
 
 #[test]

@@ -21418,11 +21418,32 @@ fn parse_xml_is_document_predicate() {
     let dialects = all_dialects_where(|d| d.supports_xml_expressions());
     dialects.one_statement_parses_to("SELECT '<a/>' IS document", "SELECT '<a/>' IS DOCUMENT");
     dialects.verified_stmt("SELECT '<a/>' IS NOT DOCUMENT");
+    assert_eq!(
+        dialects.verified_expr("x IS NOT DOCUMENT"),
+        Expr::IsDocument {
+            expr: Box::new(Expr::Identifier(Ident::new("x"))),
+            negated: true,
+        }
+    );
 
-    let others = all_dialects_except(|d| d.supports_xml_expressions());
-    assert!(others
-        .parse_sql_statements("SELECT '<a/>' IS DOCUMENT")
-        .is_err());
+    let expected = |found: &str| {
+        Err(ParserError::ParserError(format!(
+            "Expected: [NOT] NULL | TRUE | FALSE | DISTINCT | [NOT] JSON [VALUE | SCALAR | ARRAY | OBJECT] [WITH | WITHOUT UNIQUE [KEYS]] | [form] NORMALIZED FROM after IS, found: {found}"
+        )))
+    };
+
+    // A quoted identifier is not the `DOCUMENT` keyword
+    assert_eq!(
+        dialects.parse_sql_statements(r#"SELECT '<a/>' IS "document""#),
+        expected(r#""document""#)
+    );
+
+    // Dialects with a general `IS` operator (e.g. SQLite) accept any right operand
+    let others = all_dialects_where(|d| !d.supports_xml_expressions() && !d.supports_is_operator());
+    assert_eq!(
+        others.parse_sql_statements("SELECT '<a/>' IS DOCUMENT"),
+        expected("DOCUMENT")
+    );
 }
 
 /// Regression test for the 2^N parse-time blowup in `parse_compound_expr` on

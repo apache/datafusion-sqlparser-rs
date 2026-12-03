@@ -445,6 +445,47 @@ fn parse_select_unique() {
 }
 
 #[test]
+fn parse_order_siblings_by() {
+    let query = oracle().verified_query(
+        "SELECT id FROM customers START WITH id = 1 CONNECT BY PRIOR id = parent_id \
+         ORDER SIBLINGS BY id DESC NULLS LAST, name",
+    );
+    assert!(query.order_by.expect("ORDER SIBLINGS BY expected").siblings);
+    assert!(
+        !oracle()
+            .verified_query("SELECT id FROM t ORDER BY id")
+            .order_by
+            .expect("ORDER BY expected")
+            .siblings
+    );
+
+    oracle().verified_stmt(
+        "SELECT q.id FROM (SELECT id FROM t START WITH id = 1 CONNECT BY PRIOR id = parent_id \
+         ORDER SIBLINGS BY id) AS q ORDER BY q.id",
+    );
+    oracle().verified_stmt(
+        "SELECT id FROM t CONNECT BY PRIOR id = parent_id ORDER SIBLINGS BY id FETCH FIRST 5 ROWS ONLY",
+    );
+
+    // `siblings` is still an ordinary identifier
+    oracle().verified_stmt("SELECT siblings FROM t ORDER BY siblings");
+
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT id FROM t ORDER SIBLINGS BY"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: EOF".to_string()
+        ))
+    );
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_order_siblings_by())
+            .parse_sql_statements("SELECT id FROM t ORDER SIBLINGS BY id"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: ORDER".to_string()
+        ))
+    );
+}
+
+#[test]
 fn test_connect_by() {
     let oracle_dialect = oracle();
 

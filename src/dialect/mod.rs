@@ -526,6 +526,15 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports `ORDER SIBLINGS BY` in hierarchical
+    /// (`CONNECT BY`) queries, e.g.
+    /// `SELECT id FROM t START WITH id = 1 CONNECT BY PRIOR id = parent ORDER SIBLINGS BY id`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_order_siblings_by(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports `EXECUTE IMMEDIATE` statements.
     fn supports_execute_immediate(&self) -> bool {
         false

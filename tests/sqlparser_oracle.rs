@@ -645,6 +645,38 @@ fn test_insert_without_alias() {
 }
 
 #[test]
+fn parse_table_sample_before_alias() {
+    use sqlparser::ast::{TableFactor, TableSampleKind, TableSampleModifier};
+
+    let select =
+        oracle().verified_only_select("SELECT c.id FROM customers SAMPLE (2) c WHERE c.id >= 0");
+    match &select.from[0].relation {
+        TableFactor::Table {
+            alias: Some(alias),
+            sample: Some(TableSampleKind::BeforeTableAlias(sample)),
+            ..
+        } => {
+            assert_eq!(alias.name, Ident::new("c"));
+            assert_eq!(sample.modifier, TableSampleModifier::Sample);
+        }
+        other => panic!("unexpected table factor: {other:?}"),
+    }
+
+    oracle().verified_stmt("SELECT * FROM t SAMPLE BLOCK (10) SEED (1) x");
+    oracle().verified_stmt(
+        r#"SELECT c.id FROM customers SAMPLE (5) "sampled" JOIN customers c ON "sampled".id = c.id"#,
+    );
+
+    // Oracle places the sample clause before the alias, not after it
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT * FROM t x SAMPLE (2)"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: SAMPLE".into()
+        ))
+    );
+}
+
+#[test]
 fn parse_non_reserved_keyword_table_names() {
     oracle().verified_stmt("SELECT * FROM limit");
     oracle().verified_stmt("SELECT * FROM t JOIN limit ON TRUE");

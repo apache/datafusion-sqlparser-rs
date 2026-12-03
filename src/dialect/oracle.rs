@@ -138,4 +138,9 @@ impl Dialect for OracleDialect {
     fn supports_insert_table_query(&self) -> bool {
         true
     }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_table_sample_before_alias(&self) -> bool {
+        true
+    }
 }

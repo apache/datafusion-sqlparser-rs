@@ -1939,6 +1939,7 @@ impl Spanned for Function {
             null_treatment: _, // enum
             over: _,           // todo
             within_group,
+            keep,
         } = self;
 
         union_spans(
@@ -1948,7 +1949,11 @@ impl Spanned for Function {
                 .chain(iter::once(args.span()))
                 .chain(iter::once(parameters.span()))
                 .chain(filter.iter().map(|i| i.span()))
-                .chain(within_group.iter().map(|i| i.span())),
+                .chain(within_group.iter().map(|i| i.span()))
+                .chain(
+                    keep.iter()
+                        .flat_map(|k| k.order_by.iter().map(|i| i.span())),
+                ),
         )
     }
 }

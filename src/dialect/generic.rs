@@ -281,6 +281,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_aggregate_keep_clause(&self) -> bool {
+        true
+    }
+
     fn supports_select_wildcard_exclude(&self) -> bool {
         true
     }

@@ -1665,6 +1665,7 @@ impl<'a> Parser<'a> {
                         filter: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     })))
                 }
             Keyword::CURRENT_TIMESTAMP
@@ -1727,6 +1728,7 @@ impl<'a> Parser<'a> {
                         null_treatment: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     })))
                 }
             Keyword::NOT => Ok(Some(self.parse_not()?)),
@@ -2698,6 +2700,7 @@ impl<'a> Parser<'a> {
                 null_treatment: None,
                 over: None,
                 within_group: vec![],
+                keep: None,
             });
         }
 
@@ -2726,6 +2729,14 @@ impl<'a> Parser<'a> {
             order_by
         } else {
             vec![]
+        };
+
+        let keep = if self.dialect.supports_aggregate_keep_clause()
+            && self.parse_keyword_with_tokens(Keyword::KEEP, &[Token::LParen])
+        {
+            Some(Box::new(self.parse_keep_clause()?))
+        } else {
+            None
         };
 
         let filter = if self.dialect.supports_filter_during_aggregation()
@@ -2787,7 +2798,25 @@ impl<'a> Parser<'a> {
             filter,
             over,
             within_group,
+            keep,
         })
+    }
+
+    /// Parses the rest of a `KEEP (DENSE_RANK { FIRST | LAST } ORDER BY ...)` clause,
+    /// assuming `KEEP (` was already consumed.
+    fn parse_keep_clause(&mut self) -> Result<KeepClause, ParserError> {
+        self.expect_keyword_is(Keyword::DENSE_RANK)?;
+        let rank = if self.parse_keyword(Keyword::FIRST) {
+            KeepRank::First
+        } else if self.parse_keyword(Keyword::LAST) {
+            KeepRank::Last
+        } else {
+            return self.expected_ref("FIRST or LAST", self.peek_token_ref());
+        };
+        self.expect_keywords(&[Keyword::ORDER, Keyword::BY])?;
+        let order_by = self.parse_comma_separated(Parser::parse_order_by_expr)?;
+        self.expect_token(&Token::RParen)?;
+        Ok(KeepClause { rank, order_by })
     }
 
     /// Optionally parses a null treatment clause.
@@ -2822,6 +2851,7 @@ impl<'a> Parser<'a> {
             over: None,
             null_treatment: None,
             within_group: vec![],
+            keep: None,
         }))
     }
 
@@ -13268,6 +13298,7 @@ impl<'a> Parser<'a> {
                 filter: None,
                 null_treatment: None,
                 within_group: vec![],
+                keep: None,
             }))
         }
     }

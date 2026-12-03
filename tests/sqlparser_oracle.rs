@@ -617,6 +617,10 @@ fn parse_aggregate_keep_clause() {
         ))
     );
     assert_eq!(
+        oracle().parse_sql_statements("SELECT MAX(x) KEEP (DENSE_RANK LAST y) FROM t"),
+        Err(ParserError::ParserError("Expected: ORDER, found: y".into()))
+    );
+    assert_eq!(
         all_dialects_where(|d| !d.supports_aggregate_keep_clause())
             .parse_sql_statements("SELECT MAX(x) KEEP (DENSE_RANK LAST ORDER BY y) FROM t"),
         Err(ParserError::ParserError(

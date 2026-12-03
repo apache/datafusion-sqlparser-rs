@@ -3062,6 +3062,18 @@ pub mod tests {
     }
 
     #[test]
+    fn test_function_keep_clause_span() {
+        let dialect = &GenericDialect;
+        let mut test = SpanTest::new(dialect, "MAX(a) KEEP (DENSE_RANK LAST ORDER BY b)");
+        let expr = test.0.parse_expr().unwrap();
+        // The KEEP ordering extends the span past the argument list
+        assert_eq!(
+            test.get_source(expr.span()),
+            "MAX(a) KEEP (DENSE_RANK LAST ORDER BY b"
+        );
+    }
+
+    #[test]
     fn test_placeholder_span() {
         let sql = "\nSELECT\n  :fooBar";
         let r = Parser::parse_sql(&GenericDialect, sql).unwrap();

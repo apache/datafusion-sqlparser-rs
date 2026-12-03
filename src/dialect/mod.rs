@@ -526,6 +526,15 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports `ORDER SIBLINGS BY` in hierarchical
+    /// (`CONNECT BY`) queries, e.g.
+    /// `SELECT id FROM t START WITH id = 1 CONNECT BY PRIOR id = parent ORDER SIBLINGS BY id`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_order_siblings_by(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports `EXECUTE IMMEDIATE` statements.
     fn supports_execute_immediate(&self) -> bool {
         false
@@ -923,6 +932,17 @@ pub trait Dialect: Debug + Any {
     ///
     /// [MySQL](https://dev.mysql.com/doc/refman/8.4/en/select.html)
     fn supports_select_modifiers(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect accepts `UNIQUE` as a synonym of `DISTINCT`
+    /// in a `SELECT` list, e.g. `SELECT UNIQUE a FROM t`.
+    ///
+    /// The modifier is parsed as [`Distinct::Distinct`](crate::ast::Distinct::Distinct)
+    /// and therefore displayed as `DISTINCT`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_select_unique(&self) -> bool {
         false
     }
 
@@ -1457,6 +1477,14 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if `ANY`, `SOME` and `ALL` may follow operators outside the comparison
+    /// operator allowlist, as in `a @@ ANY(b)`.
+    ///
+    /// <https://www.postgresql.org/docs/current/functions-comparisons.html>
+    fn supports_arbitrary_operator_in_quantified_comparison(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports nested comments
     /// e.g. `/* /* nested */ */`
     fn supports_nested_comments(&self) -> bool {
@@ -1544,6 +1572,13 @@ pub trait Dialect: Debug + Any {
     /// on column constraints and on `PRIMARY KEY`, `UNIQUE` and `CHECK` table constraints.
     /// See <https://www.sqlite.org/lang_conflict.html>.
     fn supports_constraint_conflict_clause(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect supports window frame exclusions, e.g.
+    /// `ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE TIES`.
+    /// See <https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-WINDOW-FUNCTIONS>.
+    fn supports_window_frame_exclusion(&self) -> bool {
         false
     }
 
@@ -2373,6 +2408,18 @@ pub trait Dialect: Debug + Any {
     /// [SQLite](https://www.sqlite.org/lang_aggfunc.html#aggorderby),
     /// [DuckDB](https://duckdb.org/docs/current/sql/functions/aggregates#order-by-clause-in-aggregate-functions)
     fn supports_aggregate_order_by_with_empty_args(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect accepts `UNIQUE` as a synonym of `DISTINCT`
+    /// in a function argument list, e.g. `COUNT(UNIQUE a)`.
+    ///
+    /// The modifier is parsed as
+    /// [`DuplicateTreatment::Distinct`](crate::ast::DuplicateTreatment::Distinct)
+    /// and therefore displayed as `DISTINCT`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Aggregate-Functions.html)
+    fn supports_unique_in_function_args(&self) -> bool {
         false
     }
 }

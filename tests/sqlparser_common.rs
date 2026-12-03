@@ -9443,6 +9443,7 @@ fn parse_create_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option,
             if_not_exists,
             temporary,
             to,
@@ -9461,6 +9462,7 @@ fn parse_create_view() {
             assert_eq!(cluster_by, vec![]);
             assert!(comment.is_none());
             assert!(!late_binding);
+            assert!(check_option.is_none());
             assert!(!if_not_exists);
             assert!(!temporary);
             assert!(to.is_none());
@@ -9562,6 +9564,7 @@ fn parse_create_view_temporary() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9604,6 +9607,7 @@ fn parse_create_or_replace_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9650,6 +9654,7 @@ fn parse_create_or_replace_materialized_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9692,6 +9697,7 @@ fn parse_create_materialized_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9734,6 +9740,7 @@ fn parse_create_materialized_view_with_cluster_by() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -23931,5 +23938,60 @@ fn nested_derived_tables_do_not_overflow_the_stack() {
             .unwrap()
             .join()
             .unwrap();
+    }
+}
+
+#[test]
+fn parse_create_view_with_check_option() {
+    let dialects = all_dialects_where(|d| d.supports_create_view_check_option());
+    for (sql, expected) in [
+        (
+            "CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH CHECK OPTION",
+            ViewCheckOption::Unspecified,
+        ),
+        (
+            "CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH CASCADED CHECK OPTION",
+            ViewCheckOption::Cascaded,
+        ),
+        (
+            "CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH LOCAL CHECK OPTION",
+            ViewCheckOption::Local,
+        ),
+        (
+            "CREATE OR REPLACE VIEW v AS SELECT * FROM t WITH LOCAL CHECK OPTION",
+            ViewCheckOption::Local,
+        ),
+        (
+            "CREATE TEMPORARY VIEW v AS SELECT * FROM t WITH CHECK OPTION",
+            ViewCheckOption::Unspecified,
+        ),
+        (
+            "CREATE VIEW v (a, b) AS SELECT a, b FROM t UNION ALL SELECT a, b FROM u WITH CASCADED CHECK OPTION",
+            ViewCheckOption::Cascaded,
+        ),
+    ] {
+        match dialects.verified_stmt(sql) {
+            Statement::CreateView(CreateView { check_option, .. }) => {
+                assert_eq!(check_option, Some(expected), "{sql}")
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    for sql in [
+        "CREATE MATERIALIZED VIEW v AS SELECT 1 WITH CHECK OPTION",
+        "CREATE VIEW v AS SELECT 1 WITH CHECK",
+        "CREATE VIEW v AS SELECT 1 WITH LOCAL OPTION",
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: end of statement, found: WITH".to_string()),
+            "{sql}"
+        );
+    }
+
+    let sql = "CREATE VIEW v AS SELECT 1 WITH CHECK OPTION";
+    for dialect in all_dialects_where(|d| !d.supports_create_view_check_option()).dialects {
+        assert!(Parser::parse_sql(&*dialect, sql).is_err(), "{dialect:?}");
     }
 }

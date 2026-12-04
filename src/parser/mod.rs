@@ -17756,6 +17756,7 @@ impl<'a> Parser<'a> {
         Ok(TableWithJoins { relation, joins })
     }
 
+    #[cfg_attr(feature = "recursive-protection", recursive::recursive)]
     fn parse_joins(&mut self) -> Result<Vec<Join>, ParserError> {
         let mut joins = vec![];
         loop {

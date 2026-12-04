@@ -23915,3 +23915,21 @@ fn parse_quantified_comparison_with_arbitrary_operator() {
         );
     }
 }
+
+#[test]
+#[cfg(feature = "recursive-protection")]
+fn nested_derived_tables_do_not_overflow_the_stack() {
+    let sql = (0..6).fold("SELECT a FROM t".to_owned(), |inner, _| {
+        format!("SELECT a FROM (SELECT a IN (SELECT a FROM ({inner}) AS e) AS a FROM t) AS d")
+    });
+    // The remaining stack at each check depends on the thread's stack size.
+    for stack_kib in (256..=2048).step_by(4) {
+        let sql = sql.clone();
+        std::thread::Builder::new()
+            .stack_size(stack_kib * 1024)
+            .spawn(move || Parser::parse_sql(&GenericDialect {}, &sql).unwrap())
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+}

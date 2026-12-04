@@ -1,0 +1,1 @@
+SELECT TRIM(LEADING FROM ' a ') FROM dual

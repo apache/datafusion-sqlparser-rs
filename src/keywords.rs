@@ -1353,6 +1353,7 @@ pub const RESERVED_FOR_COLUMN_ALIAS: &[Keyword] = &[
     Keyword::DISTRIBUTE,
     Keyword::RETURNING,
     Keyword::VALUES,
+    Keyword::ON,
     // Reserved only as a column alias in the `SELECT` clause
     Keyword::FROM,
     Keyword::INTO,

@@ -23896,3 +23896,37 @@ fn parse_quantified_comparison_with_arbitrary_operator() {
         );
     }
 }
+
+#[test]
+fn parse_insert_select_on_conflict() {
+    let dialects = TestedDialects::new(vec![
+        Box::new(PostgreSqlDialect {}),
+        Box::new(GenericDialect {}),
+        Box::new(SQLiteDialect {}),
+    ]);
+
+    for sql in [
+        "INSERT INTO t SELECT 1 ON CONFLICT DO NOTHING",
+        "INSERT INTO t SELECT 1 AS \"ON\" ON CONFLICT DO NOTHING",
+        "INSERT INTO t SELECT 1 ON CONFLICT(a) DO UPDATE SET a = 1",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+
+    let pg_and_generic = TestedDialects::new(vec![
+        Box::new(PostgreSqlDialect {}),
+        Box::new(GenericDialect {}),
+    ]);
+    pg_and_generic.verified_stmt("INSERT INTO t SELECT 1 AS ON ON CONFLICT DO NOTHING");
+    let mysql_and_generic =
+        TestedDialects::new(vec![Box::new(MySqlDialect {}), Box::new(GenericDialect {})]);
+    mysql_and_generic.verified_stmt("INSERT INTO t SELECT 1 ON DUPLICATE KEY UPDATE a = 1");
+
+    let err = dialects
+        .parse_sql_statements("INSERT INTO t SELECT 1 ON CONFLICT")
+        .unwrap_err();
+    assert_eq!(
+        err,
+        ParserError::ParserError("Expected: DO, found: EOF".to_string())
+    );
+}

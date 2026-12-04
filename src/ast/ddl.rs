@@ -2170,6 +2170,8 @@ pub enum ColumnOption {
     CharacterSet(ObjectName),
     /// `COLLATE <name>` column option
     Collation(ObjectName),
+    /// `BINARY` column attribute, such as in MySQL's `CHAR(1) BINARY`
+    Binary,
     /// `COMMENT '<text>'` column option
     Comment(String),
     /// `ON UPDATE <expr>` column option
@@ -2327,6 +2329,7 @@ impl fmt::Display for ColumnOption {
             DialectSpecific(val) => write!(f, "{}", display_separated(val, " ")),
             CharacterSet(n) => write!(f, "CHARACTER SET {n}"),
             Collation(n) => write!(f, "COLLATE {n}"),
+            Binary => write!(f, "BINARY"),
             Comment(v) => write!(f, "COMMENT '{}'", escape_single_quote_string(v)),
             OnUpdate(expr) => write!(f, "ON UPDATE {expr}"),
             Generated {

@@ -5504,7 +5504,8 @@ impl<'a> Parser<'a> {
         self.parse_comma_separated(f)
     }
 
-    /// Parses 0 or more statements, each followed by a semicolon.
+    /// Parses 0 or more statements, each followed by a semicolon, which is
+    /// optional when [ParserOptions::require_semicolon_stmt_delimiter] is false.
     /// If the next token is any of `terminal_keywords` then no more
     /// statements will be parsed.
     pub(crate) fn parse_statement_list(
@@ -5513,6 +5514,10 @@ impl<'a> Parser<'a> {
     ) -> Result<Vec<Statement>, ParserError> {
         let mut values = vec![];
         loop {
+            if !self.options.require_semicolon_stmt_delimiter {
+                while self.consume_token(&Token::SemiColon) {}
+            }
+
             match &self.peek_nth_token_ref(0).token {
                 Token::EOF => break,
                 Token::Word(w)
@@ -5524,7 +5529,9 @@ impl<'a> Parser<'a> {
             }
 
             values.push(self.parse_statement()?);
-            self.expect_token(&Token::SemiColon)?;
+            if self.options.require_semicolon_stmt_delimiter {
+                self.expect_token(&Token::SemiColon)?;
+            }
         }
         Ok(values)
     }

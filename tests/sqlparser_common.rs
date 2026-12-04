@@ -10059,6 +10059,35 @@ fn parse_fetch_variations() {
 }
 
 #[test]
+fn parse_fetch_expression_quantity() {
+    let ast = verified_query("SELECT foo FROM bar FETCH FIRST (10 + 15) PERCENT ROWS ONLY");
+    assert_eq!(
+        ast.fetch,
+        Some(Fetch {
+            with_ties: false,
+            percent: true,
+            quantity: Some(Expr::Nested(Box::new(Expr::BinaryOp {
+                left: Box::new(Expr::value(number("10"))),
+                op: BinaryOperator::Plus,
+                right: Box::new(Expr::value(number("15"))),
+            }))),
+        })
+    );
+
+    verified_query(
+        "SELECT foo FROM bar ORDER BY baz OFFSET (SELECT 1) ROWS FETCH FIRST (SELECT 2) ROWS ONLY",
+    );
+    verified_query("SELECT foo FROM bar ORDER BY baz FETCH FIRST ABS(-1) ROWS WITH TIES");
+
+    assert_eq!(
+        all_dialects().parse_sql_statements("SELECT foo FROM bar FETCH FIRST , ROWS ONLY"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: ,".into()
+        ))
+    );
+}
+
+#[test]
 fn lateral_derived() {
     fn chk(lateral_in: bool) {
         let lateral_str = if lateral_in { "LATERAL " } else { "" };

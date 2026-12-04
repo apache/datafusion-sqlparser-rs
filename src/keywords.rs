@@ -1209,6 +1209,7 @@ define_keywords!(
     VARIABLE,
     VARIABLES,
     VARIADIC,
+    VARIANT,
     VARYING,
     VAR_POP,
     VAR_SAMP,

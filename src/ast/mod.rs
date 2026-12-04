@@ -2679,6 +2679,8 @@ impl fmt::Display for ShowCreateObject {
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Objects that can be targeted by a `COMMENT` statement.
 pub enum CommentObject {
+    /// An aggregate, `AGGREGATE name ( aggregate_signature )`.
+    Aggregate,
     /// A collation.
     Collation,
     /// A table column.
@@ -2701,16 +2703,24 @@ pub enum CommentObject {
     Index,
     /// A materialized view.
     MaterializedView,
+    /// A row-level security policy, `POLICY name ON table`.
+    Policy,
     /// A procedure.
     Procedure,
     /// A role.
     Role,
+    /// A function or procedure, `ROUTINE name [ ( argtypes ) ]`.
+    Routine,
+    /// A rewrite rule, `RULE name ON table`.
+    Rule,
     /// A schema.
     Schema,
     /// A sequence.
     Sequence,
     /// A table.
     Table,
+    /// A trigger, `TRIGGER name ON table`.
+    Trigger,
     /// A type.
     Type,
     /// A user.
@@ -2722,6 +2732,7 @@ pub enum CommentObject {
 impl fmt::Display for CommentObject {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
+            CommentObject::Aggregate => f.write_str("AGGREGATE"),
             CommentObject::Collation => f.write_str("COLLATION"),
             CommentObject::Column => f.write_str("COLUMN"),
             CommentObject::Constraint | CommentObject::DomainConstraint => {
@@ -2734,14 +2745,38 @@ impl fmt::Display for CommentObject {
             CommentObject::Function => f.write_str("FUNCTION"),
             CommentObject::Index => f.write_str("INDEX"),
             CommentObject::MaterializedView => f.write_str("MATERIALIZED VIEW"),
+            CommentObject::Policy => f.write_str("POLICY"),
             CommentObject::Procedure => f.write_str("PROCEDURE"),
             CommentObject::Role => f.write_str("ROLE"),
+            CommentObject::Routine => f.write_str("ROUTINE"),
+            CommentObject::Rule => f.write_str("RULE"),
             CommentObject::Schema => f.write_str("SCHEMA"),
             CommentObject::Sequence => f.write_str("SEQUENCE"),
             CommentObject::Table => f.write_str("TABLE"),
+            CommentObject::Trigger => f.write_str("TRIGGER"),
             CommentObject::Type => f.write_str("TYPE"),
             CommentObject::User => f.write_str("USER"),
             CommentObject::View => f.write_str("VIEW"),
+        }
+    }
+}
+
+/// Argument list identifying the routine or aggregate of a `COMMENT` statement.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum CommentArguments {
+    /// `( [ [ argmode ] [ argname ] argtype [, ...] ] )` of a function, procedure or routine.
+    Function(Vec<OperateFunctionArg>),
+    /// `( aggregate_signature )` of an aggregate.
+    Aggregate(AggregateArgs),
+}
+
+impl fmt::Display for CommentArguments {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            CommentArguments::Function(args) => write!(f, "({})", display_comma_separated(args)),
+            CommentArguments::Aggregate(args) => write!(f, "({args})"),
         }
     }
 }
@@ -4554,7 +4589,9 @@ pub enum Statement {
         object_type: CommentObject,
         /// Name of the object the comment applies to.
         object_name: ObjectName,
-        /// Table or domain owning the object, for `CONSTRAINT name ON [DOMAIN] parent`.
+        /// Argument list of a function, procedure, routine or aggregate.
+        arguments: Option<CommentArguments>,
+        /// Table or domain owning the object, for `name ON [DOMAIN] parent`.
         parent_name: Option<ObjectName>,
         /// Optional comment text (None to remove comment).
         comment: Option<String>,
@@ -6397,6 +6434,7 @@ impl fmt::Display for Statement {
             Statement::Comment {
                 object_type,
                 object_name,
+                arguments,
                 parent_name,
                 comment,
                 if_exists,
@@ -6405,7 +6443,11 @@ impl fmt::Display for Statement {
                 if *if_exists {
                     write!(f, "IF EXISTS ")?
                 };
-                write!(f, "ON {object_type} {object_name} ")?;
+                write!(f, "ON {object_type} {object_name}")?;
+                if let Some(arguments) = arguments {
+                    write!(f, "{arguments}")?;
+                }
+                f.write_str(" ")?;
                 if let Some(parent_name) = parent_name {
                     let domain = if *object_type == CommentObject::DomainConstraint {
                         "DOMAIN "

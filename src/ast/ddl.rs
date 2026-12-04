@@ -6290,11 +6290,10 @@ pub enum AggregateArgs {
     },
 }
 
-impl fmt::Display for AggregateSignature {
+impl fmt::Display for AggregateArgs {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{}(", self.name)?;
-        match &self.args {
-            AggregateArgs::Star => write!(f, "*")?,
+        match self {
+            AggregateArgs::Star => f.write_str("*"),
             AggregateArgs::List { args, order_by } => {
                 write!(f, "{}", display_comma_separated(args))?;
                 if let Some(order_by) = order_by {
@@ -6303,9 +6302,15 @@ impl fmt::Display for AggregateSignature {
                     }
                     write!(f, "ORDER BY {}", display_comma_separated(order_by))?;
                 }
+                Ok(())
             }
         }
-        write!(f, ")")
+    }
+}
+
+impl fmt::Display for AggregateSignature {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}({})", self.name, self.args)
     }
 }
 

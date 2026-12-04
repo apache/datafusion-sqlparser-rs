@@ -17137,6 +17137,7 @@ fn parse_comments() {
         Statement::Comment {
             object_type,
             object_name,
+            arguments: None,
             parent_name: None,
             comment: Some(comment),
             if_exists,
@@ -17175,6 +17176,7 @@ fn parse_comments() {
             Statement::Comment {
                 object_type,
                 object_name,
+                arguments: None,
                 parent_name: None,
                 comment: Some(comment),
                 if_exists,
@@ -17194,6 +17196,7 @@ fn parse_comments() {
         Statement::Comment {
             object_type,
             object_name,
+            arguments: None,
             parent_name: None,
             comment: None,
             if_exists,

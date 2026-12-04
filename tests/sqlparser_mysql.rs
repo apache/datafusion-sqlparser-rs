@@ -5372,3 +5372,25 @@ fn test_index_constraint_multiple_index_options() {
         ParserError::ParserError("Expected: a data type name, found: 'lookup'".to_string())
     );
 }
+
+#[test]
+fn parse_create_table_column_binary_attribute() {
+    match mysql().verified_stmt("CREATE TABLE t (c CHAR(1) BINARY)") {
+        Statement::CreateTable(CreateTable { columns, .. }) => {
+            assert_eq!(
+                columns[0].data_type,
+                DataType::Char(Some(CharacterLength::IntegerLength {
+                    length: 1,
+                    unit: None,
+                }))
+            );
+            assert_eq!(columns[0].options[0].option, ColumnOption::Binary);
+        }
+        _ => unreachable!(),
+    }
+    mysql().verified_stmt("CREATE TABLE t (c VARCHAR(10) BINARY NOT NULL)");
+    mysql().verified_stmt("CREATE TABLE t (c TEXT CHARACTER SET utf8mb4 BINARY)");
+    all_dialects_where(|d| !d.supports_binary_column_attribute())
+        .parse_sql_statements("CREATE TABLE t (c CHAR(1) BINARY)")
+        .unwrap_err();
+}

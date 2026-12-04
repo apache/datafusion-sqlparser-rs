@@ -3285,9 +3285,14 @@ impl<'a> Parser<'a> {
                 trim_where = Some(self.parse_trim_where()?);
             }
         }
-        if self.dialect.supports_comma_separated_trim() && self.parse_keyword(Keyword::FROM) {
+        // `TRIM(LEADING FROM x)`: a direction followed by FROM omits the trim character
+        if (trim_where.is_some() || self.dialect.supports_comma_separated_trim())
+            && self.parse_keyword(Keyword::FROM)
+        {
             let expr = self.parse_expr()?;
-            let trim_characters = if self.consume_token(&Token::Comma) {
+            let trim_characters = if self.dialect.supports_comma_separated_trim()
+                && self.consume_token(&Token::Comma)
+            {
                 Some(self.parse_comma_separated(Parser::parse_expr)?)
             } else {
                 None

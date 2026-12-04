@@ -386,6 +386,19 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports the `KEEP (DENSE_RANK FIRST | LAST ORDER BY ...)`
+    /// clause after an aggregate function call.
+    ///
+    /// Example:
+    /// ```sql
+    /// SELECT MAX(salary) KEEP (DENSE_RANK LAST ORDER BY hire_date) FROM employees
+    /// ```
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html)
+    fn supports_aggregate_keep_clause(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports referencing another named window
     /// within a window clause declaration.
     ///

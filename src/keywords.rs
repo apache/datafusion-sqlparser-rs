@@ -588,6 +588,7 @@ define_keywords!(
     JSONFILE,
     JSON_TABLE,
     JULIAN,
+    KEEP,
     KEY,
     KEYS,
     KEY_BLOCK_SIZE,

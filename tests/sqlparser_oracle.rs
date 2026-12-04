@@ -568,6 +568,68 @@ fn parse_unique_in_function_args() {
 }
 
 #[test]
+fn parse_aggregate_keep_clause() {
+    use sqlparser::ast::{KeepClause, KeepRank, OrderByExpr, OrderByOptions, SelectItem};
+
+    let select = oracle().verified_only_select(
+        "SELECT MAX(c.contact_name) KEEP (DENSE_RANK LAST ORDER BY c.id) AS metric FROM customers c",
+    );
+    match &select.projection[0] {
+        SelectItem::ExprWithAlias {
+            expr: Expr::Function(function),
+            ..
+        } => assert_eq!(
+            function.keep,
+            Some(Box::new(KeepClause {
+                rank: KeepRank::Last,
+                order_by: vec![OrderByExpr {
+                    expr: Expr::CompoundIdentifier(vec![Ident::new("c"), Ident::new("id")]),
+                    options: OrderByOptions {
+                        sort: None,
+                        nulls_first: None,
+                    },
+                    with_fill: None,
+                }],
+            }))
+        ),
+        other => panic!("unexpected projection: {other:?}"),
+    }
+
+    // FIRST, several ordering keys with options, and a following OVER clause
+    all_dialects_where(|d| d.supports_aggregate_keep_clause()).verified_stmt(
+        "SELECT department_id, MIN(salary) KEEP (DENSE_RANK FIRST ORDER BY commission_pct DESC NULLS LAST, hire_date) OVER (PARTITION BY department_id) FROM employees",
+    );
+
+    // KEEP is not reserved: without a following `(` it is still an alias
+    all_dialects_where(|d| d.supports_aggregate_keep_clause())
+        .one_statement_parses_to("SELECT MAX(x) keep FROM t", "SELECT MAX(x) AS keep FROM t");
+
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT MAX(x) KEEP (RANK LAST ORDER BY y) FROM t"),
+        Err(ParserError::ParserError(
+            "Expected: DENSE_RANK, found: RANK".into()
+        ))
+    );
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT MAX(x) KEEP (DENSE_RANK ORDER BY y) FROM t"),
+        Err(ParserError::ParserError(
+            "Expected: FIRST or LAST, found: ORDER".into()
+        ))
+    );
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT MAX(x) KEEP (DENSE_RANK LAST y) FROM t"),
+        Err(ParserError::ParserError("Expected: ORDER, found: y".into()))
+    );
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_aggregate_keep_clause())
+            .parse_sql_statements("SELECT MAX(x) KEEP (DENSE_RANK LAST ORDER BY y) FROM t"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: (".into()
+        ))
+    );
+}
+
+#[test]
 fn test_insert_with_table_alias() {
     let oracle_dialect = oracle();
 

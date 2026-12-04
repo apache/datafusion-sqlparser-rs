@@ -551,6 +551,7 @@ fn test_snowflake_create_table_cluster_by() {
                         null_treatment: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     }),
                 ])),
                 cluster_by
@@ -1614,7 +1615,8 @@ fn test_alter_table_clustering() {
                         filter: None,
                         null_treatment: None,
                         over: None,
-                        within_group: vec![]
+                        within_group: vec![],
+                        keep: None,
                     })
                 ],
             );

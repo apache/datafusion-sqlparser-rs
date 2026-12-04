@@ -2028,7 +2028,8 @@ fn parse_simple_insert() {
                                 ),
                                 Expr::value(number("3"))
                             ])
-                        ]
+                        ],
+                        values_token: AttachedToken::empty(),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2084,7 +2085,8 @@ fn parse_ignore_insert() {
                                     .with_empty_span()
                             ),
                             Expr::value(number("1"))
-                        ])]
+                        ])],
+                        values_token: AttachedToken::empty(),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2140,7 +2142,8 @@ fn parse_priority_insert() {
                                     .with_empty_span()
                             ),
                             Expr::value(number("1"))
-                        ])]
+                        ])],
+                        values_token: AttachedToken::empty(),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2193,7 +2196,8 @@ fn parse_priority_insert() {
                                     .with_empty_span()
                             ),
                             Expr::value(number("1"))
-                        ])]
+                        ])],
+                        values_token: AttachedToken::empty(),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2245,7 +2249,8 @@ fn parse_insert_as() {
                         explicit_row: false,
                         rows: vec![Parens::with_empty_span(vec![Expr::Value(
                             (Value::SingleQuotedString("2024-01-01".to_string())).with_empty_span()
-                        )])]
+                        )])],
+                        values_token: AttachedToken::empty(),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2312,7 +2317,8 @@ fn parse_insert_as() {
                                 (Value::SingleQuotedString("2024-01-01".to_string()))
                                     .with_empty_span()
                             )
-                        ])]
+                        ])],
+                        values_token: AttachedToken::empty(),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2369,7 +2375,8 @@ fn parse_replace_insert() {
                                     .with_empty_span()
                             ),
                             Expr::value(number("1"))
-                        ])]
+                        ])],
+                        values_token: AttachedToken::empty(),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2414,7 +2421,8 @@ fn parse_empty_row_insert() {
                         rows: vec![
                             Parens::with_empty_span(vec![]),
                             Parens::with_empty_span(vec![])
-                        ]
+                        ],
+                        values_token: AttachedToken::empty(),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2480,7 +2488,8 @@ fn parse_insert_with_on_duplicate_update() {
                             Expr::Value((Value::Boolean(true)).with_empty_span()),
                             Expr::Value((Value::Boolean(true)).with_empty_span()),
                             Expr::Value((Value::Boolean(true)).with_empty_span()),
-                        ])]
+                        ])],
+                        values_token: AttachedToken::empty(),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -5371,4 +5380,25 @@ fn test_index_constraint_multiple_index_options() {
             .unwrap_err(),
         ParserError::ParserError("Expected: a data type name, found: 'lookup'".to_string())
     );
+}
+
+#[test]
+fn test_mysql_value_span() {
+    let sql = r#"INSERT INTO t
+  VaLuE
+    (1)"#;
+    let stmt = mysql()
+        .run_parser_method(sql, |p| p.parse_statement())
+        .unwrap();
+    let Statement::Insert(Insert {
+        source: Some(source),
+        ..
+    }) = stmt
+    else {
+        panic!("expected INSERT with a source");
+    };
+    let SetExpr::Values(values) = *source.body else {
+        panic!("expected VALUES source");
+    };
+    assert_eq!(values.span(), Span::new((2, 3).into(), (3, 8).into()));
 }

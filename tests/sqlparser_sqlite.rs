@@ -2406,3 +2406,122 @@ fn parse_negated_glob_and_match() {
     }
     sqlite().verified_stmt("CREATE INDEX i ON t(id) WHERE id NOT GLOB 'h-*'");
 }
+
+#[test]
+fn pragma_boolean_values() {
+    for (sql, expected_sql, expected_bool, expected_is_eq) in [
+        (
+            "PRAGMA recursive_triggers = true",
+            "PRAGMA recursive_triggers = true",
+            true,
+            true,
+        ),
+        (
+            "PRAGMA recursive_triggers = false",
+            "PRAGMA recursive_triggers = false",
+            false,
+            true,
+        ),
+        (
+            "PRAGMA foreign_keys = ON",
+            "PRAGMA foreign_keys = true",
+            true,
+            true,
+        ),
+        (
+            "PRAGMA foreign_keys = OFF",
+            "PRAGMA foreign_keys = false",
+            false,
+            true,
+        ),
+        (
+            "PRAGMA foreign_keys = YES",
+            "PRAGMA foreign_keys = true",
+            true,
+            true,
+        ),
+        (
+            "PRAGMA foreign_keys = NO",
+            "PRAGMA foreign_keys = false",
+            false,
+            true,
+        ),
+        (
+            "PRAGMA foreign_keys(true)",
+            "PRAGMA foreign_keys(true)",
+            true,
+            false,
+        ),
+        (
+            "PRAGMA foreign_keys(false)",
+            "PRAGMA foreign_keys(false)",
+            false,
+            false,
+        ),
+        (
+            "PRAGMA foreign_keys(ON)",
+            "PRAGMA foreign_keys(true)",
+            true,
+            false,
+        ),
+        (
+            "PRAGMA foreign_keys(OFF)",
+            "PRAGMA foreign_keys(false)",
+            false,
+            false,
+        ),
+        (
+            "PRAGMA foreign_keys(YES)",
+            "PRAGMA foreign_keys(true)",
+            true,
+            false,
+        ),
+        (
+            "PRAGMA foreign_keys(NO)",
+            "PRAGMA foreign_keys(false)",
+            false,
+            false,
+        ),
+    ] {
+        match sqlite_and_generic().one_statement_parses_to(sql, expected_sql) {
+            Statement::Pragma {
+                value: Some(val),
+                is_eq,
+                ..
+            } => {
+                assert_eq!(val.value, Value::Boolean(expected_bool));
+                assert_eq!(is_eq, expected_is_eq);
+            }
+            stmt => panic!("expected Statement::Pragma, got {stmt:?}"),
+        }
+    }
+
+    match sqlite_and_generic().verified_stmt("PRAGMA foreign_keys = 'true'") {
+        Statement::Pragma {
+            value: Some(val),
+            is_eq: true,
+            ..
+        } => assert_eq!(val.value, Value::SingleQuotedString("true".to_string())),
+        stmt => panic!("expected Statement::Pragma, got {stmt:?}"),
+    }
+    match sqlite_and_generic().verified_stmt("PRAGMA foreign_keys(\"ON\")") {
+        Statement::Pragma {
+            value: Some(val),
+            is_eq: false,
+            ..
+        } => assert_eq!(val.value, Value::DoubleQuotedString("ON".to_string())),
+        stmt => panic!("expected Statement::Pragma, got {stmt:?}"),
+    }
+
+    let expected_err = Err(ParserError::ParserError(
+        "Expected: boolean, number, string, or ? placeholder, found: NULL".to_string(),
+    ));
+    assert_eq!(
+        sqlite_and_generic().parse_sql_statements("PRAGMA foreign_keys = NULL"),
+        expected_err
+    );
+    assert_eq!(
+        sqlite_and_generic().parse_sql_statements("PRAGMA foreign_keys(NULL)"),
+        expected_err
+    );
+}

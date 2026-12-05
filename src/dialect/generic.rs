@@ -77,6 +77,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_order_siblings_by(&self) -> bool {
+        true
+    }
+
     fn supports_match_recognize(&self) -> bool {
         true
     }
@@ -274,6 +278,10 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_filter_during_aggregation(&self) -> bool {
+        true
+    }
+
+    fn supports_aggregate_keep_clause(&self) -> bool {
         true
     }
 

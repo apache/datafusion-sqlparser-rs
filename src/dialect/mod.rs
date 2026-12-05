@@ -386,6 +386,19 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports the `KEEP (DENSE_RANK FIRST | LAST ORDER BY ...)`
+    /// clause after an aggregate function call.
+    ///
+    /// Example:
+    /// ```sql
+    /// SELECT MAX(salary) KEEP (DENSE_RANK LAST ORDER BY hire_date) FROM employees
+    /// ```
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html)
+    fn supports_aggregate_keep_clause(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports referencing another named window
     /// within a window clause declaration.
     ///
@@ -523,6 +536,15 @@ pub trait Dialect: Debug + Any {
 
     /// Returns true if the dialect supports CONNECT BY.
     fn supports_connect_by(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect supports `ORDER SIBLINGS BY` in hierarchical
+    /// (`CONNECT BY`) queries, e.g.
+    /// `SELECT id FROM t START WITH id = 1 CONNECT BY PRIOR id = parent ORDER SIBLINGS BY id`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_order_siblings_by(&self) -> bool {
         false
     }
 
@@ -2399,6 +2421,18 @@ pub trait Dialect: Debug + Any {
     /// [SQLite](https://www.sqlite.org/lang_aggfunc.html#aggorderby),
     /// [DuckDB](https://duckdb.org/docs/current/sql/functions/aggregates#order-by-clause-in-aggregate-functions)
     fn supports_aggregate_order_by_with_empty_args(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect accepts `UNIQUE` as a synonym of `DISTINCT`
+    /// in a function argument list, e.g. `COUNT(UNIQUE a)`.
+    ///
+    /// The modifier is parsed as
+    /// [`DuplicateTreatment::Distinct`](crate::ast::DuplicateTreatment::Distinct)
+    /// and therefore displayed as `DISTINCT`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Aggregate-Functions.html)
+    fn supports_unique_in_function_args(&self) -> bool {
         false
     }
 }

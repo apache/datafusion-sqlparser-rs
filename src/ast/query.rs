@@ -2987,11 +2987,21 @@ pub struct OrderBy {
 
     /// Optional `INTERPOLATE` clause (ClickHouse extension).
     pub interpolate: Option<Interpolate>,
+
+    /// `true` for `ORDER SIBLINGS BY`, which orders the rows of a hierarchical
+    /// query among siblings while preserving the hierarchy.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    pub siblings: bool,
 }
 
 impl fmt::Display for OrderBy {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "ORDER BY")?;
+        if self.siblings {
+            write!(f, "ORDER SIBLINGS BY")?;
+        } else {
+            write!(f, "ORDER BY")?;
+        }
         match &self.kind {
             OrderByKind::Expressions(exprs) => {
                 write!(f, " {}", display_comma_separated(exprs))?;

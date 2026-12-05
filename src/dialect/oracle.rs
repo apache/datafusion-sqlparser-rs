@@ -66,6 +66,11 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_order_siblings_by(&self) -> bool {
+        true
+    }
+
     fn supports_execute_immediate(&self) -> bool {
         true
     }
@@ -75,6 +80,16 @@ impl Dialect for OracleDialect {
     }
 
     fn supports_window_function_null_treatment_arg(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html>
+    fn supports_aggregate_keep_clause(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Aggregate-Functions.html>
+    fn supports_unique_in_function_args(&self) -> bool {
         true
     }
 
@@ -131,6 +146,11 @@ impl Dialect for OracleDialect {
 
     /// See <https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/INSERT.html#GUID-903F8043-0254-4EE9-ACC1-CB8AC0AF3423__I2126242>
     fn supports_insert_table_query(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_table_sample_before_alias(&self) -> bool {
         true
     }
 }

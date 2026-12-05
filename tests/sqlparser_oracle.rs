@@ -445,6 +445,47 @@ fn parse_select_unique() {
 }
 
 #[test]
+fn parse_order_siblings_by() {
+    let query = oracle().verified_query(
+        "SELECT id FROM customers START WITH id = 1 CONNECT BY PRIOR id = parent_id \
+         ORDER SIBLINGS BY id DESC NULLS LAST, name",
+    );
+    assert!(query.order_by.expect("ORDER SIBLINGS BY expected").siblings);
+    assert!(
+        !oracle()
+            .verified_query("SELECT id FROM t ORDER BY id")
+            .order_by
+            .expect("ORDER BY expected")
+            .siblings
+    );
+
+    oracle().verified_stmt(
+        "SELECT q.id FROM (SELECT id FROM t START WITH id = 1 CONNECT BY PRIOR id = parent_id \
+         ORDER SIBLINGS BY id) AS q ORDER BY q.id",
+    );
+    oracle().verified_stmt(
+        "SELECT id FROM t CONNECT BY PRIOR id = parent_id ORDER SIBLINGS BY id FETCH FIRST 5 ROWS ONLY",
+    );
+
+    // `siblings` is still an ordinary identifier
+    oracle().verified_stmt("SELECT siblings FROM t ORDER BY siblings");
+
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT id FROM t ORDER SIBLINGS BY"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: EOF".to_string()
+        ))
+    );
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_order_siblings_by())
+            .parse_sql_statements("SELECT id FROM t ORDER SIBLINGS BY id"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: ORDER".to_string()
+        ))
+    );
+}
+
+#[test]
 fn test_connect_by() {
     let oracle_dialect = oracle();
 
@@ -467,6 +508,124 @@ fn test_connect_by() {
           WHERE LEVEL > 1 AND department_id = 110 \
         CONNECT BY PRIOR employee_id = manager_id \
           ORDER BY \"Employee\", \"Manager\", \"Pathlen\", \"Path\"",
+    );
+}
+
+#[test]
+fn parse_unique_in_function_args() {
+    use sqlparser::ast::{DuplicateTreatment, Function, FunctionArguments};
+
+    // `UNIQUE` is Oracle's synonym of `DISTINCT` and is displayed as `DISTINCT`
+    let select = oracle().verified_only_select_with_canonical(
+        "SELECT COUNT(UNIQUE n) FROM t",
+        "SELECT COUNT(DISTINCT n) FROM t",
+    );
+    match expr_from_projection(&select.projection[0]) {
+        Expr::Function(Function {
+            args: FunctionArguments::List(args),
+            ..
+        }) => assert_eq!(args.duplicate_treatment, Some(DuplicateTreatment::Distinct)),
+        other => panic!("Expected a function call, got {other:?}"),
+    }
+
+    for (sql, canonical) in [
+        (
+            "SELECT AVG(ALL n), AVG(unique n), SUM(UNIQUE n) FROM t",
+            "SELECT AVG(ALL n), AVG(DISTINCT n), SUM(DISTINCT n) FROM t",
+        ),
+        (
+            "SELECT COUNT(UNIQUE n) OVER (PARTITION BY g) FROM t",
+            "SELECT COUNT(DISTINCT n) OVER (PARTITION BY g) FROM t",
+        ),
+        (
+            "SELECT COLLECT(UNIQUE n ORDER BY n DESC) FROM t",
+            "SELECT COLLECT(DISTINCT n ORDER BY n DESC) FROM t",
+        ),
+        (
+            "SELECT LISTAGG(UNIQUE n, ',') WITHIN GROUP (ORDER BY n) FROM t",
+            "SELECT LISTAGG(DISTINCT n, ',') WITHIN GROUP (ORDER BY n) FROM t",
+        ),
+    ] {
+        oracle().one_statement_parses_to(sql, canonical);
+    }
+
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT COUNT(ALL UNIQUE n) FROM t"),
+        Err(ParserError::ParserError(
+            "Cannot specify both ALL and DISTINCT".to_string()
+        ))
+    );
+
+    let unsupported = all_dialects_where(|d| !d.supports_unique_in_function_args());
+    assert_eq!(
+        unsupported.parse_sql_statements("SELECT COUNT(UNIQUE n) FROM t"),
+        Err(ParserError::ParserError(
+            "Expected: ), found: n".to_string()
+        ))
+    );
+    // `unique` is still an ordinary argument where it is not a keyword modifier
+    unsupported.verified_stmt("SELECT f(unique) FROM t");
+}
+
+#[test]
+fn parse_aggregate_keep_clause() {
+    use sqlparser::ast::{KeepClause, KeepRank, OrderByExpr, OrderByOptions, SelectItem};
+
+    let select = oracle().verified_only_select(
+        "SELECT MAX(c.contact_name) KEEP (DENSE_RANK LAST ORDER BY c.id) AS metric FROM customers c",
+    );
+    match &select.projection[0] {
+        SelectItem::ExprWithAlias {
+            expr: Expr::Function(function),
+            ..
+        } => assert_eq!(
+            function.keep,
+            Some(Box::new(KeepClause {
+                rank: KeepRank::Last,
+                order_by: vec![OrderByExpr {
+                    expr: Expr::CompoundIdentifier(vec![Ident::new("c"), Ident::new("id")]),
+                    options: OrderByOptions {
+                        sort: None,
+                        nulls_first: None,
+                    },
+                    with_fill: None,
+                }],
+            }))
+        ),
+        other => panic!("unexpected projection: {other:?}"),
+    }
+
+    // FIRST, several ordering keys with options, and a following OVER clause
+    all_dialects_where(|d| d.supports_aggregate_keep_clause()).verified_stmt(
+        "SELECT department_id, MIN(salary) KEEP (DENSE_RANK FIRST ORDER BY commission_pct DESC NULLS LAST, hire_date) OVER (PARTITION BY department_id) FROM employees",
+    );
+
+    // KEEP is not reserved: without a following `(` it is still an alias
+    all_dialects_where(|d| d.supports_aggregate_keep_clause())
+        .one_statement_parses_to("SELECT MAX(x) keep FROM t", "SELECT MAX(x) AS keep FROM t");
+
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT MAX(x) KEEP (RANK LAST ORDER BY y) FROM t"),
+        Err(ParserError::ParserError(
+            "Expected: DENSE_RANK, found: RANK".into()
+        ))
+    );
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT MAX(x) KEEP (DENSE_RANK ORDER BY y) FROM t"),
+        Err(ParserError::ParserError(
+            "Expected: FIRST or LAST, found: ORDER".into()
+        ))
+    );
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT MAX(x) KEEP (DENSE_RANK LAST y) FROM t"),
+        Err(ParserError::ParserError("Expected: ORDER, found: y".into()))
+    );
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_aggregate_keep_clause())
+            .parse_sql_statements("SELECT MAX(x) KEEP (DENSE_RANK LAST ORDER BY y) FROM t"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: (".into()
+        ))
     );
 }
 
@@ -586,6 +745,38 @@ fn test_insert_without_alias() {
         })
         if matches!(&*source, Query { body, .. } if matches!(&**body, SetExpr::Values(_)))
     ));
+}
+
+#[test]
+fn parse_table_sample_before_alias() {
+    use sqlparser::ast::{TableFactor, TableSampleKind, TableSampleModifier};
+
+    let select =
+        oracle().verified_only_select("SELECT c.id FROM customers SAMPLE (2) c WHERE c.id >= 0");
+    match &select.from[0].relation {
+        TableFactor::Table {
+            alias: Some(alias),
+            sample: Some(TableSampleKind::BeforeTableAlias(sample)),
+            ..
+        } => {
+            assert_eq!(alias.name, Ident::new("c"));
+            assert_eq!(sample.modifier, TableSampleModifier::Sample);
+        }
+        other => panic!("unexpected table factor: {other:?}"),
+    }
+
+    oracle().verified_stmt("SELECT * FROM t SAMPLE BLOCK (10) SEED (1) x");
+    oracle().verified_stmt(
+        r#"SELECT c.id FROM customers SAMPLE (5) "sampled" JOIN customers c ON "sampled".id = c.id"#,
+    );
+
+    // Oracle places the sample clause before the alias, not after it
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT * FROM t x SAMPLE (2)"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: SAMPLE".into()
+        ))
+    );
 }
 
 #[test]

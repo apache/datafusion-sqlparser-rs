@@ -8524,6 +8524,15 @@ pub struct Function {
     /// <aggregate_function>(expression) WITHIN GROUP (ORDER BY key [ASC | DESC], ...)
     /// ```
     pub within_group: Vec<OrderByExpr>,
+    /// The `KEEP (DENSE_RANK FIRST | LAST ORDER BY ...)` clause of an aggregate function.
+    ///
+    /// Example:
+    /// ```plaintext
+    /// MAX(salary) KEEP (DENSE_RANK LAST ORDER BY hire_date)
+    /// ```
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html)
+    pub keep: Option<Box<KeepClause>>,
     /// e.g. `x > 5` in `COUNT(x) FILTER (WHERE x > 5)`
     pub filter: Option<Box<Expr>>,
     /// Indicates how `NULL`s should be handled in the calculation.
@@ -8555,6 +8564,10 @@ impl fmt::Display for Function {
             )?;
         }
 
+        if let Some(keep) = &self.keep {
+            write!(f, " {keep}")?;
+        }
+
         if let Some(filter_cond) = &self.filter {
             write!(f, " FILTER (WHERE {filter_cond})")?;
         }
@@ -8573,6 +8586,56 @@ impl fmt::Display for Function {
         }
 
         Ok(())
+    }
+}
+
+/// The `KEEP` clause of an aggregate function, which restricts the aggregate to
+/// the rows that rank first or last by the given ordering.
+///
+/// Syntax:
+/// ```plaintext
+/// KEEP (DENSE_RANK { FIRST | LAST } ORDER BY expr [, ...])
+/// ```
+///
+/// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html)
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct KeepClause {
+    /// Whether the rows ranked `FIRST` or `LAST` are kept.
+    pub rank: KeepRank,
+    /// The ordering used to rank the rows.
+    pub order_by: Vec<OrderByExpr>,
+}
+
+impl fmt::Display for KeepClause {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "KEEP (DENSE_RANK {} ORDER BY {})",
+            self.rank,
+            display_comma_separated(&self.order_by)
+        )
+    }
+}
+
+/// Which rows a [KeepClause] keeps.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum KeepRank {
+    /// `DENSE_RANK FIRST`
+    First,
+    /// `DENSE_RANK LAST`
+    Last,
+}
+
+impl fmt::Display for KeepRank {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            KeepRank::First => "FIRST",
+            KeepRank::Last => "LAST",
+        })
     }
 }
 

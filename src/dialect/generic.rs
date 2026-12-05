@@ -277,6 +277,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_set_query_tags(&self) -> bool {
+        true
+    }
+
     fn supports_filter_during_aggregation(&self) -> bool {
         true
     }

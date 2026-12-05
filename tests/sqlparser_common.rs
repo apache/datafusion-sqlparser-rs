@@ -14752,17 +14752,85 @@ fn test_match_recognize() {
     }
 
     // RUNNING and FINAL measure semantics modifiers
-    let select = all_dialects_where(|d| d.supports_match_recognize()).verified_only_select(
-        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES RUNNING COUNT(*) AS r_cnt, FINAL LAST(a.price) AS f_price, running AS raw_col ALL ROWS PER MATCH PATTERN (a+) DEFINE a AS price > 0)",
-    );
+    let dialects = all_dialects_where(|d| d.supports_match_recognize());
+
+    let select = dialects.verified_only_select(concat!(
+        "SELECT * FROM my_table MATCH_RECOGNIZE(",
+        "MEASURES ",
+        "RUNNING COUNT(*) AS r_cnt, ",
+        "FINAL LAST(a.price) AS f_price, ",
+        "RUNNING running AS r_self, ",
+        "FINAL final AS f_self, ",
+        "running AS raw_running, ",
+        "final AS raw_final, ",
+        "running + 1 AS r_plus, ",
+        "final - 1 AS f_minus, ",
+        "running * 2 AS r_mul, ",
+        "running.price AS r_var_price, ",
+        "final.price AS f_var_price, ",
+        "running(a.price) AS r_fn, ",
+        "final(a.price) AS f_fn, ",
+        "running IS NULL AS r_null, ",
+        "final AND flag AS f_and ",
+        "ALL ROWS PER MATCH PATTERN (a+) DEFINE a AS price > 0)",
+    ));
     match &select.from[0].relation {
         TableFactor::MatchRecognize { measures, .. } => {
-            assert_eq!(measures.len(), 3);
-            assert_eq!(measures[0].semantics, Some(MeasureSemantics::Running));
-            assert_eq!(measures[1].semantics, Some(MeasureSemantics::Final));
-            assert_eq!(measures[2].semantics, None);
+            let expected_semantics = [
+                Some(MeasureSemantics::Running),
+                Some(MeasureSemantics::Final),
+                Some(MeasureSemantics::Running),
+                Some(MeasureSemantics::Final),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ];
+            let actual_semantics: Vec<_> = measures.iter().map(|m| m.semantics).collect();
+            assert_eq!(actual_semantics, expected_semantics);
+            assert_eq!(measures[6].expr.to_string(), "running + 1");
+            assert_eq!(measures[7].expr.to_string(), "final - 1");
+            assert_eq!(measures[9].expr.to_string(), "running.price");
+            assert_eq!(measures[11].expr.to_string(), "running(a.price)");
         }
         other => panic!("expected MatchRecognize, got {other:?}"),
+    }
+
+    // Lowercase modifiers and implicit aliases (without AS)
+    dialects.one_statement_parses_to(
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES running count(*) r_cnt, final last(a.price) f_price, running raw_r, final raw_f ALL ROWS PER MATCH PATTERN (a+) DEFINE a AS price > 0)",
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES RUNNING count(*) AS r_cnt, FINAL last(a.price) AS f_price, running AS raw_r, final AS raw_f ALL ROWS PER MATCH PATTERN (a+) DEFINE a AS price > 0)",
+    );
+
+    // Implicit alias on a final/running column directly before PATTERN, ONE ROW, or AFTER MATCH SKIP
+    for tail in [
+        "PATTERN (a+) DEFINE a AS price > 0",
+        "ONE ROW PER MATCH PATTERN (a+) DEFINE a AS price > 0",
+        "AFTER MATCH SKIP PAST LAST ROW PATTERN (a+) DEFINE a AS price > 0",
+    ] {
+        dialects.one_statement_parses_to(
+            &format!("SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES final raw_f {tail})"),
+            &format!("SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES final AS raw_f {tail})"),
+        );
+    }
+
+    // Negative cases: duplicate semantics modifier or missing alias
+    for invalid in [
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES RUNNING FINAL COUNT(*) AS c PATTERN (a+) DEFINE a AS price > 0)",
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES RUNNING COUNT(*) PATTERN (a+) DEFINE a AS price > 0)",
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES FINAL PATTERN (a+) DEFINE a AS price > 0)",
+    ] {
+        assert!(
+            dialects.parse_sql_statements(invalid).is_err(),
+            "expected parse error for: {invalid}"
+        );
     }
 }
 

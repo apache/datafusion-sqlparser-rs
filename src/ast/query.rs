@@ -2042,7 +2042,7 @@ impl fmt::Display for PivotValueSource {
 
 /// Optional SQL:2016 evaluation semantics modifier (`RUNNING` or `FINAL`) on a `MATCH_RECOGNIZE`
 /// measure.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum MeasureSemantics {

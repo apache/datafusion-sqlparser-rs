@@ -18446,39 +18446,7 @@ impl<'a> Parser<'a> {
         };
 
         let measures = if self.parse_keyword(Keyword::MEASURES) {
-            self.parse_comma_separated(|p| {
-                // Only treat RUNNING / FINAL as a MeasureSemantics prefix when not followed by
-                // an alias or expression terminator (preserving columns named `running` / `final`).
-                let semantics = if p.parse_keyword(Keyword::RUNNING) {
-                    if matches!(p.peek_token_ref().token, Token::Comma | Token::RParen)
-                        || p.peek_keyword(Keyword::AS)
-                    {
-                        p.prev_token();
-                        None
-                    } else {
-                        Some(MeasureSemantics::Running)
-                    }
-                } else if p.parse_keyword(Keyword::FINAL) {
-                    if matches!(p.peek_token_ref().token, Token::Comma | Token::RParen)
-                        || p.peek_keyword(Keyword::AS)
-                    {
-                        p.prev_token();
-                        None
-                    } else {
-                        Some(MeasureSemantics::Final)
-                    }
-                } else {
-                    None
-                };
-                let expr = p.parse_expr()?;
-                let _ = p.parse_keyword(Keyword::AS);
-                let alias = p.parse_identifier()?;
-                Ok(Measure {
-                    semantics,
-                    expr,
-                    alias,
-                })
-            })?
+            self.parse_comma_separated(Self::parse_match_recognize_measure)?
         } else {
             vec![]
         };
@@ -18560,6 +18528,61 @@ impl<'a> Parser<'a> {
             symbols,
             alias,
         })
+    }
+
+    fn parse_match_recognize_measure(&mut self) -> Result<Measure, ParserError> {
+        let semantics = if self.peek_keyword(Keyword::RUNNING) {
+            Some(MeasureSemantics::Running)
+        } else if self.peek_keyword(Keyword::FINAL) {
+            Some(MeasureSemantics::Final)
+        } else {
+            None
+        };
+
+        if let Some(semantics) = semantics {
+            // Rewind and parse as a plain expression if RUNNING/FINAL is used as a column,
+            // pattern variable, or function name rather than a semantics modifier.
+            if let Some(measure) = self.maybe_parse(|p| {
+                p.next_token();
+                if !matches!(p.peek_token_ref().token, Token::Word(_))
+                    || p.peek_keyword(Keyword::AS)
+                    || p.peek_keyword(Keyword::COLLATE)
+                    || p.get_next_precedence()? > p.dialect.prec_unknown()
+                {
+                    return p.expected_ref("measure expression", p.peek_token_ref());
+                }
+                let expr = p.parse_expr()?;
+                let _ = p.parse_keyword(Keyword::AS);
+                let alias = p.parse_identifier()?;
+                if !p.is_match_recognize_measure_end() {
+                    return p.expected_ref("comma or MATCH_RECOGNIZE clause", p.peek_token_ref());
+                }
+                Ok(Measure {
+                    semantics: Some(semantics),
+                    expr,
+                    alias,
+                })
+            })? {
+                return Ok(measure);
+            }
+        }
+
+        let expr = self.parse_expr()?;
+        let _ = self.parse_keyword(Keyword::AS);
+        let alias = self.parse_identifier()?;
+        Ok(Measure {
+            semantics: None,
+            expr,
+            alias,
+        })
+    }
+
+    fn is_match_recognize_measure_end(&mut self) -> bool {
+        matches!(self.peek_token_ref().token, Token::Comma)
+            || self.peek_keywords(&[Keyword::ONE, Keyword::ROW, Keyword::PER, Keyword::MATCH])
+            || self.peek_keywords(&[Keyword::ALL, Keyword::ROWS, Keyword::PER, Keyword::MATCH])
+            || self.peek_keywords(&[Keyword::AFTER, Keyword::MATCH, Keyword::SKIP])
+            || self.peek_keyword(Keyword::PATTERN)
     }
 
     fn parse_base_pattern(&mut self) -> Result<MatchRecognizePattern, ParserError> {

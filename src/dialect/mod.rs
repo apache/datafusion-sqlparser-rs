@@ -563,6 +563,11 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports `BETWEEN [ ASYMMETRIC | SYMMETRIC ]`.
+    fn supports_between_symmetric(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports a bare expression as the right-hand
     /// side of `IN`, without a parenthesized list — as in `x IN 'a'`.
     fn supports_in_unparenthesized_expr(&self) -> bool {

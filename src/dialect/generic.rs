@@ -361,6 +361,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_between_symmetric(&self) -> bool {
+        true
+    }
+
     fn supports_constraint_keyword_without_name(&self) -> bool {
         true
     }

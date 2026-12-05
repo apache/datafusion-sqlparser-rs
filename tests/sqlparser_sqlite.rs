@@ -1785,6 +1785,7 @@ fn parse_comparison_binds_tighter_than_equality() {
         sqlite().verified_expr("a BETWEEN b AND c < d"),
         Expr::Between {
             expr: Box::new(id("a")),
+            symmetric: false,
             negated: false,
             low: Box::new(id("b")),
             high: Box::new(binary(id("c"), BinaryOperator::Lt, id("d"))),
@@ -2291,6 +2292,7 @@ fn parse_like_glob_match_regexp_group_with_equality() {
             "a LIKE b BETWEEN c AND d",
             Expr::Between {
                 expr: Box::new(like(false, id("a"), id("b"), None)),
+                symmetric: false,
                 negated: false,
                 low: Box::new(id("c")),
                 high: Box::new(id("d")),

@@ -15017,6 +15017,100 @@ fn test_match_recognize_patterns() {
             ]),
         ]),
     );
+
+    // Unparenthesized exclusion following a symbol (not confused with `{n,m}` quantifier)
+    check(
+        "S1 {- S2 -}* S3",
+        Concat(vec![
+            Symbol(Named(Ident::new("S1"))),
+            Repetition(Box::new(Exclude(Named(Ident::new("S2")))), ZeroOrMore),
+            Symbol(Named(Ident::new("S3"))),
+        ]),
+    );
+    check(
+        "S1 {- S2 -} {- S3 -}{1,2}",
+        Concat(vec![
+            Symbol(Named(Ident::new("S1"))),
+            Exclude(Named(Ident::new("S2"))),
+            Repetition(Box::new(Exclude(Named(Ident::new("S3")))), Range(1, 2)),
+        ]),
+    );
+
+    // Case-insensitive PERMUTE (unquoted only; quoted remains a symbol)
+    let mr_dialects = all_dialects_where(|d| d.supports_match_recognize());
+    for pattern in ["permute(S1, S2)", "Permute(S1, S2)"] {
+        mr_dialects.one_statement_parses_to(
+            &format!(
+                "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN ({pattern}) DEFINE DUMMY AS 1 = 1)"
+            ),
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (PERMUTE(S1, S2)) DEFINE DUMMY AS 1 = 1)",
+        );
+    }
+    check(
+        "\"permute\"",
+        Symbol(Named(Ident::with_quote('"', "permute"))),
+    );
+
+    // Negative cases for exclusions, quantifiers, and PERMUTE
+    for (pattern, expected_err) in [
+        ("S1 {-1}", "Expected: identifier, found: 1"),
+        ("S1 {foo}", "Expected: quantifier range, found: foo"),
+        ("permute", "Expected: (, found: )"),
+    ] {
+        let sql = format!(
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN ({pattern}) DEFINE DUMMY AS 1 = 1)"
+        );
+        assert_eq!(
+            mr_dialects.parse_sql_statements(&sql),
+            Err(ParserError::ParserError(expected_err.to_string())),
+            "{pattern}"
+        );
+    }
+}
+
+#[test]
+fn parse_match_recognize_on_derived_table() {
+    let dialects = all_dialects_where(|d| d.supports_match_recognize());
+
+    let select = dialects.verified_only_select(
+        "SELECT * FROM (SELECT 1 AS id, 'A' AS tag) AS t MATCH_RECOGNIZE(ORDER BY id MEASURES MATCH_NUMBER() AS mn ONE ROW PER MATCH PATTERN (a) DEFINE a AS tag = 'A')",
+    );
+    assert!(matches!(
+        select.from[0].relation,
+        TableFactor::MatchRecognize { ref table, .. } if matches!(**table, TableFactor::Derived { .. })
+    ));
+
+    let select_values = dialects.verified_only_select(
+        "SELECT * FROM (VALUES (1, 'A'), (2, 'B')) AS t (id, tag) MATCH_RECOGNIZE(ORDER BY id PATTERN (a b) DEFINE a AS tag = 'A', b AS tag = 'B')",
+    );
+    assert!(matches!(
+        select_values.from[0].relation,
+        TableFactor::MatchRecognize { ref table, .. } if matches!(**table, TableFactor::Derived { .. })
+    ));
+
+    // Derived table without its own alias, with an alias on MATCH_RECOGNIZE
+    let select_no_derived_alias = dialects.verified_only_select(
+        "SELECT * FROM (SELECT 1 AS id, 'A' AS tag) MATCH_RECOGNIZE(ORDER BY id PATTERN (a) DEFINE a AS tag = 'A') AS mr",
+    );
+    assert!(matches!(
+        select_no_derived_alias.from[0].relation,
+        TableFactor::MatchRecognize {
+            ref table,
+            alias: Some(_),
+            ..
+        } if matches!(**table, TableFactor::Derived { alias: None, .. })
+    ));
+
+    // Dialects without MATCH_RECOGNIZE support reject it on derived tables
+    let unsupported = all_dialects_where(|d| !d.supports_match_recognize());
+    assert_eq!(
+        unsupported.parse_sql_statements(
+            "SELECT * FROM (SELECT 1 AS id) AS t MATCH_RECOGNIZE(PATTERN (a) DEFINE a AS 1 = 1)"
+        ),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: MATCH_RECOGNIZE".to_string()
+        ))
+    );
 }
 
 #[test]

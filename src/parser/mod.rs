@@ -16190,11 +16190,13 @@ impl<'a> Parser<'a> {
                 Keyword::RIGHT,
                 Keyword::FULL,
                 Keyword::CROSS,
+                Keyword::DISTINCT,
             ])?;
             match kw {
                 Keyword::SELECT => {
+                    let distinct = self.parse_all_or_distinct()?;
                     let exprs = self.parse_comma_separated(Parser::parse_select_item)?;
-                    pipe_operators.push(PipeOperator::Select { exprs })
+                    pipe_operators.push(PipeOperator::Select { distinct, exprs })
                 }
                 Keyword::EXTEND => {
                     let exprs = self.parse_comma_separated(Parser::parse_select_item)?;
@@ -16371,6 +16373,7 @@ impl<'a> Parser<'a> {
                     let join = joins.swap_remove(0);
                     pipe_operators.push(PipeOperator::Join(join))
                 }
+                Keyword::DISTINCT => pipe_operators.push(PipeOperator::Distinct),
                 unhandled => {
                     return Err(ParserError::ParserError(format!(
                     "`expect_one_of_keywords` further up allowed unhandled keyword: {unhandled:?}"

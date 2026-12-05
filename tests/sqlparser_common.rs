@@ -18776,6 +18776,46 @@ fn parse_pipe_operator_select() {
         "SELECT * FROM tbl |> SELECT id AS user_id",
     );
     dialects.verified_stmt("SELECT * FROM tbl |> SELECT id AS user_id");
+    dialects.verified_stmt("SELECT * FROM tbl |> SELECT DISTINCT id");
+    dialects.verified_stmt("SELECT * FROM tbl |> SELECT DISTINCT id, name");
+    dialects.verified_stmt("SELECT * FROM tbl |> SELECT DISTINCT *");
+    dialects.verified_stmt("SELECT * FROM tbl |> SELECT ALL id, name");
+    dialects.verified_stmt("SELECT * FROM tbl |> SELECT DISTINCT ON (id) id, name");
+    dialects.verified_query_with_canonical(
+        "SELECT * FROM tbl |> SELECT DISTINCT id user_id",
+        "SELECT * FROM tbl |> SELECT DISTINCT id AS user_id",
+    );
+
+    let query = dialects.verified_query("SELECT * FROM tbl |> SELECT DISTINCT id");
+    assert_eq!(
+        query.pipe_operators,
+        vec![PipeOperator::Select {
+            distinct: Some(Distinct::Distinct),
+            exprs: vec![SelectItem::UnnamedExpr(Expr::Identifier(Ident::new("id")))],
+        }]
+    );
+
+    let quoted =
+        all_dialects_where(|d| d.supports_pipe_operator() && d.is_delimited_identifier_start('"'))
+            .verified_query(r#"SELECT * FROM tbl |> SELECT "distinct""#);
+    assert_eq!(
+        quoted.pipe_operators,
+        vec![PipeOperator::Select {
+            distinct: None,
+            exprs: vec![SelectItem::UnnamedExpr(Expr::Identifier(
+                Ident::with_quote('"', "distinct")
+            ))],
+        }]
+    );
+}
+
+#[test]
+fn parse_pipe_operator_distinct() {
+    let dialects = all_dialects_where(|d| d.supports_pipe_operator());
+    let query = dialects.verified_query("SELECT * FROM tbl |> DISTINCT");
+    assert_eq!(query.pipe_operators, vec![PipeOperator::Distinct]);
+    dialects.verified_stmt("SELECT * FROM tbl |> DISTINCT |> LIMIT 10");
+    dialects.verified_stmt("SELECT * FROM tbl |> WHERE id > 1 |> DISTINCT |> ORDER BY id");
 }
 
 #[test]
@@ -19244,6 +19284,26 @@ fn parse_pipeline_operator_negative_tests() {
         (
             "SELECT * FROM users |> JOIN orders USING user_id",
             "Expected: a list of columns in parentheses, found: user_id",
+        ),
+        (
+            "SELECT * FROM users |> SELECT DISTINCT",
+            "Expected: an expression, found: EOF",
+        ),
+        (
+            "SELECT * FROM users |> SELECT ALL DISTINCT id",
+            "Cannot specify ALL then DISTINCT",
+        ),
+        (
+            "SELECT * FROM users |> SELECT DISTINCT ALL id",
+            "Cannot specify DISTINCT then ALL",
+        ),
+        (
+            "SELECT * FROM users |> DISTINCT id",
+            "Expected: end of statement, found: id",
+        ),
+        (
+            "SELECT * FROM users |> DISTINCT *",
+            "Expected: end of statement, found: *",
         ),
     ] {
         let res = dialects.parse_sql_statements(sql);

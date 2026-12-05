@@ -518,3 +518,25 @@ fn parse_approximate_percentile_disc() {
         "SELECT APPROXIMATE AS PERCENTILE_DISC FROM t",
     );
 }
+
+#[test]
+fn parse_comment_starting_inside_operator() {
+    redshift().one_statement_parses_to(
+        "select 2 #--'\n 3, pg_backend_pid() --'",
+        "SELECT 2 # 3, pg_backend_pid()",
+    );
+    redshift().one_statement_parses_to(
+        "select 9 |/*'*/ 2, pg_backend_pid() --'",
+        "SELECT 9 | 2, pg_backend_pid()",
+    );
+    redshift().one_statement_parses_to("select 'a' ||/*'*/ 'b'", "SELECT 'a' || 'b'");
+    redshift().one_statement_parses_to("select 2 #/*'*/ 3", "SELECT 2 # 3");
+    redshift().verified_stmt("SELECT #temp FROM #t");
+    assert_eq!(
+        redshift()
+            .parse_sql_statements("select 9 |/*unterminated")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Unexpected EOF while in a multi-line comment at Line: 1, Column: 25"
+    );
+}

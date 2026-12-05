@@ -1797,12 +1797,14 @@ impl<'a> Tokenizer<'a> {
                 }
                 '|' => {
                     chars.next(); // consume the '|'
-                    match chars.peek() {
-                        Some('/') => self.consume_for_binop(chars, "|/", Token::PGSquareRoot),
+                    match chars.peek().copied() {
+                        Some('/') if !self.starts_comment(chars) => {
+                            self.consume_for_binop(chars, "|/", Token::PGSquareRoot)
+                        }
                         Some('|') => {
                             chars.next(); // consume the second '|'
-                            match chars.peek() {
-                                Some('/') => {
+                            match chars.peek().copied() {
+                                Some('/') if !self.starts_comment(chars) => {
                                     self.consume_for_binop(chars, "||/", Token::PGCubeRoot)
                                 }
                                 _ => self.start_binop(chars, "||", Token::StringConcat),
@@ -2013,8 +2015,10 @@ impl<'a> Tokenizer<'a> {
                 }
                 '#' => {
                     chars.next();
-                    match chars.peek() {
-                        Some('-') => self.consume_for_binop(chars, "#-", Token::HashMinus),
+                    match chars.peek().copied() {
+                        Some('-') if !self.starts_comment(chars) => {
+                            self.consume_for_binop(chars, "#-", Token::HashMinus)
+                        }
                         Some('>') => {
                             chars.next();
                             match chars.peek() {
@@ -2028,19 +2032,25 @@ impl<'a> Tokenizer<'a> {
                         Some('#') if self.dialect.supports_geometric_types() => {
                             self.consume_for_binop(chars, "##", Token::DoubleSharp)
                         }
-                        Some(sch) if self.dialect.is_identifier_start('#') => {
-                            self.tokenize_identifier_or_keyword([ch, *sch], chars)
+                        Some(sch)
+                            if self.dialect.is_identifier_start('#')
+                                && self.dialect.is_identifier_part(sch) =>
+                        {
+                            self.tokenize_identifier_or_keyword([ch, sch], chars)
                         }
                         _ => self.start_binop(chars, "#", Token::Sharp),
                     }
                 }
                 '@' => {
                     chars.next();
-                    match chars.peek() {
+                    match chars.peek().copied() {
                         Some('@') if self.dialect.supports_geometric_types() => {
                             self.consume_and_return(chars, Token::AtAt)
                         }
-                        Some('-') if self.dialect.supports_geometric_types() => {
+                        Some('-')
+                            if self.dialect.supports_geometric_types()
+                                && !self.starts_comment(chars) =>
+                        {
                             chars.next();
                             match chars.peek() {
                                 Some('@') => self.consume_and_return(chars, Token::AtDashAt),
@@ -2073,7 +2083,7 @@ impl<'a> Tokenizer<'a> {
                         Some('\"') => Ok(Some(Token::AtSign)),
                         Some('`') => Ok(Some(Token::AtSign)),
                         Some(sch) if self.dialect.is_identifier_start('@') => {
-                            self.tokenize_identifier_or_keyword([ch, *sch], chars)
+                            self.tokenize_identifier_or_keyword([ch, sch], chars)
                         }
                         _ => Ok(Some(Token::AtSign)),
                     }
@@ -2086,7 +2096,7 @@ impl<'a> Tokenizer<'a> {
                 // Postgres uses ? for jsonb operators, not prepared statements
                 '?' if self.dialect.supports_geometric_types() => {
                     chars.next(); // consume
-                    match chars.peek() {
+                    match chars.peek().copied() {
                         Some('|') => {
                             chars.next();
                             match chars.peek() {
@@ -2099,7 +2109,7 @@ impl<'a> Tokenizer<'a> {
                         }
 
                         Some('&') => self.consume_and_return(chars, Token::QuestionAnd),
-                        Some('-') => {
+                        Some('-') if !self.starts_comment(chars) => {
                             chars.next(); // consume
                             match chars.peek() {
                                 Some('|') => self
@@ -2154,6 +2164,18 @@ impl<'a> Tokenizer<'a> {
         self.start_binop_opt(chars, prefix, Some(default))
     }
 
+    fn starts_comment(&self, chars: &State) -> bool {
+        let mut lookahead = chars.peekable.clone();
+        match (lookahead.next(), lookahead.next()) {
+            (Some('-'), Some('-')) => {
+                !self.dialect.requires_single_line_comment_whitespace()
+                    || lookahead.next().is_some_and(char::is_whitespace)
+            }
+            (Some('/'), Some('*')) => true,
+            _ => false,
+        }
+    }
+
     /// parse a custom binary operator
     fn start_binop_opt(
         &self,
@@ -2162,8 +2184,8 @@ impl<'a> Tokenizer<'a> {
         default: Option<Token>,
     ) -> Result<Option<Token>, TokenizerError> {
         let mut custom = None;
-        while let Some(&ch) = chars.peek() {
-            if !self.dialect.is_custom_operator_part(ch) {
+        while let Some(ch) = chars.peek().copied() {
+            if !self.dialect.is_custom_operator_part(ch) || self.starts_comment(chars) {
                 break;
             }
 

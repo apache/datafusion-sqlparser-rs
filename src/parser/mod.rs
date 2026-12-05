@@ -18513,7 +18513,8 @@ impl<'a> Parser<'a> {
             self.parse_comma_separated(|p| {
                 let name = p.parse_identifier()?;
                 p.expect_token(&Token::Eq)?;
-                let symbols = p.parse_parenthesized_identifiers()?;
+                let symbols =
+                    p.parse_parenthesized(|p| p.parse_comma_separated(Self::parse_identifier))?;
                 Ok(SubsetDefinition { name, symbols })
             })?
         } else {

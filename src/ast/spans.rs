@@ -3668,4 +3668,24 @@ SETTINGS update_parallel_mode = 'auto'"#;
             assert_eq!(test.get_source(constraint.span()), expected, "{sql}");
         }
     }
+
+    #[test]
+    fn test_match_recognize_subset_span() {
+        let dialect = &GenericDialect;
+        let sql = "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a b) SUBSET u = (a, b) DEFINE a AS price > 0)";
+        let mut test = SpanTest::new(dialect, sql);
+        let select = test.0.parse_select().unwrap();
+        let relation = &select.from[0].relation;
+        assert_eq!(
+            test.get_source(relation.span()),
+            "my_table MATCH_RECOGNIZE(PATTERN (a b) SUBSET u = (a, b) DEFINE a AS price > 0"
+        );
+        match relation {
+            TableFactor::MatchRecognize { subsets, .. } => {
+                assert_eq!(subsets.len(), 1);
+                assert_eq!(test.get_source(subsets[0].span()), "u = (a, b");
+            }
+            other => panic!("expected MatchRecognize, got {other:?}"),
+        }
+    }
 }

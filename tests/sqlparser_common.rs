@@ -14770,6 +14770,43 @@ fn test_match_recognize() {
         }
         other => panic!("expected MatchRecognize, got {other:?}"),
     }
+
+    all_dialects_where(|d| d.supports_match_recognize()).verified_only_select(
+        "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET u = (a) DEFINE a AS price > 0)",
+    );
+    all_dialects_where(|d| d.supports_match_recognize()).verified_only_select(
+        r#"SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN ("a" "b") SUBSET "U" = ("a", "b") DEFINE "a" AS price > 0)"#,
+    );
+    all_dialects().verified_only_select("SELECT subset FROM t AS subset");
+
+    for (sql, expected) in [
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET u = () DEFINE a AS price > 0)",
+            "Expected: identifier, found: )",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET u = a DEFINE a AS price > 0)",
+            "Expected: (, found: a",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET u (a) DEFINE a AS price > 0)",
+            "Expected: =, found: (",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET DEFINE a AS price > 0)",
+            "Expected: =, found: a",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET u = (a))",
+            "Expected: DEFINE, found: )",
+        ),
+    ] {
+        assert_eq!(
+            all_dialects_where(|d| d.supports_match_recognize()).parse_sql_statements(sql),
+            Err(ParserError::ParserError(expected.to_string())),
+            "{sql}"
+        );
+    }
 }
 
 #[test]

@@ -4347,6 +4347,20 @@ impl<'a> Parser<'a> {
                         Ok(Expr::IsUnknown(Box::new(expr)))
                     } else if self.parse_keywords(&[Keyword::NOT, Keyword::UNKNOWN]) {
                         Ok(Expr::IsNotUnknown(Box::new(expr)))
+                    } else if dialect.supports_xml_expressions()
+                        && self.parse_keyword(Keyword::DOCUMENT)
+                    {
+                        Ok(Expr::IsDocument {
+                            expr: Box::new(expr),
+                            negated: false,
+                        })
+                    } else if dialect.supports_xml_expressions()
+                        && self.parse_keywords(&[Keyword::NOT, Keyword::DOCUMENT])
+                    {
+                        Ok(Expr::IsDocument {
+                            expr: Box::new(expr),
+                            negated: true,
+                        })
                     } else if self.parse_keyword(Keyword::JSON) {
                         self.parse_is_json_predicate(expr, false)
                     } else if self.parse_keywords(&[Keyword::NOT, Keyword::JSON]) {

@@ -358,6 +358,7 @@ define_keywords!(
     DISTSTYLE,
     DIV,
     DO,
+    DOCUMENT,
     DOMAIN,
     DOUBLE,
     DOW,

@@ -16931,6 +16931,9 @@ impl<'a> Parser<'a> {
 
     /// Returns true if the next token ends a `SELECT` target list before it begins.
     fn peek_empty_projection(&self) -> bool {
+        if !self.dialect.supports_empty_projections_without_from() {
+            return self.peek_keyword(Keyword::FROM);
+        }
         match &self.peek_token_ref().token {
             Token::EOF | Token::SemiColon | Token::RParen => true,
             Token::Word(w) => matches!(

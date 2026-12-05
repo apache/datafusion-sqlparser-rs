@@ -3317,21 +3317,25 @@ pub enum PipeOperator {
     },
     /// Produces a new table with the listed columns, similar to the outermost SELECT clause in a table subquery in standard syntax.
     ///
-    /// Syntax `|> SELECT <expr> [[AS] alias], ...`
+    /// Syntax `|> SELECT <expr> [[AS] alias], ... [WINDOW <name> AS <window_spec>, ...]`
     ///
     /// See more at <https://cloud.google.com/bigquery/docs/reference/standard-sql/pipe-syntax#select_pipe_operator>
     Select {
         /// The select items to produce.
         exprs: Vec<SelectItem>,
+        /// Named windows from the `WINDOW` clause, visible only to this operator.
+        named_window: Vec<NamedWindowDefinition>,
     },
     /// Propagates the existing table and adds computed columns, similar to SELECT *, new_column in standard syntax.
     ///
-    /// Syntax: `|> EXTEND <expr> [[AS] alias], ...`
+    /// Syntax: `|> EXTEND <expr> [[AS] alias], ... [WINDOW <name> AS <window_spec>, ...]`
     ///
     /// See more at <https://cloud.google.com/bigquery/docs/reference/standard-sql/pipe-syntax#extend_pipe_operator>
     Extend {
         /// Expressions defining added columns.
         exprs: Vec<SelectItem>,
+        /// Named windows from the `WINDOW` clause, visible only to this operator.
+        named_window: Vec<NamedWindowDefinition>,
     },
     /// Replaces the value of a column in the current table, similar to SELECT * REPLACE (expression AS column) in standard syntax.
     ///
@@ -3481,11 +3485,19 @@ pub enum PipeOperator {
 impl fmt::Display for PipeOperator {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            PipeOperator::Select { exprs } => {
-                write!(f, "SELECT {}", display_comma_separated(exprs.as_slice()))
+            PipeOperator::Select {
+                exprs,
+                named_window,
+            } => {
+                write!(f, "SELECT {}", display_comma_separated(exprs.as_slice()))?;
+                Self::fmt_named_window(f, named_window)
             }
-            PipeOperator::Extend { exprs } => {
-                write!(f, "EXTEND {}", display_comma_separated(exprs.as_slice()))
+            PipeOperator::Extend {
+                exprs,
+                named_window,
+            } => {
+                write!(f, "EXTEND {}", display_comma_separated(exprs.as_slice()))?;
+                Self::fmt_named_window(f, named_window)
             }
             PipeOperator::Set { assignments } => {
                 write!(f, "SET {}", display_comma_separated(assignments.as_slice()))
@@ -3590,6 +3602,17 @@ impl PipeOperator {
     fn fmt_optional_alias(f: &mut fmt::Formatter<'_>, alias: &Option<Ident>) -> fmt::Result {
         if let Some(alias) = alias {
             write!(f, " AS {alias}")?;
+        }
+        Ok(())
+    }
+
+    /// Helper function to format the optional `WINDOW` clause of pipe operators
+    fn fmt_named_window(
+        f: &mut fmt::Formatter<'_>,
+        named_window: &[NamedWindowDefinition],
+    ) -> fmt::Result {
+        if !named_window.is_empty() {
+            write!(f, " WINDOW {}", display_comma_separated(named_window))?;
         }
         Ok(())
     }

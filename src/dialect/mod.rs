@@ -1293,6 +1293,18 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if `CREATE FUNCTION ... RETURN` accepts an un-parenthesized query.
+    ///
+    /// Example:
+    /// ```sql
+    /// CREATE FUNCTION f() RETURNS TABLE (a INT) RETURN SELECT 1;
+    /// ```
+    ///
+    /// [Databricks](https://docs.databricks.com/en/sql/language-manual/sql-ref-syntax-ddl-create-sql-function.html)
+    fn supports_create_function_return_query(&self) -> bool {
+        false
+    }
+
     /// Returns true if a data type can carry a collation, including inside a
     /// nested type such as `MAP<STRING COLLATE UTF8_BINARY, STRING>`.
     fn supports_data_type_collation(&self) -> bool {

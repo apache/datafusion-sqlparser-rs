@@ -14865,6 +14865,65 @@ fn test_match_recognize() {
         }
         other => panic!("expected MatchRecognize, got {other:?}"),
     }
+
+    all_dialects_where(|d| d.supports_match_recognize()).verified_only_select(
+        "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET u = (a) DEFINE a AS price > 0)",
+    );
+    all_dialects_where(|d| d.supports_match_recognize()).verified_only_select(
+        r#"SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN ("a" "b") SUBSET "U" = ("a", "b") DEFINE "a" AS price > 0)"#,
+    );
+    all_dialects().verified_only_select("SELECT subset FROM t AS subset");
+
+    let sql = "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a b) SUBSET u = (a, b) DEFINE a AS price > 0)";
+    let Statement::Query(query) = &Parser::parse_sql(&GenericDialect {}, sql).unwrap()[0] else {
+        panic!("expected query");
+    };
+    let SetExpr::Select(select) = query.body.as_ref() else {
+        panic!("expected select");
+    };
+    let relation = &select.from[0].relation;
+    assert_eq!(
+        relation.span(),
+        Span::new(Location::new(1, 15), Location::new(1, 93))
+    );
+    match relation {
+        TableFactor::MatchRecognize { subsets, .. } => {
+            assert_eq!(
+                subsets[0].span(),
+                Span::new(Location::new(1, 61), Location::new(1, 70))
+            );
+        }
+        other => panic!("expected MatchRecognize, got {other:?}"),
+    }
+
+    for (sql, expected) in [
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET u = () DEFINE a AS price > 0)",
+            "Expected: identifier, found: )",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET u = a DEFINE a AS price > 0)",
+            "Expected: (, found: a",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET u (a) DEFINE a AS price > 0)",
+            "Expected: =, found: (",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET DEFINE a AS price > 0)",
+            "Expected: =, found: a",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a) SUBSET u = (a))",
+            "Expected: DEFINE, found: )",
+        ),
+    ] {
+        assert_eq!(
+            all_dialects_where(|d| d.supports_match_recognize()).parse_sql_statements(sql),
+            Err(ParserError::ParserError(expected.to_string())),
+            "{sql}"
+        );
+    }
 }
 
 #[test]

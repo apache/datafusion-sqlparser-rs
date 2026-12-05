@@ -5091,3 +5091,11 @@ fn test_stage_params_and_pattern_single_quote_escape() {
 fn copy_into_try_cast_shortcut() {
     snowflake().verified_stmt("COPY INTO t FROM (SELECT $1?::INT FROM @stg)");
 }
+
+#[test]
+fn parse_nested_identifier_function_is_not_exponential() {
+    let nested = format!("{}'t'{}", "IDENTIFIER(".repeat(22), ")".repeat(22));
+    snowflake().verified_stmt(&format!("SELECT {nested}"));
+    snowflake().verified_stmt(&format!("SELECT * FROM {nested}"));
+    snowflake().verified_stmt(&format!("CREATE TABLE {nested} (a INT)"));
+}

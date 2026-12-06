@@ -5726,7 +5726,9 @@ impl<'a> Parser<'a> {
             self.advance_token(); // USER
             self.advance_token(); // MAPPING
             self.parse_create_user_mapping().map(Into::into)
-        } else if self.parse_keyword(Keyword::USER) {
+        } else if !self.dialect.supports_create_user_as_create_role()
+            && self.parse_keyword(Keyword::USER)
+        {
             self.parse_create_user(or_replace).map(Into::into)
         } else if self.parse_keyword(Keyword::AGGREGATE) {
             self.parse_create_aggregate(or_replace).map(Into::into)
@@ -5753,6 +5755,10 @@ impl<'a> Parser<'a> {
             self.parse_create_role(RoleKeyword::Role).map(Into::into)
         } else if self.dialect.supports_create_group() && self.parse_keyword(Keyword::GROUP) {
             self.parse_create_role(RoleKeyword::Group).map(Into::into)
+        } else if self.dialect.supports_create_user_as_create_role()
+            && self.parse_keyword(Keyword::USER)
+        {
+            self.parse_create_role(RoleKeyword::User).map(Into::into)
         } else if self.parse_keyword(Keyword::SEQUENCE) {
             self.parse_create_sequence(temporary)
         } else if self.parse_keyword(Keyword::COLLATION) {
@@ -7436,7 +7442,7 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Parse a `CREATE ROLE` or `CREATE GROUP` statement, after the keyword has been consumed.
+    /// Parse a `CREATE ROLE`, `CREATE GROUP`, or `CREATE USER` statement, after the keyword has been consumed.
     pub fn parse_create_role(
         &mut self,
         role_keyword: RoleKeyword,

@@ -17921,9 +17921,15 @@ fn parse_generic_keyword_rejected_as_select_item() {
         for sql in [
             format!("SELECT {keyword} FROM t"),
             format!("SELECT {keyword}, a FROM t"),
+            format!("SELECT a, {keyword} FROM t"),
         ] {
             assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
         }
+    }
+    // A keyword that starts other syntax is not a column name before a comma.
+    for keyword in ["all", "distinct", "from", "interval"] {
+        let sql = format!("SELECT {keyword}, a FROM t");
+        assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
     }
     // A keyword that ends the target list is not a column name after a trailing comma.
     for keyword in [
@@ -17952,6 +17958,19 @@ fn parse_generic_keyword_rejected_as_select_item() {
     ] {
         let sql = format!("SELECT a, {keyword} FROM t");
         assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+    }
+}
+
+#[test]
+fn parse_generic_keyword_rejected_as_table_name() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    for keyword in ["lateral", "table", "unnest"] {
+        for sql in [
+            format!("SELECT * FROM {keyword}"),
+            format!("SELECT * FROM t JOIN {keyword} ON true"),
+        ] {
+            assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+        }
     }
 }
 

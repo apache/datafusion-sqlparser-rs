@@ -243,7 +243,8 @@ impl Dialect for GenericDialect {
         true
     }
 
-    /// The generic dialect reserves no keyword as a table name.
+    /// The generic dialect reserves no keyword as a table name. `LATERAL`, `TABLE`
+    /// and `UNNEST` are still rejected, since they start a table factor of their own.
     fn is_table_factor(&self, _kw: &Keyword, _parser: &mut Parser) -> bool {
         true
     }

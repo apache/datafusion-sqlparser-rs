@@ -149,6 +149,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_alter_column_options(&self) -> bool {
+        true
+    }
+
     fn supports_explain_with_utility_options(&self) -> bool {
         true
     }

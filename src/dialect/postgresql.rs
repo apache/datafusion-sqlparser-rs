@@ -409,6 +409,10 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    fn supports_alter_column_options(&self) -> bool {
+        true
+    }
+
     /// see <https://www.postgresql.org/docs/current/sql-explain.html>
     fn supports_explain_with_utility_options(&self) -> bool {
         true

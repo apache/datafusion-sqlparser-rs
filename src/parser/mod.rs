@@ -12183,6 +12183,12 @@ impl<'a> Parser<'a> {
             AlterTableOperation::SetSchema {
                 schema_name: self.parse_object_name(false)?,
             }
+        } else if self.dialect.supports_alter_set_access_method()
+            && self.parse_keywords(&[Keyword::SET, Keyword::ACCESS, Keyword::METHOD])
+        {
+            AlterTableOperation::SetAccessMethod {
+                access_method: self.parse_set_access_method_name()?,
+            }
         } else if self.parse_keyword(Keyword::RESET) {
             self.expect_token(&Token::LParen)?;
             let options = self.parse_comma_separated(|p| p.parse_object_name(false))?;
@@ -12212,6 +12218,17 @@ impl<'a> Parser<'a> {
             }
         };
         Ok(operation)
+    }
+
+    fn parse_set_access_method_name(&mut self) -> Result<Option<Ident>, ParserError> {
+        let next = self.peek_token_ref();
+        let access_method = match &next.token {
+            Token::Word(word) if word.keyword == Keyword::DEFAULT => None,
+            Token::Word(word) if is_postgresql_col_id(word) => Some(word.to_ident(next.span)),
+            _ => return self.expected_ref("access method name or DEFAULT", next),
+        };
+        self.advance_token();
+        Ok(access_method)
     }
 
     fn parse_set_data_type(&mut self, had_set: bool) -> Result<AlterColumnOperation, ParserError> {
@@ -12613,6 +12630,13 @@ impl<'a> Parser<'a> {
         } else if self.parse_keywords(&[Keyword::SET, Keyword::SCHEMA]) {
             AlterViewOperation::SetSchema {
                 schema_name: self.parse_object_name(false)?,
+            }
+        } else if materialized
+            && self.dialect.supports_alter_set_access_method()
+            && self.parse_keywords(&[Keyword::SET, Keyword::ACCESS, Keyword::METHOD])
+        {
+            AlterViewOperation::SetAccessMethod {
+                access_method: self.parse_set_access_method_name()?,
             }
         } else if self.parse_keyword(Keyword::SET) {
             self.expect_token(&Token::LParen)?;

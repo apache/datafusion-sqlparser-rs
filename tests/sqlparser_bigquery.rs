@@ -2294,6 +2294,7 @@ fn parse_map_access_expr() {
                     null_treatment: None,
                     over: None,
                     within_group: vec![],
+                    keep: None,
                     uses_odbc_syntax: false,
                 }),
             }),
@@ -2788,6 +2789,7 @@ fn test_export_data() {
                         with_fill: None,
                     },]),
                     interpolate: None,
+                    siblings: false,
                 }),
                 limit_clause: Some(LimitClause::LimitOffset {
                     limit: Some(Expr::Value(number("10").with_empty_span())),
@@ -2894,6 +2896,7 @@ fn test_export_data() {
                         with_fill: None,
                     },]),
                     interpolate: None,
+                    siblings: false,
                 }),
                 limit_clause: Some(LimitClause::LimitOffset {
                     limit: Some(Expr::Value(number("10").with_empty_span())),

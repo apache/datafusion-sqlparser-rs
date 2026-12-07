@@ -3553,6 +3553,7 @@ fn parse_create_indices_with_operator_classes() {
                         null_treatment: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     }),
                     options: OrderByOptions {
                         sort: None,
@@ -4074,7 +4075,8 @@ fn parse_array_subquery_expr() {
             filter: None,
             null_treatment: None,
             over: None,
-            within_group: vec![]
+            within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection)),
     );
@@ -4518,6 +4520,7 @@ fn test_composite_value() {
                 filter: None,
                 over: None,
                 within_group: vec![],
+                keep: None,
             })))),
             access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("n")))],
         },
@@ -4747,6 +4750,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[0])
     );
@@ -4760,6 +4764,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[1])
     );
@@ -4773,6 +4778,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[2])
     );
@@ -4786,6 +4792,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[3])
     );
@@ -11164,6 +11171,47 @@ fn parse_bitstring_literal_escaping() {
 }
 
 #[test]
+fn parse_window_frame_exclusion() {
+    let dialects = pg_and_generic();
+    for sql in [
+        "SELECT sum(1) OVER (ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE TIES)",
+        "SELECT sum(1) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE CURRENT ROW)",
+        "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE GROUP)",
+        "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE NO OTHERS)",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+    dialects.one_statement_parses_to(
+        "SELECT sum(1) OVER (ROWS CURRENT ROW exclude no others)",
+        "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE NO OTHERS)",
+    );
+
+    for (sql, found) in [
+        ("SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE ALL)", "ALL"),
+        (
+            "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE NO TIES)",
+            "NO",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql),
+            Err(ParserError::ParserError(format!(
+                "Expected: CURRENT ROW, GROUP, TIES, or NO OTHERS, found: {found}"
+            ))),
+            "{sql}"
+        );
+    }
+
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_window_frame_exclusion())
+            .parse_sql_statements("SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE TIES)"),
+        Err(ParserError::ParserError(
+            "Expected: ), found: EXCLUDE".to_string()
+        ))
+    );
+}
+
+#[test]
 fn parse_join_using_alias() {
     let sql = "SELECT * FROM t1 JOIN t2 USING (id) AS joined_cols";
     let dialect = PostgreSqlDialect {};
@@ -14586,6 +14634,7 @@ fn parse_current_role_system_user_current_schema() {
                 filter: None,
                 over: None,
                 within_group: vec![],
+                keep: None,
             }),
             expr_from_projection(item)
         );
@@ -14606,6 +14655,7 @@ fn parse_current_role_system_user_current_schema() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -14873,4 +14923,37 @@ fn parse_create_function_transform() {
             "{sql}"
         );
     }
+}
+
+#[test]
+fn parse_quantified_comparison_with_any_operator() {
+    let select = pg().verified_only_select("SELECT a OPERATOR(pg_catalog.=) ANY(ARRAY[1, 2])");
+    assert_eq!(
+        SelectItem::UnnamedExpr(Expr::AnyOp {
+            left: Box::new(Expr::Identifier(Ident::new("a"))),
+            compare_op: BinaryOperator::PGCustomBinaryOperator(vec![
+                "pg_catalog".into(),
+                "=".into()
+            ]),
+            right: Box::new(Expr::Array(Array {
+                elem: vec![
+                    Expr::Value(number("1").with_empty_span()),
+                    Expr::Value(number("2").with_empty_span()),
+                ],
+                named: true,
+            })),
+            is_some: false,
+        }),
+        select.projection[0]
+    );
+
+    pg().verified_stmt("SELECT a OPERATOR(pg_catalog.<) ALL(ARRAY[1, 2])");
+    pg().verified_stmt("SELECT a OPERATOR(=) SOME(SELECT b FROM t)");
+
+    assert_eq!(
+        pg().parse_sql_statements("SELECT a OPERATOR(pg_catalog.=) ANY ARRAY[1]")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: (, found: ARRAY"
+    );
 }

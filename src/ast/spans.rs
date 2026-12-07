@@ -772,7 +772,7 @@ impl Spanned for CreateIndex {
             name.iter()
                 .map(|i| i.span())
                 .chain(core::iter::once(table_name.span()))
-                .chain(columns.iter().map(|i| i.column.span()))
+                .chain(columns.iter().map(Spanned::span))
                 .chain(include.iter().map(|i| i.span))
                 .chain(with.iter().map(|i| i.span()))
                 .chain(predicate.iter().map(|i| i.span()))
@@ -783,7 +783,9 @@ impl Spanned for CreateIndex {
 
 impl Spanned for IndexColumn {
     fn span(&self) -> Span {
-        self.column.span()
+        self.column
+            .span()
+            .union_opt(&self.operator_class.as_ref().map(Spanned::span))
     }
 }
 
@@ -1580,7 +1582,7 @@ impl Spanned for ConflictTarget {
             ConflictTarget::Columns { columns, predicate } => union_spans(
                 columns
                     .iter()
-                    .map(|i| i.span)
+                    .map(Spanned::span)
                     .chain(predicate.iter().map(|p| p.span())),
             ),
             ConflictTarget::OnConstraint(object_name) => object_name.span(),
@@ -3149,27 +3151,43 @@ ALTER TABLE users
 
     #[test]
     fn test_on_conflict_target_predicate_span() {
-        let dialect = crate::dialect::PostgreSqlDialect {};
-        let conflict_span = |sql: &str| -> Span {
-            let stmts = Parser::parse_sql(&dialect, sql).unwrap();
-            let Statement::Insert(Insert {
-                on: Some(OnInsert::OnConflict(on_conflict)),
-                ..
-            }) = &stmts[0]
-            else {
-                panic!("not an INSERT ... ON CONFLICT statement");
-            };
-            on_conflict.span()
-        };
-
-        // The target's predicate extends the clause's span past the column list.
-        let sql = "INSERT INTO t (a, b) VALUES (1, 2) ON CONFLICT (a) WHERE b > 0 DO NOTHING";
-        let test = SpanTest::new(&dialect, sql);
-        assert_eq!(test.get_source(conflict_span(sql)), "a) WHERE b > 0");
-
-        let sql = "INSERT INTO t (a, b) VALUES (1, 2) ON CONFLICT (a) DO NOTHING";
-        let test = SpanTest::new(&dialect, sql);
-        assert_eq!(test.get_source(conflict_span(sql)), "a");
+        let dialects: [&dyn Dialect; 2] = [&crate::dialect::PostgreSqlDialect {}, &GenericDialect];
+        for (sql, expected_target, expected_conflict) in [
+            (
+                "INSERT INTO t (a, b) VALUES (1, 2) ON CONFLICT (a) WHERE b > 0 DO NOTHING",
+                "a) WHERE b > 0",
+                "a) WHERE b > 0",
+            ),
+            (
+                "INSERT INTO t (a, b) VALUES (1, 2) ON CONFLICT (a) DO NOTHING",
+                "a",
+                "a",
+            ),
+            (
+                r#"INSERT INTO t VALUES ('x') ON CONFLICT (lower(a) COLLATE "C" pg_catalog.text_pattern_ops) DO NOTHING"#,
+                r#"lower(a) COLLATE "C" pg_catalog.text_pattern_ops"#,
+                r#"lower(a) COLLATE "C" pg_catalog.text_pattern_ops"#,
+            ),
+            (
+                "INSERT INTO t VALUES (1, 2) ON CONFLICT ((a + 1)) WHERE b > 0 DO UPDATE SET b = EXCLUDED.b WHERE t.b < 10",
+                "a + 1)) WHERE b > 0",
+                "a + 1)) WHERE b > 0 DO UPDATE SET b = EXCLUDED.b WHERE t.b < 10",
+            ),
+        ] {
+            for dialect in dialects {
+                let mut test = SpanTest::new(dialect, sql);
+                let Statement::Insert(Insert {
+                    on: Some(OnInsert::OnConflict(on_conflict)),
+                    ..
+                }) = test.0.parse_statement().unwrap()
+                else {
+                    panic!("not an INSERT ... ON CONFLICT statement");
+                };
+                let target = on_conflict.conflict_target.as_ref().unwrap();
+                assert_eq!(test.get_source(target.span()), expected_target, "{sql}");
+                assert_eq!(test.get_source(on_conflict.span()), expected_conflict, "{sql}");
+            }
+        }
     }
 
     #[test]

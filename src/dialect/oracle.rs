@@ -153,4 +153,9 @@ impl Dialect for OracleDialect {
     fn supports_table_sample_before_alias(&self) -> bool {
         true
     }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_for_update_wait(&self) -> bool {
+        true
+    }
 }

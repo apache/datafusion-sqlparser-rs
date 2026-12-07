@@ -1745,6 +1745,14 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports `WAIT <seconds>` after a `FOR UPDATE`
+    /// locking clause, e.g. `SELECT * FROM t FOR UPDATE WAIT 5`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_for_update_wait(&self) -> bool {
+        false
+    }
+
     /// Returns true if this dialect supports the `INSERT INTO ... SET col1 = 1, ...` syntax.
     ///
     /// MySQL: <https://dev.mysql.com/doc/refman/8.4/en/insert.html>

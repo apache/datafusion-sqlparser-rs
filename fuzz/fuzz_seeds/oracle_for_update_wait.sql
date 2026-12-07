@@ -1,0 +1,1 @@
+SELECT c.id FROM customers c FOR UPDATE OF c.id WAIT 0

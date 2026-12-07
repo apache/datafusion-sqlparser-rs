@@ -16845,6 +16845,14 @@ impl<'a> Parser<'a> {
 
         let connect_by = self.maybe_parse_connect_by()?;
 
+        let having_before_group_by = if self.dialect.supports_having_before_group_by()
+            && self.parse_keyword(Keyword::HAVING)
+        {
+            Some(self.parse_expr()?)
+        } else {
+            None
+        };
+
         let group_by = self
             .parse_optional_group_by()?
             .unwrap_or_else(|| GroupByExpr::Expressions(vec![], vec![]));
@@ -16867,7 +16875,9 @@ impl<'a> Parser<'a> {
             vec![]
         };
 
-        let having = if self.parse_keyword(Keyword::HAVING) {
+        let having = if having_before_group_by.is_some() {
+            having_before_group_by
+        } else if self.parse_keyword(Keyword::HAVING) {
             Some(self.parse_expr()?)
         } else {
             None

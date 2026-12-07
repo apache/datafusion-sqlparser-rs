@@ -65,6 +65,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_having_before_group_by(&self) -> bool {
+        true
+    }
+
     fn supports_group_by_with_modifier(&self) -> bool {
         true
     }

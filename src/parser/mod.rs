@@ -15862,7 +15862,7 @@ impl<'a> Parser<'a> {
             if dialect_of!(self is BigQueryDialect | OracleDialect | GenericDialect) {
                 (vec![], false)
             } else {
-                let tables = self.parse_comma_separated(|p| p.parse_object_name(false))?;
+                let tables = self.parse_comma_separated(Parser::parse_delete_target)?;
                 self.expect_keyword_is(Keyword::FROM)?;
                 (tables, true)
             }
@@ -15870,7 +15870,10 @@ impl<'a> Parser<'a> {
             (vec![], true)
         };
 
-        let from = self.parse_comma_separated(Parser::parse_table_and_joins)?;
+        let from = match self.maybe_parse_delete_using_targets()? {
+            Some(targets) => targets,
+            None => self.parse_comma_separated(Parser::parse_table_and_joins)?,
+        };
         let on_cluster = self.parse_optional_on_cluster()?;
 
         let output = self.maybe_parse_output_clause()?;
@@ -15920,6 +15923,51 @@ impl<'a> Parser<'a> {
             limit,
             settings,
         }))
+    }
+
+    /// Parse a target table of a multi-table `DELETE`, dropping the optional `.*`.
+    fn parse_delete_target(&mut self) -> Result<ObjectName, ParserError> {
+        if !self.dialect.supports_delete_target_wildcard() {
+            return self.parse_object_name(false);
+        }
+        let mut name = vec![self.parse_identifier()?];
+        while self.consume_token(&Token::Period) && !self.consume_token(&Token::Mul) {
+            name.push(self.parse_identifier()?);
+        }
+        Ok(ObjectName::from(name))
+    }
+
+    /// Parse the target tables of `DELETE FROM tbl_name[.*], ... USING`, up to `USING`.
+    fn maybe_parse_delete_using_targets(
+        &mut self,
+    ) -> Result<Option<Vec<TableWithJoins>>, ParserError> {
+        if !self.dialect.supports_delete_target_wildcard() {
+            return Ok(None);
+        }
+        self.maybe_parse(|p| {
+            let targets = p.parse_comma_separated(|p| {
+                Ok(TableWithJoins {
+                    relation: TableFactor::Table {
+                        name: p.parse_delete_target()?,
+                        alias: None,
+                        args: None,
+                        with_hints: vec![],
+                        version: None,
+                        partitions: vec![],
+                        with_ordinality: false,
+                        json_path: None,
+                        sample: None,
+                        index_directives: vec![],
+                        inheritance: None,
+                    },
+                    joins: vec![],
+                })
+            })?;
+            if !p.peek_keyword(Keyword::USING) {
+                return p.expected_ref("USING", p.peek_token_ref());
+            }
+            Ok(targets)
+        })
     }
 
     /// Parse a `KILL` statement, optionally specifying `CONNECTION`, `QUERY`, or `MUTATION`.

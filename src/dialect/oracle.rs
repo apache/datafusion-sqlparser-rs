@@ -146,6 +146,11 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_having_before_group_by(&self) -> bool {
+        true
+    }
+
     fn get_reserved_keywords_for_select_item_operator(&self) -> &[Keyword] {
         &RESERVED_KEYWORDS_FOR_SELECT_ITEM_OPERATOR
     }

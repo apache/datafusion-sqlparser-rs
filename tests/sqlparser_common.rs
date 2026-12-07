@@ -3618,6 +3618,40 @@ fn parse_select_having() {
 }
 
 #[test]
+fn parse_select_having_before_group_by() {
+    let dialects = all_dialects_where(|d| d.supports_having_before_group_by());
+
+    let select = dialects.verified_only_select_with_canonical(
+        "SELECT foo FROM bar HAVING COUNT(*) > 1 GROUP BY foo",
+        "SELECT foo FROM bar GROUP BY foo HAVING COUNT(*) > 1",
+    );
+    assert_eq!(
+        select,
+        dialects.verified_only_select("SELECT foo FROM bar GROUP BY foo HAVING COUNT(*) > 1")
+    );
+
+    dialects.one_statement_parses_to(
+        "SELECT COUNT(*) FROM bar WHERE id < 4 HAVING COUNT(*) > 0 GROUP BY GROUPING SETS ((id), ())",
+        "SELECT COUNT(*) FROM bar WHERE id < 4 GROUP BY GROUPING SETS ((id), ()) HAVING COUNT(*) > 0",
+    );
+
+    assert_eq!(
+        dialects
+            .parse_sql_statements("SELECT foo FROM bar HAVING foo > 1 GROUP BY foo HAVING foo < 5"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: HAVING".into()
+        ))
+    );
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_having_before_group_by())
+            .parse_sql_statements("SELECT foo FROM bar HAVING COUNT(*) > 1 GROUP BY foo"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: GROUP".into()
+        ))
+    );
+}
+
+#[test]
 fn parse_select_qualify() {
     let sql = "SELECT i, p, o FROM qt QUALIFY ROW_NUMBER() OVER (PARTITION BY p ORDER BY o) = 1";
     let select = verified_only_select(sql);

@@ -23880,3 +23880,44 @@ fn parse_try_cast_shortcut() {
     dialects.one_statement_parses_to("SELECT ? ::INT", "SELECT ?::INT");
     dialects.verified_stmt("SELECT v:items[0].price?::DECIMAL(10,2)");
 }
+
+#[test]
+fn parse_generic_keyword_rejected_as_select_item() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    for keyword in ["exists", "struct", "top", "trim"] {
+        for sql in [
+            format!("SELECT {keyword} FROM t"),
+            format!("SELECT {keyword}, a FROM t"),
+        ] {
+            assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+        }
+    }
+    // A keyword that ends the target list is not a column name after a trailing comma.
+    for keyword in [
+        "analyze",
+        "cluster",
+        "distribute",
+        "end",
+        "exclude",
+        "explain",
+        "fetch",
+        "group",
+        "having",
+        "into",
+        "lateral",
+        "limit",
+        "offset",
+        "order",
+        "returning",
+        "select",
+        "sort",
+        "top",
+        "values",
+        "view",
+        "where",
+        "with",
+    ] {
+        let sql = format!("SELECT a, {keyword} FROM t");
+        assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+    }
+}

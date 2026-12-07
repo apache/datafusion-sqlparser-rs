@@ -10800,6 +10800,18 @@ pub enum CreateFunctionBody {
     ///
     /// [MsSql]: https://learn.microsoft.com/en-us/sql/t-sql/statements/create-function-transact-sql?view=sql-server-ver16#select_stmt
     AsReturnSelect(Select),
+
+    /// Function body using the `RETURN` keyword followed by an un-parenthesized query.
+    ///
+    /// Example:
+    /// ```sql
+    /// CREATE FUNCTION getemps(deptno INT)
+    /// RETURNS TABLE (name STRING)
+    /// RETURN SELECT name FROM employee e WHERE e.deptno = getemps.deptno;
+    /// ```
+    ///
+    /// [Databricks]: https://docs.databricks.com/en/sql/language-manual/sql-ref-syntax-ddl-create-sql-function.html
+    ReturnQuery(Box<Query>),
 }
 
 /// Body of a `CREATE PROCEDURE` statement.

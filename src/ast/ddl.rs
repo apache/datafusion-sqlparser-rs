@@ -4176,6 +4176,9 @@ impl fmt::Display for CreateFunction {
         if let Some(CreateFunctionBody::Return(function_body)) = &self.function_body {
             write!(f, " RETURN {function_body}")?;
         }
+        if let Some(CreateFunctionBody::ReturnQuery(query)) = &self.function_body {
+            write!(f, " RETURN {query}")?;
+        }
         if let Some(CreateFunctionBody::BeginAtomic(BeginEndStatements { statements, .. })) =
             &self.function_body
         {

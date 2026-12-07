@@ -17,7 +17,7 @@
 
 use sqlparser::ast::helpers::attached_token::AttachedToken;
 use sqlparser::ast::*;
-use sqlparser::dialect::{DatabricksDialect, GenericDialect};
+use sqlparser::dialect::{DatabricksDialect, GenericDialect, PostgreSqlDialect};
 use sqlparser::parser::ParserError;
 use sqlparser::tokenizer::Span;
 use test_utils::*;
@@ -798,5 +798,65 @@ fn parse_databricks_collated_data_types() {
         Err(ParserError::ParserError(
             "Expected: >, found: COLLATE".to_string()
         ))
+    );
+}
+
+#[test]
+fn parse_databricks_create_function_return_query() {
+    let sql = "CREATE OR REPLACE FUNCTION getemps(deptno INT) RETURNS TABLE(name STRING) RETURN SELECT name FROM employee e WHERE e.deptno = getemps.deptno";
+    match databricks_and_generic().verified_stmt(sql) {
+        Statement::CreateFunction(CreateFunction {
+            or_replace,
+            return_type,
+            function_body,
+            ..
+        }) => {
+            assert!(or_replace);
+            assert!(matches!(
+                return_type,
+                Some(FunctionReturnType::DataType(DataType::Table(Some(_))))
+            ));
+            assert!(matches!(
+                function_body,
+                Some(CreateFunctionBody::ReturnQuery(_))
+            ));
+        }
+        _ => unreachable!(),
+    }
+
+    databricks_and_generic().one_statement_parses_to(
+        r#"CREATE OR REPLACE FUNCTION getemps(deptno INT)
+    RETURNS TABLE (name STRING)
+    RETURN SELECT name FROM employee e WHERE e.deptno = getemps.deptno"#,
+        sql,
+    );
+
+    databricks().one_statement_parses_to(
+        r#"CREATE FUNCTION weekdays(start DATE, end DATE)
+    RETURNS TABLE(day_of_week STRING, day DATE)
+    RETURN SELECT dayofweek(day), day
+             FROM (SELECT sequence(weekdays.start, weekdays.end)) AS T(days)
+                  LATERAL VIEW explode(days) t AS day
+             WHERE dayofweek(day) BETWEEN 2 AND 6"#,
+        "CREATE FUNCTION weekdays(start DATE, end DATE) RETURNS TABLE(day_of_week STRING, day DATE) RETURN SELECT dayofweek(day), day FROM (SELECT sequence(weekdays.start, weekdays.end)) AS T (days) LATERAL VIEW explode(days) t AS day WHERE dayofweek(day) BETWEEN 2 AND 6",
+    );
+
+    databricks().verified_stmt(
+        "CREATE FUNCTION f(a INT) RETURNS TABLE(x INT) RETURN WITH c AS (SELECT a) SELECT * FROM c",
+    );
+    databricks().verified_stmt("CREATE FUNCTION f(a INT) RETURNS INT RETURN a + 1");
+    databricks().verified_stmt("CREATE FUNCTION f() RETURNS INT RETURN (SELECT 1)");
+
+    assert_eq!(
+        databricks()
+            .parse_sql_statements("CREATE FUNCTION f() RETURNS TABLE (x INT) RETURN")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: an expression, found: EOF".to_string())
+    );
+    assert_eq!(
+        TestedDialects::new(vec![Box::new(PostgreSqlDialect {})])
+            .parse_sql_statements("CREATE FUNCTION f() RETURNS TABLE (x INT) RETURN SELECT 1")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: 1".to_string())
     );
 }

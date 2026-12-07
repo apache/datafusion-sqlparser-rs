@@ -1952,6 +1952,16 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports the `SET STATISTICS` operation in an
+    /// `ALTER [ COLUMN ]` clause.
+    /// Example:
+    ///  ```sql
+    ///  ALTER TABLE tbl ALTER COLUMN col SET STATISTICS 100
+    /// ```
+    fn supports_alter_column_set_statistics(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports `ALTER TABLE tbl DROP COLUMN c1, ..., cn`
     fn supports_comma_separated_drop_column_list(&self) -> bool {
         false

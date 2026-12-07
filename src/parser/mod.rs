@@ -10746,6 +10746,10 @@ impl<'a> Parser<'a> {
             Ok(Some(ColumnOption::OnConflict(keyword)))
         } else if self.parse_keyword(Keyword::INVISIBLE) {
             Ok(Some(ColumnOption::Invisible))
+        } else if self.dialect.supports_column_compression()
+            && self.parse_keyword(Keyword::COMPRESSION)
+        {
+            Ok(Some(ColumnOption::Compression(self.parse_identifier()?)))
         } else {
             Ok(None)
         }

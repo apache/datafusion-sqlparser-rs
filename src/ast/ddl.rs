@@ -2241,6 +2241,13 @@ pub enum ColumnOption {
     /// ```
     /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/invisible-columns.html
     Invisible,
+    /// PostgreSQL specific: compression method for the column.
+    /// Syntax:
+    /// ```sql
+    /// CREATE TABLE t (f1 TEXT COMPRESSION pglz);
+    /// ```
+    /// [PostgreSQL]: https://www.postgresql.org/docs/current/sql-createtable.html
+    Compression(Ident),
 }
 
 impl From<UniqueConstraint> for ColumnOption {
@@ -2395,6 +2402,9 @@ impl fmt::Display for ColumnOption {
             }
             Invisible => {
                 write!(f, "INVISIBLE")
+            }
+            Compression(method) => {
+                write!(f, "COMPRESSION {method}")
             }
         }
     }

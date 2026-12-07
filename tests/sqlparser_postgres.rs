@@ -14957,3 +14957,36 @@ fn parse_quantified_comparison_with_any_operator() {
         "sql parser error: Expected: (, found: ARRAY"
     );
 }
+
+#[test]
+fn parse_create_table_column_compression() {
+    pg_and_generic().verified_stmt("CREATE TABLE t (f1 TEXT COMPRESSION lz4)");
+    pg_and_generic().verified_stmt("CREATE TABLE t (f1 TEXT COMPRESSION default)");
+    pg_and_generic().verified_stmt("CREATE TABLE t (f1 TEXT COMPRESSION lz4 NOT NULL)");
+    pg_and_generic().verified_stmt("ALTER TABLE t ADD COLUMN c TEXT COMPRESSION lz4");
+
+    match pg_and_generic().verified_stmt("CREATE TABLE t (f1 TEXT COMPRESSION pglz)") {
+        Statement::CreateTable(CreateTable { columns, .. }) => {
+            assert_eq!(
+                columns[0].options[0].option,
+                ColumnOption::Compression(Ident::new("pglz"))
+            );
+        }
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        TestedDialects::new(vec![Box::new(MySqlDialect {})])
+            .parse_sql_statements("CREATE TABLE t (f1 TEXT COMPRESSION pglz)")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: ',' or ')' after column definition, found: COMPRESSION"
+    );
+    assert_eq!(
+        pg_and_generic()
+            .parse_sql_statements("CREATE TABLE t (f1 TEXT COMPRESSION)")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: identifier, found: )"
+    );
+}

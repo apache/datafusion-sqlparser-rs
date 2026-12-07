@@ -655,4 +655,8 @@ impl Dialect for PostgreSqlDialect {
     fn supports_column_generic_options(&self) -> bool {
         true
     }
+
+    fn supports_column_compression(&self) -> bool {
+        true
+    }
 }

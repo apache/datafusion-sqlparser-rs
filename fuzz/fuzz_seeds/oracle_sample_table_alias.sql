@@ -1,0 +1,1 @@
+SELECT sample.id FROM customers sample JOIN orders o ON sample.id = o.id

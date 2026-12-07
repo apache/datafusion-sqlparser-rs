@@ -209,6 +209,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_like_character_variants(&self) -> bool {
+        true
+    }
+
     fn supports_aggregate_order_by_with_empty_args(&self) -> bool {
         true
     }

@@ -1045,6 +1045,14 @@ pub trait Dialect: Debug + Any {
                     Token::Word(w) if w.keyword == Keyword::BETWEEN => Ok(p!(Between)),
                     Token::Word(w) if w.keyword == Keyword::LIKE => Ok(p!(Like)),
                     Token::Word(w) if w.keyword == Keyword::ILIKE => Ok(p!(Like)),
+                    Token::Word(w)
+                        if matches!(
+                            w.keyword,
+                            Keyword::LIKEC | Keyword::LIKE2 | Keyword::LIKE4
+                        ) && self.supports_like_character_variants() =>
+                    {
+                        Ok(p!(Like))
+                    }
                     Token::Word(w) if w.keyword == Keyword::RLIKE => Ok(p!(Like)),
                     Token::Word(w) if w.keyword == Keyword::REGEXP => Ok(p!(Like)),
                     Token::Word(w) if w.keyword == Keyword::MATCH => Ok(p!(Like)),
@@ -1085,6 +1093,12 @@ pub trait Dialect: Debug + Any {
             Token::Word(w) if w.keyword == Keyword::OVERLAPS => Ok(p!(Between)),
             Token::Word(w) if w.keyword == Keyword::LIKE => Ok(p!(Like)),
             Token::Word(w) if w.keyword == Keyword::ILIKE => Ok(p!(Like)),
+            Token::Word(w)
+                if matches!(w.keyword, Keyword::LIKEC | Keyword::LIKE2 | Keyword::LIKE4)
+                    && self.supports_like_character_variants() =>
+            {
+                Ok(p!(Like))
+            }
             Token::Word(w) if w.keyword == Keyword::RLIKE => Ok(p!(Like)),
             Token::Word(w) if w.keyword == Keyword::REGEXP => Ok(p!(Like)),
             Token::Word(w) if w.keyword == Keyword::MATCH => Ok(p!(Like)),
@@ -1913,6 +1927,14 @@ pub trait Dialect: Debug + Any {
     /// [Redshift](https://docs.aws.amazon.com/redshift/latest/dg/r_patternmatching_condition_like.html),
     /// [DuckDB](https://duckdb.org/docs/current/sql/functions/pattern_matching)
     fn supports_tilde_like_match_operator(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect supports the `LIKEC`, `LIKE2` and `LIKE4`
+    /// pattern-match operators, which take the same operands as `LIKE`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Pattern-matching-Conditions.html)
+    fn supports_like_character_variants(&self) -> bool {
         false
     }
 

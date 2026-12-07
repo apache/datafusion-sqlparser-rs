@@ -855,6 +855,37 @@ impl fmt::Display for IsNotNullSyntax {
     }
 }
 
+/// The operator of an [`Expr::Like`] pattern match.
+///
+/// Oracle's `LIKEC`, `LIKE2` and `LIKE4` take the same operands as `LIKE`
+/// but count characters differently.
+///
+/// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Pattern-matching-Conditions.html)
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum LikeKind {
+    /// `LIKE`, using characters as defined by the input character set
+    Like,
+    /// `LIKEC`, using Unicode complete characters
+    LikeC,
+    /// `LIKE2`, using UCS2 code points
+    Like2,
+    /// `LIKE4`, using UCS4 code points
+    Like4,
+}
+
+impl fmt::Display for LikeKind {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            LikeKind::Like => f.write_str("LIKE"),
+            LikeKind::LikeC => f.write_str("LIKEC"),
+            LikeKind::Like2 => f.write_str("LIKE2"),
+            LikeKind::Like4 => f.write_str("LIKE4"),
+        }
+    }
+}
+
 /// `MATCH` type for constraint references
 ///
 /// See: <https://www.postgresql.org/docs/current/sql-createtable.html#SQL-CREATETABLE-PARMS-REFERENCES>
@@ -1129,6 +1160,8 @@ pub enum Expr {
         /// Snowflake supports the ANY keyword to match against a list of patterns
         /// <https://docs.snowflake.com/en/sql-reference/functions/like_any>
         any: bool,
+        /// The operator: `LIKE`, or Oracle's `LIKEC`, `LIKE2` or `LIKE4`.
+        kind: LikeKind,
         /// Expression to match.
         expr: Box<Expr>,
         /// Pattern expression.
@@ -1930,10 +1963,11 @@ impl fmt::Display for Expr {
                 pattern,
                 escape_char,
                 any,
+                kind,
             } => match escape_char {
                 Some(ch) => write!(
                     f,
-                    "{} {}LIKE {}{} ESCAPE {}",
+                    "{} {}{kind} {}{} ESCAPE {}",
                     expr,
                     if *negated { "NOT " } else { "" },
                     if *any { "ANY " } else { "" },
@@ -1942,7 +1976,7 @@ impl fmt::Display for Expr {
                 ),
                 _ => write!(
                     f,
-                    "{} {}LIKE {}{}",
+                    "{} {}{kind} {}{}",
                     expr,
                     if *negated { "NOT " } else { "" },
                     if *any { "ANY " } else { "" },

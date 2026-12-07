@@ -14957,3 +14957,60 @@ fn parse_quantified_comparison_with_any_operator() {
         "sql parser error: Expected: (, found: ARRAY"
     );
 }
+
+#[test]
+fn parse_drop_statistics() {
+    assert_eq!(
+        pg_and_generic().verified_stmt(
+            r#"DROP STATISTICS IF EXISTS accounting.users_uid_creation, public."RoleStats" CASCADE"#,
+        ),
+        Statement::Drop {
+            object_type: ObjectType::Statistics,
+            if_exists: true,
+            names: vec![
+                ObjectName::from(vec![Ident::new("accounting"), Ident::new("users_uid_creation")]),
+                ObjectName::from(vec![Ident::new("public"), Ident::with_quote('"', "RoleStats")]),
+            ],
+            cascade: true,
+            restrict: false,
+            purge: false,
+            temporary: false,
+            table: None,
+        }
+    );
+    pg_and_generic().verified_stmt("DROP STATISTICS stats RESTRICT");
+    pg_and_generic().verified_stmt("DROP STATISTICS stats");
+}
+
+#[test]
+fn parse_drop_statistics_rejects_invalid_syntax() {
+    for dialect in pg_and_generic().dialects {
+        for sql in [
+            "DROP STATISTICS",
+            "DROP STATISTICS IF EXISTS",
+            "DROP STATISTICS stats CASCADE RESTRICT",
+            "DROP STATISTICS stats RESTRICT CASCADE",
+            "DROP TEMPORARY STATISTICS stats",
+            "DROP STATISTICS stats PURGE",
+            "DROP STATISTICS stats ON t",
+        ] {
+            let result = Parser::parse_sql(dialect.as_ref(), sql);
+            assert!(
+                matches!(result, Err(ParserError::ParserError(_))),
+                "{dialect:?}: {sql}: {result:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn parse_drop_statistics_is_dialect_gated() {
+    let sql = "DROP STATISTICS stats";
+    for dialect in all_dialects_where(|d| !d.supports_drop_statistics()).dialects {
+        let result = Parser::parse_sql(dialect.as_ref(), sql);
+        assert!(
+            matches!(result, Err(ParserError::ParserError(_))),
+            "{dialect:?}: {sql}: {result:?}"
+        );
+    }
+}

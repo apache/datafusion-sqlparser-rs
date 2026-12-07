@@ -9053,6 +9053,8 @@ pub enum ObjectType {
     Stream,
     /// A warehouse.
     Warehouse,
+    /// An extended statistics object.
+    Statistics,
 }
 
 impl fmt::Display for ObjectType {
@@ -9074,6 +9076,7 @@ impl fmt::Display for ObjectType {
             ObjectType::User => "USER",
             ObjectType::Stream => "STREAM",
             ObjectType::Warehouse => "WAREHOUSE",
+            ObjectType::Statistics => "STATISTICS",
         })
     }
 }

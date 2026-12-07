@@ -75,6 +75,11 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Comparison-Conditions.html>
+    fn supports_caret_not_equal(&self) -> bool {
+        true
+    }
+
     fn supports_connect_by(&self) -> bool {
         true
     }

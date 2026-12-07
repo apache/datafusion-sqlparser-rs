@@ -780,6 +780,54 @@ fn parse_table_sample_before_alias() {
 }
 
 #[test]
+fn parse_sample_as_table_alias() {
+    use sqlparser::ast::{TableFactor, TableSampleKind};
+
+    let select = oracle().verified_only_select("SELECT sample.id FROM customers sample");
+    match &select.from[0].relation {
+        TableFactor::Table {
+            alias: Some(alias),
+            sample: None,
+            ..
+        } => assert_eq!(alias.name, Ident::new("sample")),
+        other => panic!("unexpected table factor: {other:?}"),
+    }
+
+    oracle().verified_stmt("SELECT * FROM customers sample JOIN orders o ON sample.id = o.id");
+    oracle().verified_stmt("SELECT sample.x FROM (SELECT 1 AS x FROM dual) sample");
+
+    // a sample clause followed by an alias named sample
+    let select = oracle().verified_only_select("SELECT * FROM customers SAMPLE (10) sample");
+    match &select.from[0].relation {
+        TableFactor::Table {
+            alias: Some(alias),
+            sample: Some(TableSampleKind::BeforeTableAlias(_)),
+            ..
+        } => assert_eq!(alias.name, Ident::new("sample")),
+        other => panic!("unexpected table factor: {other:?}"),
+    }
+
+    oracle().verified_stmt("SELECT * FROM customers SAMPLE BLOCK (10) sample");
+
+    // the sample clause still cannot follow the alias
+    assert_eq!(
+        oracle().parse_sql_statements("SELECT * FROM customers sample SAMPLE (10)"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: SAMPLE".into()
+        ))
+    );
+
+    // Hive also samples before the alias, but SAMPLE stays reserved there
+    assert_eq!(
+        TestedDialects::new(vec![Box::new(sqlparser::dialect::HiveDialect {})])
+            .parse_sql_statements("SELECT * FROM customers sample"),
+        Err(ParserError::ParserError(
+            "Expecting number or byte length e.g. 100M".into()
+        ))
+    );
+}
+
+#[test]
 fn parse_non_reserved_keyword_table_names() {
     oracle().verified_stmt("SELECT * FROM limit");
     oracle().verified_stmt("SELECT * FROM t JOIN limit ON TRUE");

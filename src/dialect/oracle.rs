@@ -23,7 +23,7 @@ use crate::{
 };
 
 use super::{
-    keywords::{Keyword, RESERVED_FOR_TABLE_FACTOR},
+    keywords::{Keyword, RESERVED_FOR_TABLE_ALIAS, RESERVED_FOR_TABLE_FACTOR},
     Dialect, Precedence,
 };
 
@@ -56,6 +56,19 @@ impl Dialect for OracleDialect {
     /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Oracle-SQL-Reserved-Words.html>
     fn is_table_factor(&self, kw: &Keyword, _parser: &mut Parser) -> bool {
         kw == &Keyword::LIMIT || !RESERVED_FOR_TABLE_FACTOR.contains(kw)
+    }
+
+    /// SAMPLE is not a reserved word in Oracle SQL; it starts a sample clause
+    /// only when followed by `BLOCK` or `(`, and is a table alias otherwise.
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn is_table_alias(&self, kw: &Keyword, parser: &mut Parser) -> bool {
+        match kw {
+            Keyword::SAMPLE => {
+                !parser.peek_keyword(Keyword::BLOCK)
+                    && parser.peek_token_ref().token != Token::LParen
+            }
+            _ => !RESERVED_FOR_TABLE_ALIAS.contains(kw),
+        }
     }
 
     fn supports_outer_join_operator(&self) -> bool {

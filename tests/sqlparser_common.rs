@@ -20206,17 +20206,20 @@ fn parse_odbc_time_date_timestamp() {
 
 #[test]
 fn parse_create_user() {
-    let create = verified_stmt("CREATE USER u1");
+    let dialects = all_dialects_except(|d| d.supports_create_user_as_create_role());
+    let create = dialects.verified_stmt("CREATE USER u1");
     match create {
         Statement::CreateUser(stmt) => {
             assert_eq!(stmt.name, Ident::new("u1"));
         }
         _ => unreachable!(),
     }
-    verified_stmt("CREATE OR REPLACE USER u1");
-    verified_stmt("CREATE OR REPLACE USER IF NOT EXISTS u1");
-    verified_stmt("CREATE OR REPLACE USER IF NOT EXISTS u1 PASSWORD='secret'");
-    let dialects = all_dialects_where(|d| d.supports_boolean_literals());
+    dialects.verified_stmt("CREATE OR REPLACE USER u1");
+    dialects.verified_stmt("CREATE OR REPLACE USER IF NOT EXISTS u1");
+    dialects.verified_stmt("CREATE OR REPLACE USER IF NOT EXISTS u1 PASSWORD='secret'");
+    let dialects = all_dialects_where(|d| {
+        d.supports_boolean_literals() && !d.supports_create_user_as_create_role()
+    });
     dialects.one_statement_parses_to(
         "CREATE OR REPLACE USER IF NOT EXISTS u1 PASSWORD='secret' MUST_CHANGE_PASSWORD=TRUE",
         "CREATE OR REPLACE USER IF NOT EXISTS u1 PASSWORD='secret' MUST_CHANGE_PASSWORD=true",
@@ -20287,8 +20290,9 @@ fn key_value_option_statements_do_not_swallow_following_statement() {
     // every unparenthesized caller of `parse_key_value_options`: `CREATE USER`
     // and both `ALTER USER ... SET` forms.
 
-    // `CREATE USER` parses identically across all dialects.
-    let statements = all_dialects()
+    // PostgreSQL parses `CREATE USER` as `Statement::CreateRole` (a different
+    // AST), so scope these to dialects that keep the Snowflake `CreateUser` grammar.
+    let statements = all_dialects_except(|d| d.supports_create_user_as_create_role())
         .parse_sql_statements("CREATE USER user1; SELECT 1")
         .unwrap();
     assert_eq!(statements.len(), 2);
@@ -21190,7 +21194,7 @@ fn parse_overlap_as_bool_and() {
 
 #[test]
 fn test_parse_key_value_options_trailing_semicolon() {
-    one_statement_parses_to(
+    all_dialects_except(|d| d.supports_create_user_as_create_role()).one_statement_parses_to(
         "CREATE USER u1 option1='value1' option2='value2';",
         "CREATE USER u1 option1='value1' option2='value2'",
     );

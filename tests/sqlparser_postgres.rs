@@ -5051,6 +5051,102 @@ fn parse_create_role_if_not_exists_rejected() {
 }
 
 #[test]
+fn parse_create_user() {
+    match pg().one_statement_parses_to(
+        "CREATE USER u WITH CREATEROLE LOGIN PASSWORD 'p'",
+        "CREATE USER u CREATEROLE LOGIN PASSWORD 'p'",
+    ) {
+        Statement::CreateRole(create_role) => {
+            assert_eq!(create_role.keyword, RoleKeyword::User);
+            assert_eq_vec(&["u"], &create_role.names);
+            assert!(!create_role.if_not_exists);
+            assert_eq!(create_role.create_role, Some(true));
+            assert_eq!(create_role.login, Some(true));
+            assert_eq!(
+                create_role.password,
+                Some(Password::Password(Expr::Value(
+                    Value::SingleQuotedString("p".into()).with_empty_span()
+                )))
+            );
+        }
+        other => panic!("expected CREATE ROLE statement, got {other:?}"),
+    }
+
+    match pg().verified_stmt("CREATE USER u") {
+        Statement::CreateRole(create_role) => {
+            assert_eq!(create_role.keyword, RoleKeyword::User);
+            assert_eq_vec(&["u"], &create_role.names);
+            assert!(!create_role.if_not_exists);
+            assert_eq!(create_role.login, None);
+        }
+        other => panic!("expected CREATE ROLE statement, got {other:?}"),
+    }
+
+    pg().verified_stmt(
+        "CREATE USER u SUPERUSER CREATEDB CREATEROLE INHERIT LOGIN REPLICATION BYPASSRLS CONNECTION LIMIT 5 PASSWORD 'p' VALID UNTIL '2025-01-01' IN ROLE r1, r2 IN GROUP g1 ROLE r3 USER u2 ADMIN a1",
+    );
+    pg().verified_stmt(
+        "CREATE USER u NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOLOGIN NOREPLICATION NOBYPASSRLS CONNECTION LIMIT -1 PASSWORD NULL",
+    );
+    pg().verified_stmt(r#"CREATE USER "IF""#);
+
+    let statements = pg()
+        .parse_sql_statements("CREATE USER u1; SELECT 1")
+        .unwrap();
+    assert_eq!(statements.len(), 2);
+    assert!(matches!(
+        &statements[0],
+        Statement::CreateRole(CreateRole {
+            keyword: RoleKeyword::User,
+            ..
+        })
+    ));
+
+    assert_eq!(
+        pg().parse_sql_statements("CREATE USER IF NOT EXISTS u"),
+        Err(ParserError::ParserError(
+            "IF NOT EXISTS is not supported for CREATE USER".to_string()
+        ))
+    );
+    assert_eq!(
+        pg().parse_sql_statements("CREATE OR REPLACE USER u"),
+        Err(ParserError::ParserError(
+            "Expected: [EXTERNAL] TABLE or [MATERIALIZED] VIEW or FUNCTION or AGGREGATE or SCHEMA or WAREHOUSE after CREATE OR REPLACE, found: USER".to_string()
+        ))
+    );
+    assert_eq!(
+        pg().parse_sql_statements("CREATE USER u CREATEROLE NOCREATEROLE"),
+        Err(ParserError::ParserError(
+            "Found multiple CREATEROLE or NOCREATEROLE".to_string()
+        ))
+    );
+    assert_eq!(
+        pg().parse_sql_statements("CREATE USER u PASSWORD='secret'"),
+        Err(ParserError::ParserError(
+            "Expected: a value, found: =".to_string()
+        ))
+    );
+}
+
+#[test]
+fn parse_create_user_is_dialect_gated() {
+    let others = TestedDialects::new(vec![
+        Box::new(GenericDialect {}),
+        Box::new(SnowflakeDialect {}),
+    ]);
+    assert!(matches!(
+        others.verified_stmt("CREATE USER u PASSWORD='secret'"),
+        Statement::CreateUser(_)
+    ));
+    assert_eq!(
+        others.parse_sql_statements("CREATE USER u WITH CREATEROLE LOGIN PASSWORD 'p'"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: CREATEROLE".to_string()
+        ))
+    );
+}
+
+#[test]
 fn parse_alter_role() {
     let sql = "ALTER ROLE old_name RENAME TO new_name";
     assert_eq!(
@@ -12499,7 +12595,14 @@ fn parse_create_user_mapping() {
 
     // A user named `mapping`.
     assert!(matches!(
-        pg_and_generic().verified_stmt("CREATE USER mapping"),
+        pg().verified_stmt("CREATE USER mapping"),
+        Statement::CreateRole(CreateRole {
+            keyword: RoleKeyword::User,
+            ..
+        })
+    ));
+    assert!(matches!(
+        TestedDialects::new(vec![Box::new(GenericDialect {})]).verified_stmt("CREATE USER mapping"),
         Statement::CreateUser(_)
     ));
 

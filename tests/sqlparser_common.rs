@@ -2246,6 +2246,7 @@ fn parse_pg_other_operator_precedence() {
         Expr::Like {
             negated: false,
             any: false,
+            kind: LikeKind::Like,
             expr: Box::new(arrow_k(t_a())),
             pattern: Box::new(Expr::Value(
                 Value::SingleQuotedString("x".into()).with_empty_span(),
@@ -2309,6 +2310,7 @@ fn parse_not_precedence() {
                 )),
                 escape_char: None,
                 any: false,
+                kind: LikeKind::Like,
             }),
         },
     );
@@ -2343,6 +2345,7 @@ fn parse_null_like() {
             expr: Expr::Like {
                 expr: Box::new(Expr::Identifier(Ident::new("column1"))),
                 any: false,
+                kind: LikeKind::Like,
                 negated: false,
                 pattern: Box::new(Expr::Value((Value::Null).with_empty_span())),
                 escape_char: None,
@@ -2360,6 +2363,7 @@ fn parse_null_like() {
             expr: Expr::Like {
                 expr: Box::new(Expr::Value((Value::Null).with_empty_span())),
                 any: false,
+                kind: LikeKind::Like,
                 negated: false,
                 pattern: Box::new(Expr::Identifier(Ident::new("column1"))),
                 escape_char: None,
@@ -2491,6 +2495,7 @@ fn parse_like() {
                 )),
                 escape_char: None,
                 any: false,
+                kind: LikeKind::Like,
             },
             select.selection.unwrap()
         );
@@ -2512,6 +2517,7 @@ fn parse_like() {
                     Value::SingleQuotedString('^'.to_string()).with_empty_span(),
                 ))),
                 any: false,
+                kind: LikeKind::Like,
             },
             select.selection.unwrap()
         );
@@ -2533,6 +2539,7 @@ fn parse_like() {
                     )),
                     escape_char: None,
                     any: false,
+                    kind: LikeKind::Like,
                 }),
                 syntax: IsNullSyntax::IsNull,
             },
@@ -2546,6 +2553,42 @@ fn parse_like() {
 #[test]
 fn parse_like_escape_expression() {
     verified_expr("'a%' LIKE 'a#%' ESCAPE ('' || '#')");
+}
+
+#[test]
+fn parse_like_character_variants() {
+    let dialects = all_dialects_where(|d| d.supports_like_character_variants());
+
+    let select = dialects.verified_only_select("SELECT * FROM customers WHERE name NOT LIKEC 'A%'");
+    assert_eq!(
+        Expr::Like {
+            negated: true,
+            any: false,
+            kind: LikeKind::LikeC,
+            expr: Box::new(Expr::Identifier(Ident::new("name"))),
+            pattern: Box::new(Expr::Value(
+                (Value::SingleQuotedString("A%".to_string())).with_empty_span()
+            )),
+            escape_char: None,
+        },
+        select.selection.unwrap()
+    );
+
+    dialects.verified_only_select("SELECT * FROM customers WHERE (name LIKE2 'A%') AND id >= 0");
+    dialects.verified_expr("N'a%' LIKE4 N'a!%' ESCAPE (N'!' || NULL)");
+
+    let other_dialects = all_dialects_where(|d| !d.supports_like_character_variants());
+    assert_eq!(
+        other_dialects.parse_sql_statements("SELECT * FROM customers WHERE name LIKEC 'A%'"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: LIKEC".into()
+        ))
+    );
+    // elsewhere LIKEC is still an ordinary identifier
+    other_dialects.one_statement_parses_to(
+        "SELECT name likec FROM customers",
+        "SELECT name AS likec FROM customers",
+    );
 }
 
 #[test]
@@ -14610,6 +14653,7 @@ fn test_selective_aggregation() {
                         )),
                         escape_char: None,
                         any: false,
+                        kind: LikeKind::Like,
                     })),
                     null_treatment: None,
                     over: None,

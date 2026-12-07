@@ -4376,6 +4376,9 @@ impl<'a> Parser<'a> {
                 | Keyword::IN
                 | Keyword::BETWEEN
                 | Keyword::LIKE
+                | Keyword::LIKEC
+                | Keyword::LIKE2
+                | Keyword::LIKE4
                 | Keyword::ILIKE
                 | Keyword::SIMILAR
                 | Keyword::REGEXP
@@ -4407,10 +4410,11 @@ impl<'a> Parser<'a> {
                         self.parse_in(expr, negated, false)
                     } else if self.parse_keyword(Keyword::BETWEEN) {
                         self.parse_between(expr, negated)
-                    } else if self.parse_keyword(Keyword::LIKE) {
+                    } else if let Some(kind) = self.parse_like_kind() {
                         Ok(Expr::Like {
                             negated,
-                            any: self.parse_keyword(Keyword::ANY),
+                            any: kind == LikeKind::Like && self.parse_keyword(Keyword::ANY),
+                            kind,
                             expr: Box::new(expr),
                             pattern: Box::new(
                                 self.parse_subexpr(self.dialect.prec_value(Precedence::Like))?,
@@ -4501,6 +4505,22 @@ impl<'a> Parser<'a> {
                 format!("No infix parser for token {:?}", tok.token),
                 tok.span.start
             )
+        }
+    }
+
+    /// Parses `LIKE`, or `LIKEC`, `LIKE2` or `LIKE4` for dialects that support them.
+    fn parse_like_kind(&mut self) -> Option<LikeKind> {
+        let variants = self.dialect.supports_like_character_variants();
+        if self.parse_keyword(Keyword::LIKE) {
+            Some(LikeKind::Like)
+        } else if variants && self.parse_keyword(Keyword::LIKEC) {
+            Some(LikeKind::LikeC)
+        } else if variants && self.parse_keyword(Keyword::LIKE2) {
+            Some(LikeKind::Like2)
+        } else if variants && self.parse_keyword(Keyword::LIKE4) {
+            Some(LikeKind::Like4)
+        } else {
+            None
         }
     }
 

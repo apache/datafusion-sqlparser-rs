@@ -11733,6 +11733,38 @@ fn test_lock_nonblock() {
 }
 
 #[test]
+fn test_lock_wait() {
+    let dialects = all_dialects_where(|d| d.supports_for_update_wait());
+
+    let mut ast = dialects.verified_query("SELECT * FROM student FOR UPDATE OF student.id WAIT 5");
+    let lock = ast.locks.pop().unwrap();
+    assert_eq!(lock.lock_type, LockType::Update);
+    assert_eq!(lock.nonblock, Some(NonBlock::Wait(number("5").into())));
+
+    dialects.verified_query("SELECT * FROM student WHERE id = 1 FOR UPDATE WAIT 0");
+
+    assert_eq!(
+        dialects.parse_sql_statements("SELECT * FROM student FOR UPDATE WAIT"),
+        Err(ParserError::ParserError(
+            "Expected: a value, found: EOF".into()
+        ))
+    );
+    assert_eq!(
+        dialects.parse_sql_statements("SELECT * FROM student FOR UPDATE WAIT 'x'"),
+        Err(ParserError::ParserError(
+            "Expected: literal number, found: 'x'".into()
+        ))
+    );
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_for_update_wait())
+            .parse_sql_statements("SELECT * FROM student FOR UPDATE WAIT 5"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: WAIT".into()
+        ))
+    );
+}
+
+#[test]
 fn test_placeholder() {
     let dialects = TestedDialects::new(vec![
         Box::new(GenericDialect {}),

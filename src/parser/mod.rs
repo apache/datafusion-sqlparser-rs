@@ -21489,6 +21489,8 @@ impl<'a> Parser<'a> {
             Some(NonBlock::Nowait)
         } else if self.parse_keywords(&[Keyword::SKIP, Keyword::LOCKED]) {
             Some(NonBlock::SkipLocked)
+        } else if self.dialect.supports_for_update_wait() && self.parse_keyword(Keyword::WAIT) {
+            Some(NonBlock::Wait(self.parse_number_value()?))
         } else {
             None
         };

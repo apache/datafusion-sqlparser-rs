@@ -3649,7 +3649,7 @@ pub struct LockClause {
     pub lock_type: LockType,
     /// Optional object name after `OF` (e.g. `FOR UPDATE OF t1`).
     pub of: Option<ObjectName>,
-    /// Optional non-blocking behavior (`NOWAIT` / `SKIP LOCKED`).
+    /// Optional non-blocking behavior (`NOWAIT` / `SKIP LOCKED` / `WAIT n`).
     pub nonblock: Option<NonBlock>,
 }
 
@@ -3693,7 +3693,7 @@ impl fmt::Display for LockType {
     }
 }
 
-#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Non-blocking lock options for `FOR ...` clauses.
@@ -3702,15 +3702,19 @@ pub enum NonBlock {
     Nowait,
     /// `SKIP LOCKED` — skip rows that are locked.
     SkipLocked,
+    /// `WAIT <seconds>` — wait at most the given number of seconds for the lock.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    Wait(ValueWithSpan),
 }
 
 impl fmt::Display for NonBlock {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let nonblock = match self {
-            NonBlock::Nowait => "NOWAIT",
-            NonBlock::SkipLocked => "SKIP LOCKED",
-        };
-        write!(f, "{nonblock}")
+        match self {
+            NonBlock::Nowait => write!(f, "NOWAIT"),
+            NonBlock::SkipLocked => write!(f, "SKIP LOCKED"),
+            NonBlock::Wait(seconds) => write!(f, "WAIT {seconds}"),
+        }
     }
 }
 

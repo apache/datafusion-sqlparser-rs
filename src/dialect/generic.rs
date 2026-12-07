@@ -81,6 +81,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_for_update_wait(&self) -> bool {
+        true
+    }
+
     fn supports_match_recognize(&self) -> bool {
         true
     }

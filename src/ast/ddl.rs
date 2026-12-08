@@ -4869,7 +4869,10 @@ impl fmt::Display for CreateView {
         if !self.columns.is_empty() {
             write!(f, " ({})", display_comma_separated(&self.columns))?;
         }
-        if matches!(self.options, CreateTableOptions::With(_)) {
+        if matches!(
+            self.options,
+            CreateTableOptions::With(_) | CreateTableOptions::Plain(_)
+        ) {
             write!(f, " {}", self.options)?;
         }
         if let Some(ref comment) = self.comment {

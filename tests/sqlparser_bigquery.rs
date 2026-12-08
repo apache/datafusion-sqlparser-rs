@@ -3052,3 +3052,41 @@ fn parse_table_identifier_with_adjacent_quoted_alias() {
         assert_eq!(alias.as_ref().unwrap().name, Ident::with_quote('`', "x"));
     }
 }
+
+#[test]
+fn parse_bitwise_shift_precedence() {
+    for (sql, grouped) in [
+        ("a & b << c", "a & (b << c)"),
+        ("a ^ b >> c", "a ^ (b >> c)"),
+        ("a | b << c", "a | (b << c)"),
+        ("a << b & c", "(a << b) & c"),
+        ("a + b << c - d", "(a + b) << (c - d)"),
+        ("a << b >> c", "(a << b) >> c"),
+        ("a << b = c", "(a << b) = c"),
+    ] {
+        let expected = bigquery().verified_expr(grouped);
+        assert_eq!(
+            strip_nested(bigquery().verified_expr(sql)),
+            strip_nested(expected),
+            "{sql}"
+        );
+    }
+
+    bigquery().verified_stmt("SELECT CAST(a AS ARRAY<ARRAY<INT64>>), b >> 1 FROM t");
+    assert_eq!(
+        bigquery().parse_sql_statements("SELECT 1 <<").unwrap_err(),
+        ParserError::ParserError("Expected: an expression, found: EOF".to_string())
+    );
+}
+
+fn strip_nested(expr: Expr) -> Expr {
+    match expr {
+        Expr::Nested(inner) => strip_nested(*inner),
+        Expr::BinaryOp { left, op, right } => Expr::BinaryOp {
+            left: Box::new(strip_nested(*left)),
+            op,
+            right: Box::new(strip_nested(*right)),
+        },
+        other => other,
+    }
+}

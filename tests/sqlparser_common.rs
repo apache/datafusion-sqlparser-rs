@@ -23933,3 +23933,15 @@ fn nested_derived_tables_do_not_overflow_the_stack() {
             .unwrap();
     }
 }
+
+#[test]
+fn parse_notify_payload_escape() {
+    let dialects = all_dialects_where(|d| d.supports_listen_notify());
+    match dialects.verified_stmt("NOTIFY test1, 'it''s'") {
+        Statement::NOTIFY {
+            payload: Some(payload),
+            ..
+        } => assert_eq!("it's", payload),
+        _ => unreachable!(),
+    }
+}

@@ -2564,6 +2564,34 @@ impl fmt::Display for NullTreatment {
     }
 }
 
+/// The `FROM FIRST` / `FROM LAST` clause of `NTH_VALUE`, which sets whether
+/// the n-th row is counted from the first or the last row of the window.
+///
+/// Syntax:
+/// ```plaintext
+/// NTH_VALUE(expr, n) [ FROM { FIRST | LAST } ] [ { RESPECT | IGNORE } NULLS ] OVER (...)
+/// ```
+///
+/// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/NTH_VALUE.html)
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum NthValueFrom {
+    /// `FROM FIRST`
+    First,
+    /// `FROM LAST`
+    Last,
+}
+
+impl fmt::Display for NthValueFrom {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            NthValueFrom::First => "FROM FIRST",
+            NthValueFrom::Last => "FROM LAST",
+        })
+    }
+}
+
 /// Specifies [WindowFrame]'s `start_bound` and `end_bound`
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
@@ -8535,6 +8563,15 @@ pub struct Function {
     pub keep: Option<Box<KeepClause>>,
     /// e.g. `x > 5` in `COUNT(x) FILTER (WHERE x > 5)`
     pub filter: Option<Box<Expr>>,
+    /// The `FROM FIRST` / `FROM LAST` clause of `NTH_VALUE`.
+    ///
+    /// Example:
+    /// ```plaintext
+    /// NTH_VALUE(salary, 2) FROM LAST OVER (ORDER BY hire_date)
+    /// ```
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/NTH_VALUE.html)
+    pub nth_value_from: Option<NthValueFrom>,
     /// Indicates how `NULL`s should be handled in the calculation.
     ///
     /// Example:
@@ -8570,6 +8607,10 @@ impl fmt::Display for Function {
 
         if let Some(filter_cond) = &self.filter {
             write!(f, " FILTER (WHERE {filter_cond})")?;
+        }
+
+        if let Some(nth_value_from) = &self.nth_value_from {
+            write!(f, " {nth_value_from}")?;
         }
 
         if let Some(null_treatment) = &self.null_treatment {

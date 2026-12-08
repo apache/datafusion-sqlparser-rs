@@ -1303,6 +1303,19 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if this dialect supports an `ENGINE` clause in
+    /// `CREATE MATERIALIZED VIEW` statements.
+    ///
+    /// Example:
+    /// ```sql
+    /// CREATE MATERIALIZED VIEW mv ENGINE = Memory AS SELECT 1;
+    /// ```
+    ///
+    /// [ClickHouse](https://clickhouse.com/docs/sql-reference/statements/create/view#materialized-view)
+    fn supports_create_view_engine(&self) -> bool {
+        false
+    }
+
     /// Returns true if a data type can carry a collation, including inside a
     /// nested type such as `MAP<STRING COLLATE UTF8_BINARY, STRING>`.
     fn supports_data_type_collation(&self) -> bool {

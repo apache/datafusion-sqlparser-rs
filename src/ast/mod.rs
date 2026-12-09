@@ -6713,7 +6713,7 @@ impl fmt::Display for Statement {
             Statement::NOTIFY { channel, payload } => {
                 write!(f, "NOTIFY {channel}")?;
                 if let Some(payload) = payload {
-                    write!(f, ", '{payload}'")?;
+                    write!(f, ", '{}'", value::escape_single_quote_string(payload))?;
                 }
                 Ok(())
             }

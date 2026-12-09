@@ -57,5 +57,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 8. Disclose AI assistance in the description.
 
 ## Code Review Guidelines
-1. An agent SHALL NOT do or post reviews, review comments, or replies to review comments.
-2. Address reviewer feedback on your open PRs before opening new ones.
+1. An agent SHALL NOT post reviews, review comments, or replies until a human reviewer has read and verified them and approved posting.
+2. The human reviewer is responsible for every point in the review and must be able to defend it.
+3. Disclose AI assistance in the review.
+4. Address reviewer feedback on your open PRs before opening new ones.

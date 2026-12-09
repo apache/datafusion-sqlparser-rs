@@ -1,5 +1,7 @@
 # Extensible SQL Lexer and Parser for Rust Agents Guidelines
 
+This project follows the [DataFusion AI Policy](https://datafusion.apache.org/contributor-guide/ai-policy.html).
+
 ## General Agent Workflow
 1. You will write unit tests to ensure your code change is working as expected.
 2. You will run the commands in the Pre Commit Checks section below to ensure your change is ready for a pull request.

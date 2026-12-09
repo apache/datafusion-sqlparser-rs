@@ -225,8 +225,9 @@ your PR.
 You are welcome to use AI tools to write or review PRs. You are responsible for
 everything you submit, so read and verify it first, and be ready to explain
 every line of a PR and every point in a review. Please disclose AI assistance in
-the PR description or review. Coding agents should follow
-[`AGENTS.md`](AGENTS.md).
+the PR description or review. As a DataFusion subproject, we also follow the
+[DataFusion AI Policy](https://datafusion.apache.org/contributor-guide/ai-policy.html).
+Coding agents should follow [`AGENTS.md`](AGENTS.md).
 
 ### Filing Issues
 

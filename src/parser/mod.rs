@@ -1712,6 +1712,27 @@ impl<'a> Parser<'a> {
                 self.expect_token(&Token::LBracket)?;
                 Ok(Some(self.parse_array_expr(true)?))
             }
+            // Typed array literal, e.g. BigQuery's `ARRAY<INT64>[1, 2]`
+            Keyword::ARRAY
+                if self.peek_token_ref().token == Token::Lt
+                    && self.dialect.supports_typed_array_literal() =>
+            {
+                self.expect_token(&Token::Lt)?;
+                let (elem_type, trailing_bracket) = self.parse_data_type_helper()?;
+                if !self.expect_closing_angle_bracket(trailing_bracket)?.0 {
+                    self.expect_token(&Token::LBracket)?;
+                    if let Expr::Array(array) = self.parse_array_expr(true)? {
+                        return Ok(Some(Expr::Array(Array {
+                            elem_type: Some(elem_type),
+                            ..array
+                        })));
+                    }
+                }
+                parser_err!(
+                    "unmatched > in typed ARRAY literal",
+                    self.peek_token_ref().span.start
+                )
+            }
             Keyword::ARRAY
             if self.peek_token_ref().token == Token::LParen
                 && !dialect_of!(self is ClickHouseDialect | DatabricksDialect) =>
@@ -3383,7 +3404,11 @@ impl<'a> Parser<'a> {
     pub fn parse_array_expr(&mut self, named: bool) -> Result<Expr, ParserError> {
         let exprs = self.parse_comma_separated0(Parser::parse_expr, Token::RBracket)?;
         self.expect_token(&Token::RBracket)?;
-        Ok(Expr::Array(Array { elem: exprs, named }))
+        Ok(Expr::Array(Array {
+            elem: exprs,
+            named,
+            elem_type: None,
+        }))
     }
 
     /// Parse the `ON OVERFLOW` clause for `LISTAGG`.

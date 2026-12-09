@@ -3013,3 +3013,38 @@ fn test_byte_and_raw_string_quote_escaping() {
         err
     );
 }
+
+#[test]
+fn parse_typed_array_literal() {
+    // https://cloud.google.com/bigquery/docs/arrays#constructing_arrays
+    let select = bigquery().verified_only_select("SELECT ARRAY<INT64>[1, 2]");
+    match expr_from_projection(&select.projection[0]) {
+        Expr::Array(array) => {
+            assert!(array.named);
+            assert_eq!(array.elem_type, Some(DataType::Int64));
+            assert_eq!(2, array.elem.len());
+        }
+        other => panic!("expected a typed array literal, got {other:?}"),
+    }
+
+    bigquery().verified_stmt("SELECT ARRAY<INT64>[]");
+    bigquery().verified_stmt("SELECT ARRAY<STRING>['a', 'b'][OFFSET(0)]");
+    bigquery().verified_stmt("SELECT ARRAY<STRUCT<a INT64>>[STRUCT(1)]");
+    bigquery().verified_stmt("SELECT ARRAY<ARRAY<INT64>>[ARRAY<INT64>[1], ARRAY<INT64>[2]]");
+    bigquery()
+        .verified_stmt("SELECT IFNULL(x, ARRAY<STRUCT<locale STRING, ratio FLOAT64>>[]) FROM t");
+
+    // Without an element type the literal is unchanged, and `ARRAY` followed
+    // by `<` is still a comparison in dialects without typed array literals.
+    let select = bigquery().verified_only_select("SELECT ARRAY[1, 2]");
+    match expr_from_projection(&select.projection[0]) {
+        Expr::Array(array) => assert_eq!(array.elem_type, None),
+        other => panic!("expected an array literal, got {other:?}"),
+    }
+    TestedDialects::new(vec![Box::new(GenericDialect {})])
+        .verified_stmt("SELECT array < int64 > [1, 2]");
+
+    bigquery()
+        .parse_sql_statements("SELECT ARRAY<INT64>")
+        .unwrap_err();
+}

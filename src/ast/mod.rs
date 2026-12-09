@@ -509,7 +509,7 @@ impl fmt::Display for ObjectNamePartFunction {
 }
 
 /// Represents an Array Expression, either
-/// `ARRAY[..]`, or `[..]`
+/// `ARRAY[..]`, `[..]`, or, in dialects that allow it, `ARRAY<type>[..]`
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
@@ -519,16 +519,21 @@ pub struct Array {
 
     /// `true` for  `ARRAY[..]`, `false` for `[..]`
     pub named: bool,
+
+    /// The declared element type of a typed array literal such as
+    /// `ARRAY<INT64>[1, 2]`, or `None` when no element type is given.
+    ///
+    /// See <https://cloud.google.com/bigquery/docs/arrays#constructing_arrays>
+    pub elem_type: Option<DataType>,
 }
 
 impl fmt::Display for Array {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(
-            f,
-            "{}[{}]",
-            if self.named { "ARRAY" } else { "" },
-            display_comma_separated(&self.elem)
-        )
+        write!(f, "{}", if self.named { "ARRAY" } else { "" })?;
+        if let Some(elem_type) = &self.elem_type {
+            write!(f, "<{elem_type}>")?;
+        }
+        write!(f, "[{}]", display_comma_separated(&self.elem))
     }
 }
 

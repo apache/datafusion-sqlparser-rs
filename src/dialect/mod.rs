@@ -1322,6 +1322,19 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if this dialect supports typed array literals, where the
+    /// element type is given before the brackets.
+    ///
+    /// Example:
+    /// ```sql
+    /// SELECT ARRAY<INT64>[1, 2];
+    /// ```
+    ///
+    /// [BigQuery](https://cloud.google.com/bigquery/docs/arrays#constructing_arrays)
+    fn supports_typed_array_literal(&self) -> bool {
+        false
+    }
+
     /// Returns true if this dialect supports the `ARRAY(element_type)` syntax.
     ///
     /// Example:

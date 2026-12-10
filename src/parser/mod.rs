@@ -965,6 +965,7 @@ impl<'a> Parser<'a> {
 
         self.expect_keyword_is(Keyword::ON)?;
         let token = self.next_token();
+        let mut parent_name = None;
 
         let (object_type, object_name) = match token.token {
             Token::Word(w) if w.keyword == Keyword::COLLATION => {
@@ -972,6 +973,21 @@ impl<'a> Parser<'a> {
             }
             Token::Word(w) if w.keyword == Keyword::COLUMN => {
                 (CommentObject::Column, self.parse_object_name(false)?)
+            }
+            Token::Word(w) if w.keyword == Keyword::CONSTRAINT => {
+                let name = ObjectName::from(vec![self.parse_identifier()?]);
+                self.expect_keyword_is(Keyword::ON)?;
+                // `DOMAIN` is non-reserved, so before `IS` or `.` it is the table's name.
+                let next = &self.peek_nth_token_ref(1).token;
+                let domain_is_keyword = !matches!(next, Token::Period)
+                    && !matches!(next, Token::Word(word) if word.keyword == Keyword::IS);
+                let object_type = if domain_is_keyword && self.parse_keyword(Keyword::DOMAIN) {
+                    CommentObject::DomainConstraint
+                } else {
+                    CommentObject::Constraint
+                };
+                parent_name = Some(self.parse_object_name(false)?);
+                (object_type, name)
             }
             Token::Word(w) if w.keyword == Keyword::DATABASE => {
                 (CommentObject::Database, self.parse_object_name(false)?)
@@ -1035,6 +1051,7 @@ impl<'a> Parser<'a> {
         Ok(Statement::Comment {
             object_type,
             object_name,
+            parent_name,
             comment,
             if_exists,
         })
@@ -1648,6 +1665,7 @@ impl<'a> Parser<'a> {
                         filter: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     })))
                 }
             Keyword::CURRENT_TIMESTAMP
@@ -1710,6 +1728,7 @@ impl<'a> Parser<'a> {
                         null_treatment: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     })))
                 }
             Keyword::NOT => Ok(Some(self.parse_not()?)),
@@ -2027,7 +2046,7 @@ impl<'a> Parser<'a> {
                 Ok(Expr::UnaryOp {
                     op,
                     expr: Box::new(
-                        self.parse_subexpr(self.dialect.prec_value(Precedence::MulDivModOp))?,
+                        self.parse_subexpr(self.dialect.prec_value(Precedence::UnaryPlusMinus))?,
                     ),
                 })
             }
@@ -2692,6 +2711,7 @@ impl<'a> Parser<'a> {
                 null_treatment: None,
                 over: None,
                 within_group: vec![],
+                keep: None,
             });
         }
 
@@ -2720,6 +2740,14 @@ impl<'a> Parser<'a> {
             order_by
         } else {
             vec![]
+        };
+
+        let keep = if self.dialect.supports_aggregate_keep_clause()
+            && self.parse_keyword_with_tokens(Keyword::KEEP, &[Token::LParen])
+        {
+            Some(Box::new(self.parse_keep_clause()?))
+        } else {
+            None
         };
 
         let filter = if self.dialect.supports_filter_during_aggregation()
@@ -2781,7 +2809,25 @@ impl<'a> Parser<'a> {
             filter,
             over,
             within_group,
+            keep,
         })
+    }
+
+    /// Parses the rest of a `KEEP (DENSE_RANK { FIRST | LAST } ORDER BY ...)` clause,
+    /// assuming `KEEP (` was already consumed.
+    fn parse_keep_clause(&mut self) -> Result<KeepClause, ParserError> {
+        self.expect_keyword_is(Keyword::DENSE_RANK)?;
+        let rank = if self.parse_keyword(Keyword::FIRST) {
+            KeepRank::First
+        } else if self.parse_keyword(Keyword::LAST) {
+            KeepRank::Last
+        } else {
+            return self.expected_ref("FIRST or LAST", self.peek_token_ref());
+        };
+        self.expect_keywords(&[Keyword::ORDER, Keyword::BY])?;
+        let order_by = self.parse_comma_separated(Parser::parse_order_by_expr)?;
+        self.expect_token(&Token::RParen)?;
+        Ok(KeepClause { rank, order_by })
     }
 
     /// Optionally parses a null treatment clause.
@@ -2816,6 +2862,7 @@ impl<'a> Parser<'a> {
             over: None,
             null_treatment: None,
             within_group: vec![],
+            keep: None,
         }))
     }
 
@@ -2844,11 +2891,35 @@ impl<'a> Parser<'a> {
         } else {
             (self.parse_window_frame_bound()?, None)
         };
+        let exclusion = if self.dialect.supports_window_frame_exclusion()
+            && self.parse_keyword(Keyword::EXCLUDE)
+        {
+            Some(self.parse_window_frame_exclusion()?)
+        } else {
+            None
+        };
         Ok(WindowFrame {
             units,
             start_bound,
             end_bound,
+            exclusion,
         })
+    }
+
+    /// Parse a window frame exclusion clause following `EXCLUDE`.
+    pub fn parse_window_frame_exclusion(&mut self) -> Result<WindowFrameExclusion, ParserError> {
+        if self.parse_keywords(&[Keyword::CURRENT, Keyword::ROW]) {
+            Ok(WindowFrameExclusion::CurrentRow)
+        } else if self.parse_keyword(Keyword::GROUP) {
+            Ok(WindowFrameExclusion::Group)
+        } else if self.parse_keyword(Keyword::TIES) {
+            Ok(WindowFrameExclusion::Ties)
+        } else if self.parse_keywords(&[Keyword::NO, Keyword::OTHERS]) {
+            Ok(WindowFrameExclusion::NoOthers)
+        } else {
+            let next_token = self.next_token();
+            self.expected("CURRENT ROW, GROUP, TIES, or NO OTHERS", next_token)
+        }
     }
 
     /// Parse a window frame bound: `CURRENT ROW` or `<n> PRECEDING|FOLLOWING`.
@@ -4160,23 +4231,29 @@ impl<'a> Parser<'a> {
                     right
                 };
 
-                if !matches!(
-                    op,
+                let quantifiable = match op {
                     BinaryOperator::Gt
-                        | BinaryOperator::Lt
-                        | BinaryOperator::GtEq
-                        | BinaryOperator::LtEq
-                        | BinaryOperator::Eq
-                        | BinaryOperator::NotEq
-                        | BinaryOperator::PGRegexMatch
-                        | BinaryOperator::PGRegexIMatch
-                        | BinaryOperator::PGRegexNotMatch
-                        | BinaryOperator::PGRegexNotIMatch
-                        | BinaryOperator::PGLikeMatch
-                        | BinaryOperator::PGILikeMatch
-                        | BinaryOperator::PGNotLikeMatch
-                        | BinaryOperator::PGNotILikeMatch
-                ) {
+                    | BinaryOperator::Lt
+                    | BinaryOperator::GtEq
+                    | BinaryOperator::LtEq
+                    | BinaryOperator::Eq
+                    | BinaryOperator::NotEq
+                    | BinaryOperator::PGRegexMatch
+                    | BinaryOperator::PGRegexIMatch
+                    | BinaryOperator::PGRegexNotMatch
+                    | BinaryOperator::PGRegexNotIMatch
+                    | BinaryOperator::PGLikeMatch
+                    | BinaryOperator::PGILikeMatch
+                    | BinaryOperator::PGNotLikeMatch
+                    | BinaryOperator::PGNotILikeMatch => true,
+                    // Keywords joining predicates, not operators
+                    BinaryOperator::And
+                    | BinaryOperator::Or
+                    | BinaryOperator::Xor
+                    | BinaryOperator::Overlaps => false,
+                    _ => dialect.supports_arbitrary_operator_in_quantified_comparison(),
+                };
+                if !quantifiable {
                     return parser_err!(
                         format!(
                         "Expected one of [=, >, <, =>, =<, !=, ~, ~*, !~, !~*, ~~, ~~*, !~~, !~~*] as comparison operator, found: {op}"
@@ -4211,19 +4288,7 @@ impl<'a> Parser<'a> {
         } else if let Token::Word(w) = &tok.token {
             match w.keyword {
                 Keyword::IS => {
-                    if self.parse_keyword(Keyword::NULL) {
-                        Ok(Expr::IsNull(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::NULL]) {
-                        Ok(Expr::IsNotNull(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::TRUE]) {
-                        Ok(Expr::IsTrue(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::TRUE]) {
-                        Ok(Expr::IsNotTrue(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::FALSE]) {
-                        Ok(Expr::IsFalse(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::FALSE]) {
-                        Ok(Expr::IsNotFalse(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::DISTINCT, Keyword::FROM]) {
+                    if self.parse_keywords(&[Keyword::DISTINCT, Keyword::FROM]) {
                         // The right operand binds no more loosely than `IS`
                         // itself, so that e.g. `a IS DISTINCT FROM b AND c`
                         // parses as `(a IS DISTINCT FROM b) AND c`.
@@ -4240,13 +4305,55 @@ impl<'a> Parser<'a> {
                             BinaryOperator::Is
                         };
                         // SQLite gives `IS` the same precedence as `=` (https://www.sqlite.org/lang_expr.html).
-                        Ok(Expr::BinaryOp {
-                            left: Box::new(expr),
-                            op,
-                            right: Box::new(
-                                self.parse_subexpr(self.dialect.prec_value(Precedence::Eq))?,
-                            ),
+                        let right = self.parse_subexpr(self.dialect.prec_value(Precedence::Eq))?;
+                        let expr = Box::new(expr);
+                        let literal = match &right {
+                            Expr::Value(ValueWithSpan { value, .. }) => Some(value),
+                            _ => None,
+                        };
+                        Ok(match (&op, literal) {
+                            (BinaryOperator::Is, Some(Value::Null)) => Expr::IsNull {
+                                expr,
+                                syntax: IsNullSyntax::IsNull,
+                            },
+                            (BinaryOperator::IsNot, Some(Value::Null)) => Expr::IsNotNull {
+                                expr,
+                                syntax: IsNotNullSyntax::IsNotNull,
+                            },
+                            (BinaryOperator::Is, Some(Value::Boolean(true))) => Expr::IsTrue(expr),
+                            (BinaryOperator::IsNot, Some(Value::Boolean(true))) => {
+                                Expr::IsNotTrue(expr)
+                            }
+                            (BinaryOperator::Is, Some(Value::Boolean(false))) => {
+                                Expr::IsFalse(expr)
+                            }
+                            (BinaryOperator::IsNot, Some(Value::Boolean(false))) => {
+                                Expr::IsNotFalse(expr)
+                            }
+                            _ => Expr::BinaryOp {
+                                left: expr,
+                                op,
+                                right: Box::new(right),
+                            },
                         })
+                    } else if self.parse_keyword(Keyword::NULL) {
+                        Ok(Expr::IsNull {
+                            expr: Box::new(expr),
+                            syntax: IsNullSyntax::IsNull,
+                        })
+                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::NULL]) {
+                        Ok(Expr::IsNotNull {
+                            expr: Box::new(expr),
+                            syntax: IsNotNullSyntax::IsNotNull,
+                        })
+                    } else if self.parse_keywords(&[Keyword::TRUE]) {
+                        Ok(Expr::IsTrue(Box::new(expr)))
+                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::TRUE]) {
+                        Ok(Expr::IsNotTrue(Box::new(expr)))
+                    } else if self.parse_keywords(&[Keyword::FALSE]) {
+                        Ok(Expr::IsFalse(Box::new(expr)))
+                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::FALSE]) {
+                        Ok(Expr::IsNotFalse(Box::new(expr)))
                     } else if self.parse_keywords(&[Keyword::UNKNOWN]) {
                         Ok(Expr::IsUnknown(Box::new(expr)))
                     } else if self.parse_keywords(&[Keyword::NOT, Keyword::UNKNOWN]) {
@@ -4303,7 +4410,10 @@ impl<'a> Parser<'a> {
                             regexp,
                         })
                     } else if negated && null {
-                        Ok(Expr::IsNotNull(Box::new(expr)))
+                        Ok(Expr::IsNotNull {
+                            expr: Box::new(expr),
+                            syntax: IsNotNullSyntax::NotNull,
+                        })
                     } else if self.parse_keyword(Keyword::IN) {
                         self.parse_in(expr, negated, false)
                     } else if self.parse_keyword(Keyword::BETWEEN) {
@@ -4341,9 +4451,14 @@ impl<'a> Parser<'a> {
                         self.expected_ref("IN or BETWEEN after NOT", self.peek_token_ref())
                     }
                 }
-                Keyword::NOTNULL if dialect.supports_notnull_operator() => {
-                    Ok(Expr::IsNotNull(Box::new(expr)))
-                }
+                Keyword::NOTNULL if dialect.supports_notnull_operator() => Ok(Expr::IsNotNull {
+                    expr: Box::new(expr),
+                    syntax: IsNotNullSyntax::SingleKeyword,
+                }),
+                Keyword::ISNULL if dialect.supports_isnull_operator() => Ok(Expr::IsNull {
+                    expr: Box::new(expr),
+                    syntax: IsNullSyntax::SingleKeyword,
+                }),
                 Keyword::MEMBER => {
                     if self.parse_keyword(Keyword::OF) {
                         self.expect_token(&Token::LParen)?;
@@ -6227,6 +6342,7 @@ impl<'a> Parser<'a> {
             security: Option<FunctionSecurity>,
             leakproof: Option<bool>,
             window: Option<()>,
+            transform_types: Option<Vec<DataType>>,
             cost: Option<Expr>,
             rows: Option<Expr>,
             support: Option<ObjectName>,
@@ -6307,6 +6423,12 @@ impl<'a> Parser<'a> {
             } else if self.parse_keyword(Keyword::WINDOW) {
                 ensure_not_set(&body.window, "WINDOW")?;
                 body.window = Some(());
+            } else if self.parse_keyword(Keyword::TRANSFORM) {
+                ensure_not_set(&body.transform_types, "TRANSFORM")?;
+                body.transform_types = Some(self.parse_comma_separated(|parser| {
+                    parser.expect_keywords(&[Keyword::FOR, Keyword::TYPE])?;
+                    parser.parse_data_type()
+                })?);
             } else if self.parse_keyword(Keyword::COST) {
                 ensure_not_set(&body.cost, "COST")?;
                 body.cost = Some(self.parse_number()?);
@@ -6356,6 +6478,7 @@ impl<'a> Parser<'a> {
             security: body.security,
             leakproof: body.leakproof,
             window: body.window.is_some(),
+            transform_types: body.transform_types.unwrap_or_default(),
             cost: body.cost,
             rows: body.rows,
             support: body.support,
@@ -6400,6 +6523,7 @@ impl<'a> Parser<'a> {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -6489,6 +6613,7 @@ impl<'a> Parser<'a> {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -6585,6 +6710,7 @@ impl<'a> Parser<'a> {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -7585,7 +7711,7 @@ impl<'a> Parser<'a> {
     /// Parses a [Statement::CreateDomain] statement.
     fn parse_create_domain(&mut self) -> Result<CreateDomain, ParserError> {
         let name = self.parse_object_name(false)?;
-        self.expect_keyword_is(Keyword::AS)?;
+        let as_keyword = self.parse_keyword(Keyword::AS);
         let data_type = self.parse_data_type()?;
         let collation = if self.parse_keyword(Keyword::COLLATE) {
             Some(self.parse_identifier()?)
@@ -7604,6 +7730,7 @@ impl<'a> Parser<'a> {
 
         Ok(CreateDomain {
             name,
+            as_keyword,
             data_type,
             collation,
             default,
@@ -13182,6 +13309,7 @@ impl<'a> Parser<'a> {
                 filter: None,
                 null_treatment: None,
                 within_group: vec![],
+                keep: None,
             }))
         }
     }
@@ -14880,13 +15008,16 @@ impl<'a> Parser<'a> {
 
     /// Parse an optional `ORDER BY` clause, returning `Some(OrderBy)` when present.
     pub fn parse_optional_order_by(&mut self) -> Result<Option<OrderBy>, ParserError> {
-        if self.parse_keywords(&[Keyword::ORDER, Keyword::BY]) {
+        let siblings = self.dialect.supports_order_siblings_by()
+            && self.parse_keywords(&[Keyword::ORDER, Keyword::SIBLINGS, Keyword::BY]);
+        if siblings || self.parse_keywords(&[Keyword::ORDER, Keyword::BY]) {
             let order_by =
                 if self.dialect.supports_order_by_all() && self.parse_keyword(Keyword::ALL) {
                     let order_by_options = self.parse_order_by_options()?;
                     OrderBy {
                         kind: OrderByKind::All(order_by_options),
                         interpolate: None,
+                        siblings,
                     }
                 } else {
                     let exprs = self.parse_comma_separated(Parser::parse_order_by_expr)?;
@@ -14898,6 +15029,7 @@ impl<'a> Parser<'a> {
                     OrderBy {
                         kind: OrderByKind::Expressions(exprs),
                         interpolate,
+                        siblings,
                     }
                 };
             Ok(Some(order_by))
@@ -16630,6 +16762,14 @@ impl<'a> Parser<'a> {
 
         let distinct = if distinct_select_modifier.is_some() {
             distinct_select_modifier
+        } else if self.dialect.supports_select_unique() && self.parse_keyword(Keyword::UNIQUE) {
+            if let Some(kw) = self.peek_one_of_keywords(&[Keyword::ALL, Keyword::DISTINCT]) {
+                return parser_err!(
+                    format!("Cannot specify UNIQUE then {kw:?}"),
+                    self.get_current_token().span.start
+                );
+            }
+            Some(Distinct::Distinct)
         } else {
             self.parse_all_or_distinct()?
         };
@@ -17627,6 +17767,7 @@ impl<'a> Parser<'a> {
         Ok(TableWithJoins { relation, joins })
     }
 
+    #[cfg_attr(feature = "recursive-protection", recursive::recursive)]
     fn parse_joins(&mut self) -> Result<Vec<Join>, ParserError> {
         let mut joins = vec![];
         loop {
@@ -18276,6 +18417,16 @@ impl<'a> Parser<'a> {
         let modifier = if self.parse_keyword(Keyword::TABLESAMPLE) {
             TableSampleModifier::TableSample
         } else if self.parse_keyword(Keyword::SAMPLE) {
+            // When the sample clause precedes the alias, SAMPLE may itself be the
+            // alias, e.g. Oracle's `FROM t sample`
+            if self.dialect.supports_table_sample_before_alias()
+                && self
+                    .dialect
+                    .is_table_factor_alias(false, &Keyword::SAMPLE, self)
+            {
+                self.prev_token();
+                return Ok(None);
+            }
             TableSampleModifier::Sample
         } else {
             return Ok(None);
@@ -20802,7 +20953,9 @@ impl<'a> Parser<'a> {
         let loc = self.peek_token_ref().span.start;
         match (
             self.parse_keyword(Keyword::ALL),
-            self.parse_keyword(Keyword::DISTINCT),
+            self.parse_keyword(Keyword::DISTINCT)
+                || (self.dialect.supports_unique_in_function_args()
+                    && self.parse_keyword(Keyword::UNIQUE)),
         ) {
             (true, false) => Ok(Some(DuplicateTreatment::All)),
             (false, true) => Ok(Some(DuplicateTreatment::Distinct)),
@@ -21309,7 +21462,7 @@ impl<'a> Parser<'a> {
         {
             (None, false)
         } else {
-            let quantity = Expr::Value(self.parse_value()?);
+            let quantity = self.parse_expr()?;
             let percent = self.parse_keyword(Keyword::PERCENT);
             let _ = self.parse_one_of_keywords(&[Keyword::ROW, Keyword::ROWS]);
             (Some(quantity), percent)

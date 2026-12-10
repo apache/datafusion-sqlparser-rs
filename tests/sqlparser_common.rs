@@ -35,7 +35,7 @@ use sqlparser::ast::*;
 use sqlparser::dialect::{
     AnsiDialect, BigQueryDialect, ClickHouseDialect, DatabricksDialect, Dialect, DuckDbDialect,
     GenericDialect, HiveDialect, MsSqlDialect, MySqlDialect, OracleDialect, PostgreSqlDialect,
-    RedshiftSqlDialect, SQLiteDialect, SnowflakeDialect,
+    RedshiftSqlDialect, SQLiteDialect, SnowflakeDialect, SparkSqlDialect,
 };
 use sqlparser::keywords::{Keyword, ALL_KEYWORDS};
 use sqlparser::parser::{Parser, ParserError, ParserOptions};
@@ -1449,7 +1449,8 @@ fn parse_select_count_wildcard() {
             null_treatment: None,
             filter: None,
             over: None,
-            within_group: vec![]
+            within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -1474,6 +1475,7 @@ fn parse_select_count_distinct() {
             }),
             null_treatment: None,
             within_group: vec![],
+            keep: None,
             filter: None,
             over: None
         }),
@@ -2013,7 +2015,10 @@ fn parse_is_null() {
     use self::Expr::*;
     let sql = "a IS NULL";
     assert_eq!(
-        IsNull(Box::new(Identifier(Ident::new("a")))),
+        IsNull {
+            expr: Box::new(Identifier(Ident::new("a"))),
+            syntax: IsNullSyntax::IsNull,
+        },
         verified_expr(sql)
     );
 }
@@ -2023,7 +2028,10 @@ fn parse_is_not_null() {
     use self::Expr::*;
     let sql = "a IS NOT NULL";
     assert_eq!(
-        IsNotNull(Box::new(Identifier(Ident::new("a")))),
+        IsNotNull {
+            expr: Box::new(Identifier(Ident::new("a"))),
+            syntax: IsNotNullSyntax::IsNotNull,
+        },
         verified_expr(sql)
     );
 }
@@ -2141,10 +2149,13 @@ fn parse_is_distinct_from_precedence() {
     // `a IS NULL IS NULL` already parses. Deliberately more permissive than
     // PostgreSQL, which declares IS as %nonassoc and rejects the chain.
     assert_eq!(
-        IsNull(Box::new(IsDistinctFrom(
-            Box::new(Identifier(Ident::new("a"))),
-            Box::new(Identifier(Ident::new("b"))),
-        ))),
+        IsNull {
+            expr: Box::new(IsDistinctFrom(
+                Box::new(Identifier(Ident::new("a"))),
+                Box::new(Identifier(Ident::new("b"))),
+            )),
+            syntax: IsNullSyntax::IsNull,
+        },
         verified_expr("a IS DISTINCT FROM b IS NULL")
     );
 
@@ -2230,7 +2241,7 @@ fn parse_pg_other_operator_precedence() {
         all_dialects().verified_expr("t.a -> 'k' = b")
     );
 
-    // `LIKE` sits below `=` in the precedence table, so cover that boundary too.
+    // `->` also binds tighter than `LIKE`.
     assert_eq!(
         Expr::Like {
             negated: false,
@@ -2413,15 +2424,18 @@ fn parse_ilike() {
         );
         let select = verified_only_select(sql);
         assert_eq!(
-            Expr::IsNull(Box::new(Expr::ILike {
-                expr: Box::new(Expr::Identifier(Ident::new("name"))),
-                negated,
-                pattern: Box::new(Expr::Value(
-                    (Value::SingleQuotedString("%a".to_string())).with_empty_span()
-                )),
-                escape_char: None,
-                any: false,
-            })),
+            Expr::IsNull {
+                expr: Box::new(Expr::ILike {
+                    expr: Box::new(Expr::Identifier(Ident::new("name"))),
+                    negated,
+                    pattern: Box::new(Expr::Value(
+                        (Value::SingleQuotedString("%a".to_string())).with_empty_span()
+                    )),
+                    escape_char: None,
+                    any: false,
+                }),
+                syntax: IsNullSyntax::IsNull,
+            },
             select.selection.unwrap()
         );
     }
@@ -2510,15 +2524,18 @@ fn parse_like() {
         );
         let select = verified_only_select(sql);
         assert_eq!(
-            Expr::IsNull(Box::new(Expr::Like {
-                expr: Box::new(Expr::Identifier(Ident::new("name"))),
-                negated,
-                pattern: Box::new(Expr::Value(
-                    (Value::SingleQuotedString("%a".to_string())).with_empty_span()
-                )),
-                escape_char: None,
-                any: false,
-            })),
+            Expr::IsNull {
+                expr: Box::new(Expr::Like {
+                    expr: Box::new(Expr::Identifier(Ident::new("name"))),
+                    negated,
+                    pattern: Box::new(Expr::Value(
+                        (Value::SingleQuotedString("%a".to_string())).with_empty_span()
+                    )),
+                    escape_char: None,
+                    any: false,
+                }),
+                syntax: IsNullSyntax::IsNull,
+            },
             select.selection.unwrap()
         );
     }
@@ -2595,16 +2612,19 @@ fn parse_similar_to() {
         );
         let select = verified_only_select(sql);
         assert_eq!(
-            Expr::IsNull(Box::new(Expr::SimilarTo {
-                expr: Box::new(Expr::Identifier(Ident::new("name"))),
-                negated,
-                pattern: Box::new(Expr::Value(
-                    (Value::SingleQuotedString("%a".to_string())).with_empty_span()
-                )),
-                escape_char: Some(Box::new(Expr::value(
-                    Value::SingleQuotedString('^'.to_string()).with_empty_span(),
-                ))),
-            })),
+            Expr::IsNull {
+                expr: Box::new(Expr::SimilarTo {
+                    expr: Box::new(Expr::Identifier(Ident::new("name"))),
+                    negated,
+                    pattern: Box::new(Expr::Value(
+                        (Value::SingleQuotedString("%a".to_string())).with_empty_span()
+                    )),
+                    escape_char: Some(Box::new(Expr::value(
+                        Value::SingleQuotedString('^'.to_string()).with_empty_span(),
+                    ))),
+                }),
+                syntax: IsNullSyntax::IsNull,
+            },
             select.selection.unwrap()
         );
     }
@@ -2967,20 +2987,23 @@ fn parse_between_with_expr() {
     let sql = "SELECT * FROM t WHERE 1 BETWEEN 1 + 2 AND 3 + 4 IS NULL";
     let select = verified_only_select(sql);
     assert_eq!(
-        Expr::IsNull(Box::new(Expr::Between {
-            expr: Box::new(Expr::value(number("1"))),
-            low: Box::new(Expr::BinaryOp {
-                left: Box::new(Expr::value(number("1"))),
-                op: Plus,
-                right: Box::new(Expr::value(number("2"))),
+        Expr::IsNull {
+            expr: Box::new(Expr::Between {
+                expr: Box::new(Expr::value(number("1"))),
+                low: Box::new(Expr::BinaryOp {
+                    left: Box::new(Expr::value(number("1"))),
+                    op: Plus,
+                    right: Box::new(Expr::value(number("2"))),
+                }),
+                high: Box::new(Expr::BinaryOp {
+                    left: Box::new(Expr::value(number("3"))),
+                    op: Plus,
+                    right: Box::new(Expr::value(number("4"))),
+                }),
+                negated: false,
             }),
-            high: Box::new(Expr::BinaryOp {
-                left: Box::new(Expr::value(number("3"))),
-                op: Plus,
-                right: Box::new(Expr::value(number("4"))),
-            }),
-            negated: false,
-        })),
+            syntax: IsNullSyntax::IsNull,
+        },
         select.selection.unwrap()
     );
 
@@ -3580,7 +3603,8 @@ fn parse_select_having() {
                 null_treatment: None,
                 filter: None,
                 over: None,
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             op: BinaryOperator::Gt,
             right: Box::new(Expr::value(number("1"))),
@@ -3623,7 +3647,8 @@ fn parse_select_qualify() {
                     }],
                     window_frame: None,
                 })),
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             op: BinaryOperator::Eq,
             right: Box::new(Expr::value(number("1"))),
@@ -4071,7 +4096,8 @@ fn parse_listagg() {
                     },
                     with_fill: None,
                 },
-            ]
+            ],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -4274,37 +4300,40 @@ fn test_compound_expr() {
 
 #[test]
 fn test_double_value() {
-    let dialects = all_dialects();
-    let test_cases = vec![
-        gen_number_case_with_sign("0."),
-        gen_number_case_with_sign("0.0"),
-        gen_number_case_with_sign("0000."),
-        gen_number_case_with_sign("0000.00"),
-        gen_number_case_with_sign(".0"),
-        gen_number_case_with_sign(".00"),
-        gen_number_case_with_sign("0e0"),
-        gen_number_case_with_sign("0e+0"),
-        gen_number_case_with_sign("0e-0"),
-        gen_number_case_with_sign("0.e-0"),
-        gen_number_case_with_sign("0.e+0"),
-        gen_number_case_with_sign(".0e-0"),
-        gen_number_case_with_sign(".0e+0"),
-        gen_number_case_with_sign("00.0e+0"),
-        gen_number_case_with_sign("00.0e-0"),
-    ];
+    for dialect in all_dialects().dialects {
+        let negative_literals = dialect.supports_negative_numeric_literals();
+        let dialects = TestedDialects::new(vec![dialect]);
+        let test_cases = vec![
+            gen_number_case_with_sign(negative_literals, "0."),
+            gen_number_case_with_sign(negative_literals, "0.0"),
+            gen_number_case_with_sign(negative_literals, "0000."),
+            gen_number_case_with_sign(negative_literals, "0000.00"),
+            gen_number_case_with_sign(negative_literals, ".0"),
+            gen_number_case_with_sign(negative_literals, ".00"),
+            gen_number_case_with_sign(negative_literals, "0e0"),
+            gen_number_case_with_sign(negative_literals, "0e+0"),
+            gen_number_case_with_sign(negative_literals, "0e-0"),
+            gen_number_case_with_sign(negative_literals, "0.e-0"),
+            gen_number_case_with_sign(negative_literals, "0.e+0"),
+            gen_number_case_with_sign(negative_literals, ".0e-0"),
+            gen_number_case_with_sign(negative_literals, ".0e+0"),
+            gen_number_case_with_sign(negative_literals, "00.0e+0"),
+            gen_number_case_with_sign(negative_literals, "00.0e-0"),
+        ];
 
-    for (input, expected) in test_cases {
-        for (i, expr) in input.iter().enumerate() {
-            if let Statement::Query(query) =
-                dialects.one_statement_parses_to(&format!("SELECT {expr}"), "")
-            {
-                if let SetExpr::Select(select) = *query.body {
-                    assert_eq!(expected[i], select.projection[0]);
+        for (input, expected) in test_cases {
+            for (i, expr) in input.iter().enumerate() {
+                if let Statement::Query(query) =
+                    dialects.one_statement_parses_to(&format!("SELECT {expr}"), "")
+                {
+                    if let SetExpr::Select(select) = *query.body {
+                        assert_eq!(expected[i], select.projection[0]);
+                    } else {
+                        panic!("Expected a SELECT statement");
+                    }
                 } else {
                     panic!("Expected a SELECT statement");
                 }
-            } else {
-                panic!("Expected a SELECT statement");
             }
         }
     }
@@ -4369,10 +4398,17 @@ fn gen_sign_number_case(value: &str, op: UnaryOperator) -> (Vec<String>, Vec<Sel
 /// - "0.0"
 /// - "+0.0"
 /// - "-0.0"
-fn gen_number_case_with_sign(number: &str) -> (Vec<String>, Vec<SelectItem>) {
+fn gen_number_case_with_sign(
+    negative_literals: bool,
+    number: &str,
+) -> (Vec<String>, Vec<SelectItem>) {
     let (mut input, mut expected) = gen_number_case(number);
     for op in [UnaryOperator::Plus, UnaryOperator::Minus] {
-        let (input_sign, expected_sign) = gen_sign_number_case(number, op);
+        let (input_sign, expected_sign) = if negative_literals && op == UnaryOperator::Minus {
+            gen_number_case(&format!("-{number}"))
+        } else {
+            gen_sign_number_case(number, op)
+        };
         input.extend(input_sign);
         expected.extend(expected_sign);
     }
@@ -4381,14 +4417,17 @@ fn gen_number_case_with_sign(number: &str) -> (Vec<String>, Vec<SelectItem>) {
 
 #[test]
 fn parse_negative_value() {
-    let sql1 = "SELECT -1";
-    one_statement_parses_to(sql1, "SELECT -1");
+    for dialect in all_dialects().dialects {
+        let dialects = TestedDialects::new(vec![dialect]);
+        let sql1 = "SELECT -1";
+        dialects.one_statement_parses_to(sql1, "SELECT -1");
 
-    let sql2 = "CREATE SEQUENCE name INCREMENT -10 MINVALUE -1000 MAXVALUE 15 START -100;";
-    one_statement_parses_to(
-        sql2,
-        "CREATE SEQUENCE name INCREMENT -10 MINVALUE -1000 MAXVALUE 15 START -100",
-    );
+        let sql2 = "CREATE SEQUENCE name INCREMENT -10 MINVALUE -1000 MAXVALUE 15 START -100;";
+        dialects.one_statement_parses_to(
+            sql2,
+            "CREATE SEQUENCE name INCREMENT -10 MINVALUE -1000 MAXVALUE 15 START -100",
+        );
+    }
 }
 
 #[test]
@@ -6609,7 +6648,8 @@ fn parse_named_argument_function() {
             null_treatment: None,
             filter: None,
             over: None,
-            within_group: vec![]
+            within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6650,6 +6690,7 @@ fn parse_named_argument_function_with_eq_operator() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6722,6 +6763,7 @@ fn parse_window_functions() {
                 window_frame: None,
             })),
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[0])
     );
@@ -6862,6 +6904,7 @@ fn test_parse_named_window() {
                         span: Span::empty(),
                     })),
                     within_group: vec![],
+                    keep: None,
                 }),
                 alias: Ident {
                     value: "min1".to_string(),
@@ -6897,6 +6940,7 @@ fn test_parse_named_window() {
                         span: Span::empty(),
                     })),
                     within_group: vec![],
+                    keep: None,
                 }),
                 alias: Ident {
                     value: "max1".to_string(),
@@ -7051,29 +7095,32 @@ fn parse_aggregate_with_where_filter() {
 
 #[test]
 fn parse_literal_integer() {
-    let sql = "SELECT 1, -10, +20";
-    let select = verified_only_select(sql);
-    assert_eq!(3, select.projection.len());
-    assert_eq!(
-        &Expr::value(number("1")),
-        expr_from_projection(&select.projection[0]),
-    );
-    // negative literal is parsed as a - and expr
-    assert_eq!(
-        &UnaryOp {
-            op: UnaryOperator::Minus,
-            expr: Box::new(Expr::value(number("10")))
-        },
-        expr_from_projection(&select.projection[1]),
-    );
-    // positive literal is parsed as a + and expr
-    assert_eq!(
-        &UnaryOp {
-            op: UnaryOperator::Plus,
-            expr: Box::new(Expr::value(number("20")))
-        },
-        expr_from_projection(&select.projection[2]),
-    )
+    for dialect in all_dialects().dialects {
+        let negative = if dialect.supports_negative_numeric_literals() {
+            Expr::value(number("-10"))
+        } else {
+            UnaryOp {
+                op: UnaryOperator::Minus,
+                expr: Box::new(Expr::value(number("10"))),
+            }
+        };
+        let sql = "SELECT 1, -10, +20";
+        let select = TestedDialects::new(vec![dialect]).verified_only_select(sql);
+        assert_eq!(3, select.projection.len());
+        assert_eq!(
+            &Expr::value(number("1")),
+            expr_from_projection(&select.projection[0]),
+        );
+        assert_eq!(&negative, expr_from_projection(&select.projection[1]));
+        // positive literal is parsed as a + and expr
+        assert_eq!(
+            &UnaryOp {
+                op: UnaryOperator::Plus,
+                expr: Box::new(Expr::value(number("20")))
+            },
+            expr_from_projection(&select.projection[2]),
+        )
+    }
 }
 
 #[test]
@@ -8263,7 +8310,10 @@ fn parse_searched_case_expr() {
             operand: None,
             conditions: vec![
                 CaseWhen {
-                    condition: IsNull(Box::new(Identifier(Ident::new("bar")))),
+                    condition: IsNull {
+                        expr: Box::new(Identifier(Ident::new("bar"))),
+                        syntax: IsNullSyntax::IsNull,
+                    },
                     result: Expr::value(Value::SingleQuotedString("null".to_string())),
                 },
                 CaseWhen {
@@ -10031,6 +10081,38 @@ fn parse_fetch_variations() {
     one_statement_parses_to(
         "SELECT foo FROM bar FETCH FIRST ROWS ONLY",
         "SELECT foo FROM bar FETCH FIRST ROWS ONLY",
+    );
+}
+
+#[test]
+fn parse_fetch_expression_quantity() {
+    let ast = verified_query("SELECT foo FROM bar FETCH FIRST (10 + 15) PERCENT ROWS ONLY");
+    assert_eq!(
+        ast.fetch,
+        Some(Fetch {
+            with_ties: false,
+            percent: true,
+            quantity: Some(Expr::Nested(Box::new(Expr::BinaryOp {
+                left: Box::new(Expr::value(number("10"))),
+                op: BinaryOperator::Plus,
+                right: Box::new(Expr::value(number("15"))),
+            }))),
+        })
+    );
+
+    verified_query(
+        "SELECT foo FROM bar ORDER BY baz OFFSET (SELECT 1) ROWS FETCH FIRST (SELECT 2) ROWS ONLY",
+    );
+    for dialect in all_dialects().dialects {
+        TestedDialects::new(vec![dialect])
+            .verified_query("SELECT foo FROM bar ORDER BY baz FETCH FIRST ABS(-1) ROWS WITH TIES");
+    }
+
+    assert_eq!(
+        all_dialects().parse_sql_statements("SELECT foo FROM bar FETCH FIRST , ROWS ONLY"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: ,".into()
+        ))
     );
 }
 
@@ -11870,6 +11952,7 @@ fn parse_time_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         };
         assert_eq!(
             &Expr::Function(select_localtime_func_call_ast.clone()),
@@ -13660,6 +13743,7 @@ fn parse_call() {
             null_treatment: None,
             over: None,
             within_group: vec![],
+            keep: None,
         })
     );
 }
@@ -14179,6 +14263,7 @@ fn parse_map_access_expr() {
                     null_treatment: None,
                     over: None,
                     within_group: vec![],
+                    keep: None,
                     uses_odbc_syntax: false,
                 }),
             }),
@@ -14515,11 +14600,13 @@ fn test_selective_aggregation() {
                     ))],
                     clauses: vec![],
                 }),
-                filter: Some(Box::new(Expr::IsNotNull(Box::new(Expr::Identifier(
-                    Ident::new("name")
-                ))))),
+                filter: Some(Box::new(Expr::IsNotNull {
+                    expr: Box::new(Expr::Identifier(Ident::new("name"))),
+                    syntax: IsNotNullSyntax::IsNotNull,
+                })),
                 over: None,
                 within_group: vec![],
+                keep: None,
                 null_treatment: None
             })),
             SelectItem::ExprWithAlias {
@@ -14545,7 +14632,8 @@ fn test_selective_aggregation() {
                     })),
                     null_treatment: None,
                     over: None,
-                    within_group: vec![]
+                    within_group: vec![],
+                    keep: None,
                 }),
                 alias: Ident::new("agg2")
             },
@@ -17083,6 +17171,7 @@ fn parse_comments() {
         Statement::Comment {
             object_type,
             object_name,
+            parent_name: None,
             comment: Some(comment),
             if_exists,
         } => {
@@ -17120,6 +17209,7 @@ fn parse_comments() {
             Statement::Comment {
                 object_type,
                 object_name,
+                parent_name: None,
                 comment: Some(comment),
                 if_exists,
             } => {
@@ -17138,6 +17228,7 @@ fn parse_comments() {
         Statement::Comment {
             object_type,
             object_name,
+            parent_name: None,
             comment: None,
             if_exists,
         } => {
@@ -17453,7 +17544,8 @@ fn parse_composite_access_expr() {
                 null_treatment: None,
                 filter: None,
                 over: None,
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("b")))]
         }
@@ -17477,7 +17569,8 @@ fn parse_composite_access_expr() {
                 null_treatment: None,
                 filter: None,
                 over: None,
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             access_chain: vec![
                 AccessExpr::Dot(Expr::Identifier(Ident::new("b"))),
@@ -17504,12 +17597,19 @@ fn parse_composite_access_expr() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         })),
         access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("b")))],
     };
 
     assert_eq!(stmt.projection[0], SelectItem::UnnamedExpr(expr.clone()));
-    assert_eq!(stmt.selection.unwrap(), Expr::IsNotNull(Box::new(expr)));
+    assert_eq!(
+        stmt.selection.unwrap(),
+        Expr::IsNotNull {
+            expr: Box::new(expr),
+            syntax: IsNotNullSyntax::IsNotNull,
+        }
+    );
 
     // Compound access with quoted identifier.
     all_dialects_where(|d| d.is_delimited_identifier_start('"'))
@@ -18172,7 +18272,11 @@ fn test_lambdas() {
                 })
             ]
         )),
-        dialects.verified_only_select(sql).projection[0]
+        all_dialects_where(|d| {
+            d.supports_lambda_functions() && !d.supports_negative_numeric_literals()
+        })
+        .verified_only_select(sql)
+        .projection[0]
     );
 
     dialects.verified_expr(
@@ -19841,18 +19945,19 @@ fn parse_create_procedure_with_parameter_modes() {
 
 #[test]
 fn parse_not_null() {
-    let _ = all_dialects().expr_parses_to("x NOT NULL", "x IS NOT NULL");
-    let _ = all_dialects().expr_parses_to("NULL NOT NULL", "NULL IS NOT NULL");
+    all_dialects().verified_expr("x NOT NULL");
+    all_dialects().verified_expr("x NOT NULL + 1");
+    all_dialects().verified_expr("NULL NOT NULL");
 
     assert_matches!(
-        all_dialects().expr_parses_to("NOT NULL NOT NULL", "NOT NULL IS NOT NULL"),
+        all_dialects().verified_expr("NOT NULL NOT NULL"),
         Expr::UnaryOp {
             op: UnaryOperator::Not,
             ..
         }
     );
     assert_matches!(
-        all_dialects().expr_parses_to("NOT x NOT NULL", "NOT x IS NOT NULL"),
+        all_dialects().verified_expr("NOT x NOT NULL"),
         Expr::UnaryOp {
             op: UnaryOperator::Not,
             ..
@@ -20048,12 +20153,13 @@ fn parse_notnull() {
 
     // Supported dialects consider `x NOTNULL` as an alias for `x IS NOT NULL`
     let notnull_supported_dialects = all_dialects_where(|d| d.supports_notnull_operator());
-    let _ = notnull_supported_dialects.expr_parses_to("x NOTNULL", "x IS NOT NULL");
+    notnull_supported_dialects.verified_expr("x NOTNULL");
+    notnull_supported_dialects.verified_expr("x NOTNULL + 1");
 
     // For dialects which support it, `NOT NULL NOTNULL` should
     // parse as `(NOT (NULL IS NOT NULL))`
     assert_matches!(
-        notnull_supported_dialects.expr_parses_to("NOT NULL NOTNULL", "NOT NULL IS NOT NULL"),
+        notnull_supported_dialects.verified_expr("NOT NULL NOTNULL"),
         Expr::UnaryOp {
             op: UnaryOperator::Not,
             ..
@@ -20062,6 +20168,38 @@ fn parse_notnull() {
 
     // for unsupported dialects, parsing should stop at `NOT NULL`
     notnull_unsupported_dialects.expr_parses_to("NOT NULL NOTNULL", "NOT NULL");
+}
+
+#[test]
+fn parse_isnull() {
+    // Some dialects support the postfix `x ISNULL` operator while others
+    // consider `x ISNULL` like `x AS ISNULL` and thus consider `ISNULL` an alias for x.
+    let isnull_unsupported_dialects = all_dialects_except(|d| d.supports_isnull_operator());
+    let _ = isnull_unsupported_dialects
+        .verified_only_select_with_canonical("SELECT NULL ISNULL", "SELECT NULL AS ISNULL");
+    isnull_unsupported_dialects.verified_stmt("SELECT isnull FROM t");
+
+    // Supported dialects consider `x ISNULL` as an alias for `x IS NULL`
+    let isnull_supported_dialects = all_dialects_where(|d| d.supports_isnull_operator());
+    isnull_supported_dialects.verified_expr("x ISNULL");
+    isnull_supported_dialects.verified_expr("x ISNULL + 1");
+    isnull_supported_dialects.verified_stmt("SELECT a ISNULL FROM t");
+    isnull_supported_dialects.verified_stmt("SELECT a ISNULL AND b ISNULL FROM t");
+    isnull_supported_dialects.verified_stmt("SELECT * FROM t WHERE a ISNULL");
+    isnull_supported_dialects.verified_stmt("SELECT CASE WHEN a ISNULL THEN 1 ELSE 2 END FROM t");
+
+    // For dialects which support it, `NOT NULL ISNULL` should
+    // parse as `(NOT (NULL IS NULL))`
+    assert_matches!(
+        isnull_supported_dialects.verified_expr("NOT NULL ISNULL"),
+        Expr::UnaryOp {
+            op: UnaryOperator::Not,
+            ..
+        }
+    );
+
+    // for unsupported dialects, parsing should stop at `NOT NULL`
+    isnull_unsupported_dialects.expr_parses_to("NOT NULL ISNULL", "NOT NULL");
 }
 
 #[test]
@@ -20228,26 +20366,22 @@ fn parse_create_view_if_not_exists() {
 
 #[test]
 fn test_parse_not_null_in_column_options() {
-    let canonical = concat!(
+    all_dialects().verified_stmt(concat!(
         "CREATE TABLE foo (",
         "abc INT DEFAULT (42 IS NOT NULL) NOT NULL,",
         " def INT,",
         " def_null BOOL GENERATED ALWAYS AS (def IS NOT NULL) STORED,",
         " CHECK (abc IS NOT NULL)",
         ")"
-    );
-    all_dialects().verified_stmt(canonical);
-    all_dialects().one_statement_parses_to(
-        concat!(
-            "CREATE TABLE foo (",
-            "abc INT DEFAULT (42 NOT NULL) NOT NULL,",
-            " def INT,",
-            " def_null BOOL GENERATED ALWAYS AS (def NOT NULL) STORED,",
-            " CHECK (abc NOT NULL)",
-            ")"
-        ),
-        canonical,
-    );
+    ));
+    all_dialects().verified_stmt(concat!(
+        "CREATE TABLE foo (",
+        "abc INT DEFAULT (42 NOT NULL) NOT NULL,",
+        " def INT,",
+        " def_null BOOL GENERATED ALWAYS AS (def NOT NULL) STORED,",
+        " CHECK (abc NOT NULL)",
+        ")"
+    ));
 }
 
 #[test]
@@ -21575,16 +21709,22 @@ fn parse_insert_by_name() {
 
 #[test]
 fn parse_bitwise_not_renders_apart_from_operand() {
-    all_dialects().verified_stmt("SELECT ~ -1");
-    all_dialects().verified_stmt("SELECT ~ ~ 1");
+    for dialect in all_dialects().dialects {
+        let dialects = TestedDialects::new(vec![dialect]);
+        dialects.verified_stmt("SELECT ~ -1");
+        dialects.verified_stmt("SELECT ~ ~ 1");
+    }
 }
 
 #[test]
 fn parse_unary_minus_never_renders_line_comment() {
-    all_dialects().verified_stmt("SELECT - -1");
-    all_dialects().verified_stmt("SELECT - - -1");
-    all_dialects().verified_stmt("SELECT -1");
-    all_dialects().verified_stmt("SELECT -x");
+    for dialect in all_dialects().dialects {
+        let dialects = TestedDialects::new(vec![dialect]);
+        dialects.verified_stmt("SELECT - -1");
+        dialects.verified_stmt("SELECT - - -1");
+        dialects.verified_stmt("SELECT -1");
+        dialects.verified_stmt("SELECT -x");
+    }
 }
 
 #[test]
@@ -22253,7 +22393,8 @@ fn parse_cte_materialization() {
         ),
     ] {
         let sql = format!("WITH c AS {directive}(SELECT 1) SELECT * FROM c");
-        TestedDialects::new(vec![Box::new(DuckDbDialect {})]).verified_query(&sql);
+        TestedDialects::new(vec![Box::new(DuckDbDialect {}), Box::new(SQLiteDialect {})])
+            .verified_query(&sql);
         let query = all_dialects_where(|d| d.supports_cte_materialization()).verified_query(&sql);
         assert_eq!(query.with.unwrap().cte_tables[0].materialized, expected);
         if expected.is_some() {
@@ -22705,6 +22846,7 @@ fn parse_delimited_identifiers() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[1]),
     );
@@ -23767,9 +23909,65 @@ fn parse_try_cast_shortcut() {
 }
 
 #[test]
+fn parse_quantified_comparison_with_arbitrary_operator() {
+    let supported =
+        all_dialects_where(|d| d.supports_arbitrary_operator_in_quantified_comparison());
+    supported.verified_stmt("SELECT a @@ ANY(b)");
+    supported.verified_stmt("SELECT a + ALL(SELECT b FROM t)");
+    supported.verified_stmt("SELECT 'abc' % SOME(ARRAY['abd'])");
+
+    // `any(b)` is the aggregate in ClickHouse, Spark and Databricks, which Generic covers too.
+    let aggregate_any = TestedDialects::new(vec![
+        Box::new(ClickHouseDialect {}),
+        Box::new(SparkSqlDialect {}),
+        Box::new(DatabricksDialect {}),
+        Box::new(GenericDialect {}),
+    ]);
+    assert_eq!(
+        aggregate_any
+            .parse_sql_statements("SELECT a + any(b) FROM t")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected one of [=, >, <, =>, =<, !=, ~, ~*, !~, !~*, ~~, ~~*, !~~, !~~*] as comparison operator, found: +"
+    );
+
+    for (sql, keyword) in [
+        ("SELECT a AND ANY(b)", "AND"),
+        ("SELECT a OR ALL(b)", "OR"),
+        ("SELECT a XOR SOME(b)", "XOR"),
+        ("SELECT a OVERLAPS ANY(b)", "OVERLAPS"),
+    ] {
+        assert_eq!(
+            all_dialects().parse_sql_statements(sql).unwrap_err().to_string(),
+            format!("sql parser error: Expected one of [=, >, <, =>, =<, !=, ~, ~*, !~, !~*, ~~, ~~*, !~~, !~~*] as comparison operator, found: {keyword}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+#[cfg(feature = "recursive-protection")]
+fn nested_derived_tables_do_not_overflow_the_stack() {
+    let sql = (0..6).fold("SELECT a FROM t".to_owned(), |inner, _| {
+        format!("SELECT a FROM (SELECT a IN (SELECT a FROM ({inner}) AS e) AS a FROM t) AS d")
+    });
+    // The remaining stack at each check depends on the thread's stack size.
+    for stack_kib in (256..=2048).step_by(4) {
+        let sql = sql.clone();
+        std::thread::Builder::new()
+            .stack_size(stack_kib * 1024)
+            .spawn(move || Parser::parse_sql(&GenericDialect {}, &sql).unwrap())
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+}
+
+#[test]
 fn parse_negative_literal_cast_keeps_unary_precedence() {
     assert_eq!(
-        all_dialects().verified_expr("-128::TINYINT"),
+        all_dialects_where(|d| !d.supports_negative_numeric_literals())
+            .verified_expr("-128::TINYINT"),
         Expr::UnaryOp {
             op: UnaryOperator::Minus,
             expr: Box::new(Expr::Cast {
@@ -23779,5 +23977,153 @@ fn parse_negative_literal_cast_keeps_unary_precedence() {
                 format: None,
             }),
         }
+    );
+}
+
+fn negative_numeric_literal_dialects() -> TestedDialects {
+    TestedDialects::new(vec![
+        Box::new(SparkSqlDialect {}),
+        Box::new(DatabricksDialect {}),
+    ])
+}
+
+#[test]
+fn parse_negative_numeric_literal_cast() {
+    let dialects = negative_numeric_literal_dialects();
+    for (literal, data_type) in [
+        ("-128", DataType::TinyInt(None)),
+        ("-32768", DataType::SmallInt(None)),
+        ("-2147483648", DataType::Int(None)),
+        ("-9223372036854775808", DataType::BigInt(None)),
+    ] {
+        let select = dialects.verified_only_select(&format!("SELECT {literal}::{data_type}"));
+        assert_eq!(
+            expr_from_projection(only(&select.projection)),
+            &Expr::Cast {
+                kind: CastKind::DoubleColon,
+                expr: Box::new(Expr::value(number(literal))),
+                data_type,
+                format: None,
+            }
+        );
+    }
+}
+
+#[test]
+fn parse_negative_numeric_literals() {
+    let dialects = negative_numeric_literal_dialects();
+    for (sql, literal) in [
+        ("-1", "-1"),
+        ("-0", "-0"),
+        ("-1.25", "-1.25"),
+        ("-.5", "-.5"),
+        ("-1e-3", "-1e-3"),
+        ("- /* sign */ 128", "-128"),
+    ] {
+        let expr = dialects.run_parser_method(sql, |p| p.parse_expr()).unwrap();
+        assert_eq!(expr, Expr::value(number(literal)));
+        let Expr::Value(value) = &expr else {
+            unreachable!()
+        };
+        assert_eq!(
+            value.span,
+            Span::new(Location::new(1, 1), Location::new(1, sql.len() as u64 + 1))
+        );
+        assert_eq!(
+            expr,
+            dialects
+                .run_parser_method(&expr.to_string(), |p| p.parse_expr())
+                .unwrap()
+        );
+    }
+}
+
+#[test]
+fn parse_negative_literal_preserves_operators() {
+    let dialects = negative_numeric_literal_dialects();
+    for (sql, op, inner) in [
+        (
+            "-a::INT",
+            UnaryOperator::Minus,
+            Expr::Identifier(Ident::new("a")),
+        ),
+        (
+            "-(1)::INT",
+            UnaryOperator::Minus,
+            Expr::Nested(Box::new(Expr::value(number("1")))),
+        ),
+        ("+1::INT", UnaryOperator::Plus, Expr::value(number("1"))),
+        ("- -1::INT", UnaryOperator::Minus, Expr::value(number("-1"))),
+    ] {
+        assert_eq!(
+            dialects.verified_expr(sql),
+            Expr::UnaryOp {
+                op,
+                expr: Box::new(Expr::Cast {
+                    kind: CastKind::DoubleColon,
+                    expr: Box::new(inner),
+                    data_type: DataType::Int(None),
+                    format: None,
+                }),
+            }
+        );
+    }
+    assert_eq!(
+        dialects.verified_expr("1 - 2::INT"),
+        Expr::BinaryOp {
+            left: Box::new(Expr::value(number("1"))),
+            op: BinaryOperator::Minus,
+            right: Box::new(Expr::Cast {
+                kind: CastKind::DoubleColon,
+                expr: Box::new(Expr::value(number("2"))),
+                data_type: DataType::Int(None),
+                format: None,
+            }),
+        }
+    );
+    for sql in [
+        "SELECT -1::INT::BIGINT",
+        "SELECT -1.25::DECIMAL(3,2)",
+        "SELECT - -1, 1 - -2, -1 * 2 + 3, CAST(-128 AS TINYINT)",
+    ] {
+        let statements = dialects.parse_sql_statements(sql).unwrap();
+        assert_eq!(
+            statements,
+            dialects
+                .parse_sql_statements(&statements[0].to_string())
+                .unwrap()
+        );
+    }
+}
+
+#[test]
+fn parse_negative_numeric_literal_errors() {
+    let dialects = negative_numeric_literal_dialects();
+    for (sql, expected) in [
+        (
+            "SELECT -::INT",
+            "Expected: an expression, found: :: at Line: 1, Column: 9",
+        ),
+        ("SELECT -1::", "Expected: a data type name, found: EOF"),
+    ] {
+        assert_eq!(
+            dialects
+                .one_of_identical_results(|d| Parser::parse_sql(d, sql))
+                .unwrap_err(),
+            ParserError::ParserError(expected.to_string())
+        );
+    }
+}
+
+#[test]
+#[cfg(feature = "bigdecimal")]
+fn parse_negative_numeric_literal_invalid_exponent() {
+    assert_eq!(
+        negative_numeric_literal_dialects()
+            .one_of_identical_results(|d| Parser::parse_sql(d, "SELECT -1e9223372036854775809"))
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Could not parse '-1e9223372036854775809' as bigdecimal::BigDecimal: Exponent overflow when parsing '-1e9223372036854775809' at Line: 1, Column: 8".to_string()
+        )
     );
 }

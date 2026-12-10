@@ -89,7 +89,10 @@ fn test_databricks_exists() {
                         name: Ident::new("x"),
                         data_type: None
                     }),
-                    body: Box::new(Expr::IsNull(Box::new(Expr::Identifier(Ident::new("x"))))),
+                    body: Box::new(Expr::IsNull {
+                        expr: Box::new(Expr::Identifier(Ident::new("x"))),
+                        syntax: IsNullSyntax::IsNull,
+                    }),
                     syntax: LambdaSyntax::Arrow,
                 })
             ]
@@ -160,10 +163,7 @@ fn test_databricks_lambdas() {
                                         [Expr::Identifier(Ident::new("p2"))]
                                     )),
                                 },
-                                result: Expr::UnaryOp {
-                                    op: UnaryOperator::Minus,
-                                    expr: Box::new(Expr::value(number("1")))
-                                }
+                                result: Expr::value(number("-1"))
                             },
                         ],
                         else_result: Some(Box::new(Expr::value(number("1"))))

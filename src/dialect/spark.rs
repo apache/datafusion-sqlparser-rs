@@ -48,6 +48,7 @@ impl Dialect for SparkSqlDialect {
         true
     }
 
+    /// See <https://github.com/apache/spark/blob/v4.2.0/sql/api/src/main/antlr4/org/apache/spark/sql/catalyst/parser/SqlBaseParser.g4#L1667-L1678>.
     fn supports_negative_numeric_literals(&self) -> bool {
         true
     }

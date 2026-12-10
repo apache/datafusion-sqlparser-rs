@@ -92,12 +92,14 @@ impl Dialect for SQLiteDialect {
     ) -> Option<Result<crate::ast::Expr, ParserError>> {
         // Parse MATCH, REGEXP and GLOB as operators
         // See <https://www.sqlite.org/lang_expr.html#the_like_glob_regexp_match_and_extract_operators>
-        for (keyword, op) in [
-            (Keyword::REGEXP, BinaryOperator::Regexp),
-            (Keyword::MATCH, BinaryOperator::Match),
-            (Keyword::GLOB, BinaryOperator::Glob),
+        for (keywords, op) in [
+            (&[Keyword::REGEXP][..], BinaryOperator::Regexp),
+            (&[Keyword::MATCH], BinaryOperator::Match),
+            (&[Keyword::NOT, Keyword::MATCH], BinaryOperator::NotMatch),
+            (&[Keyword::GLOB], BinaryOperator::Glob),
+            (&[Keyword::NOT, Keyword::GLOB], BinaryOperator::NotGlob),
         ] {
-            if parser.parse_keyword(keyword) {
+            if parser.parse_keywords(keywords) {
                 let left = Box::new(expr.clone());
                 let right = Box::new(match parser.parse_subexpr(precedence) {
                     Ok(expr) => expr,
@@ -128,14 +130,14 @@ impl Dialect for SQLiteDialect {
             Precedence::Period => 100,
             Precedence::DoubleColon => 50,
             Precedence::AtTz => 41,
-            Precedence::MulDivModOp => 40,
+            Precedence::MulDivModOp | Precedence::UnaryPlusMinus => 40,
             Precedence::PlusMinus => 30,
             Precedence::Xor => 25,
             Precedence::Ampersand => 24,
             Precedence::Caret => 23,
             Precedence::Pipe | Precedence::Colon | Precedence::PgOther => 22,
-            Precedence::Between | Precedence::Eq => 20,
-            Precedence::Like => 19,
+            // `parse.y` puts LIKE, GLOB, MATCH and REGEXP on the level of `=`
+            Precedence::Between | Precedence::Eq | Precedence::Like => 20,
             Precedence::Is => 17,
             Precedence::UnaryNot => 15,
             Precedence::And => 10,
@@ -148,6 +150,10 @@ impl Dialect for SQLiteDialect {
     }
 
     fn supports_limit_comma(&self) -> bool {
+        true
+    }
+
+    fn supports_cte_materialization(&self) -> bool {
         true
     }
 
@@ -166,6 +172,12 @@ impl Dialect for SQLiteDialect {
     }
 
     fn supports_is_operator(&self) -> bool {
+        true
+    }
+
+    /// SQLite supports `ISNULL` as an alias for `IS NULL`
+    /// See: <https://www.sqlite.org/lang_expr.html>
+    fn supports_isnull_operator(&self) -> bool {
         true
     }
 
@@ -218,6 +230,7 @@ impl Dialect for SQLiteDialect {
                 | Keyword::VALUES
                 | Keyword::FROM
                 | Keyword::INTO
+                | Keyword::ESCAPE
         )
     }
 
@@ -298,6 +311,7 @@ impl Dialect for SQLiteDialect {
                 | Keyword::INTERSECT
                 | Keyword::INTO
                 | Keyword::IS
+                | Keyword::ISNULL
                 | Keyword::JOIN
                 | Keyword::LIMIT
                 | Keyword::NOT

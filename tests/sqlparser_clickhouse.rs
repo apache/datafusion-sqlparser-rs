@@ -345,6 +345,7 @@ fn parse_alter_table_add_projection() {
                                 with_fill: None,
                             }]),
                             interpolate: None,
+                            siblings: false,
                         }),
                     }
                 }
@@ -858,6 +859,7 @@ fn parse_create_table_with_variant_default_expressions() {
                                 filter: None,
                                 over: None,
                                 within_group: vec![],
+                                keep: None,
                             }))
                         }],
                     },
@@ -879,6 +881,7 @@ fn parse_create_table_with_variant_default_expressions() {
                                 filter: None,
                                 over: None,
                                 within_group: vec![],
+                                keep: None,
                             })))
                         }],
                     },
@@ -910,6 +913,7 @@ fn parse_create_table_with_variant_default_expressions() {
                                 filter: None,
                                 over: None,
                                 within_group: vec![],
+                                keep: None,
                             }))
                         }],
                     }
@@ -1209,7 +1213,8 @@ fn parse_select_order_by_with_fill_interpolate() {
                         right: Box::new(Expr::value(number("1"))),
                     }),
                 }])
-            })
+            }),
+            siblings: false,
         },
         select.order_by.expect("ORDER BY expected")
     );
@@ -1728,24 +1733,20 @@ fn parse_table_sample() {
 fn test_parse_not_null_in_column_options() {
     // In addition to DEFAULT and CHECK ClickHouse also supports MATERIALIZED, all of which
     // can contain `IS NOT NULL` and thus `NOT NULL` as an alias.
-    let canonical = concat!(
+    clickhouse().verified_stmt(concat!(
         "CREATE TABLE foo (",
         "abc INT DEFAULT (42 IS NOT NULL) NOT NULL,",
         " not_null BOOL MATERIALIZED (abc IS NOT NULL),",
         " CHECK (abc IS NOT NULL)",
         ")",
-    );
-    clickhouse().verified_stmt(canonical);
-    clickhouse().one_statement_parses_to(
-        concat!(
-            "CREATE TABLE foo (",
-            "abc INT DEFAULT (42 NOT NULL) NOT NULL,",
-            " not_null BOOL MATERIALIZED (abc NOT NULL),",
-            " CHECK (abc NOT NULL)",
-            ")",
-        ),
-        canonical,
-    );
+    ));
+    clickhouse().verified_stmt(concat!(
+        "CREATE TABLE foo (",
+        "abc INT DEFAULT (42 NOT NULL) NOT NULL,",
+        " not_null BOOL MATERIALIZED (abc NOT NULL),",
+        " CHECK (abc NOT NULL)",
+        ")",
+    ));
 }
 
 #[test]

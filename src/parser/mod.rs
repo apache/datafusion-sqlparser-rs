@@ -16194,11 +16194,27 @@ impl<'a> Parser<'a> {
             match kw {
                 Keyword::SELECT => {
                     let exprs = self.parse_comma_separated(Parser::parse_select_item)?;
-                    pipe_operators.push(PipeOperator::Select { exprs })
+                    let named_window = if self.parse_keyword(Keyword::WINDOW) {
+                        self.parse_comma_separated(Parser::parse_named_window)?
+                    } else {
+                        vec![]
+                    };
+                    pipe_operators.push(PipeOperator::Select {
+                        exprs,
+                        named_window,
+                    })
                 }
                 Keyword::EXTEND => {
                     let exprs = self.parse_comma_separated(Parser::parse_select_item)?;
-                    pipe_operators.push(PipeOperator::Extend { exprs })
+                    let named_window = if self.parse_keyword(Keyword::WINDOW) {
+                        self.parse_comma_separated(Parser::parse_named_window)?
+                    } else {
+                        vec![]
+                    };
+                    pipe_operators.push(PipeOperator::Extend {
+                        exprs,
+                        named_window,
+                    })
                 }
                 Keyword::SET => {
                     let assignments = self.parse_comma_separated(Parser::parse_assignment)?;

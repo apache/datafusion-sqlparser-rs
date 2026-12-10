@@ -145,6 +145,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_drop_statistics(&self) -> bool {
+        true
+    }
+
     fn supports_sql_option_without_value(&self) -> bool {
         true
     }

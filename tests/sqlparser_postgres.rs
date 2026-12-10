@@ -14957,3 +14957,19 @@ fn parse_quantified_comparison_with_any_operator() {
         "sql parser error: Expected: (, found: ARRAY"
     );
 }
+
+#[test]
+fn parse_pg_star_prefixed_and_triple_at_operators() {
+    // Composite type comparison operators and the `@@@` text search
+    // operator are single operators in PostgreSQL, not a `*` or `@@`
+    // followed by another token.
+    pg().verified_stmt("SELECT a *= b");
+    pg().verified_stmt("SELECT a *< b");
+    pg().verified_stmt("SELECT a *<> b");
+    pg().verified_stmt("SELECT a *<= b");
+    pg().verified_stmt("SELECT a *> b");
+    pg().verified_stmt("SELECT a *>= b");
+    pg().verified_stmt("SELECT a @@@ b");
+    pg().verified_stmt("SELECT a OPERATOR(pg_catalog.*=) b");
+    pg().verified_stmt("SELECT a OPERATOR(pg_catalog.@@@) b");
+}

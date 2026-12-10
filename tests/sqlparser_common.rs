@@ -15035,8 +15035,15 @@ fn test_match_recognize_patterns() {
             Repetition(Box::new(Exclude(Named(Ident::new("S3")))), Range(1, 2)),
         ]),
     );
+    check(
+        "S1+ {- S2 -}",
+        Concat(vec![
+            Repetition(Box::new(Symbol(Named(Ident::new("S1")))), OneOrMore),
+            Exclude(Named(Ident::new("S2"))),
+        ]),
+    );
 
-    // Case-insensitive PERMUTE (unquoted only; quoted remains a symbol)
+    // Case-insensitive PERMUTE (only when followed by `(`; bare or quoted remains a symbol)
     let mr_dialects = all_dialects_where(|d| d.supports_match_recognize());
     for pattern in ["permute(S1, S2)", "Permute(S1, S2)"] {
         mr_dialects.one_statement_parses_to(
@@ -15046,6 +15053,15 @@ fn test_match_recognize_patterns() {
             "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (PERMUTE(S1, S2)) DEFINE DUMMY AS 1 = 1)",
         );
     }
+    check("permute", Symbol(Named(Ident::new("permute"))));
+    check(
+        "permute+",
+        Repetition(Box::new(Symbol(Named(Ident::new("permute")))), OneOrMore),
+    );
+    check(
+        "PERMUTE+",
+        Repetition(Box::new(Symbol(Named(Ident::new("PERMUTE")))), OneOrMore),
+    );
     check(
         "\"permute\"",
         Symbol(Named(Ident::with_quote('"', "permute"))),
@@ -15055,7 +15071,8 @@ fn test_match_recognize_patterns() {
     for (pattern, expected_err) in [
         ("S1 {-1}", "Expected: identifier, found: 1"),
         ("S1 {foo}", "Expected: quantifier range, found: foo"),
-        ("permute", "Expected: (, found: )"),
+        ("permute()", "Expected: identifier, found: )"),
+        ("permute(S1,)", "Expected: identifier, found: )"),
     ] {
         let sql = format!(
             "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN ({pattern}) DEFINE DUMMY AS 1 = 1)"
@@ -15100,6 +15117,77 @@ fn parse_match_recognize_on_derived_table() {
             ..
         } if matches!(**table, TableFactor::Derived { alias: None, .. })
     ));
+
+    // Other SQL table primaries: LATERAL derived table, TABLE(...), JSON_TABLE(...), and UNNEST(...)
+    let select_lateral = dialects.verified_only_select(
+        "SELECT * FROM LATERAL (SELECT 1 AS id, 'A' AS tag) AS t MATCH_RECOGNIZE(ORDER BY id PATTERN (a) DEFINE a AS tag = 'A')",
+    );
+    assert!(matches!(
+        select_lateral.from[0].relation,
+        TableFactor::MatchRecognize { ref table, .. } if matches!(**table, TableFactor::Derived { lateral: true, .. })
+    ));
+
+    let select_table_fn = dialects.verified_only_select(
+        "SELECT * FROM TABLE(my_fn()) AS t MATCH_RECOGNIZE(ORDER BY id PATTERN (a) DEFINE a AS id > 0)",
+    );
+    assert!(matches!(
+        select_table_fn.from[0].relation,
+        TableFactor::MatchRecognize { ref table, .. } if matches!(**table, TableFactor::TableFunction { .. })
+    ));
+
+    let select_json_table = dialects.verified_only_select(
+        "SELECT * FROM JSON_TABLE(doc, '$' COLUMNS(id INT PATH '$.id')) AS jt MATCH_RECOGNIZE(ORDER BY id PATTERN (a) DEFINE a AS id > 0)",
+    );
+    assert!(matches!(
+        select_json_table.from[0].relation,
+        TableFactor::MatchRecognize { ref table, .. } if matches!(**table, TableFactor::JsonTable { .. })
+    ));
+
+    let select_unnest = TestedDialects::new(vec![Box::new(GenericDialect {})]).verified_only_select(
+        "SELECT * FROM UNNEST(ARRAY[1, 2]) AS t (id) MATCH_RECOGNIZE(ORDER BY id PATTERN (a) DEFINE a AS id > 0)",
+    );
+    assert!(matches!(
+        select_unnest.from[0].relation,
+        TableFactor::MatchRecognize { ref table, .. } if matches!(**table, TableFactor::UNNEST { .. })
+    ));
+
+    // Snowflake unparenthesized VALUES and extra-parenthesized derived table before MATCH_RECOGNIZE
+    let snowflake = TestedDialects::new(vec![Box::new(SnowflakeDialect {})]);
+    snowflake.one_statement_parses_to(
+        "SELECT * FROM VALUES (1, 'A'), (2, 'B') AS t (id, tag) MATCH_RECOGNIZE(ORDER BY id PATTERN (a b) DEFINE a AS tag = 'A', b AS tag = 'B')",
+        "SELECT * FROM (VALUES (1, 'A'), (2, 'B')) AS t (id, tag) MATCH_RECOGNIZE(ORDER BY id PATTERN (a b) DEFINE a AS tag = 'A', b AS tag = 'B')",
+    );
+    snowflake.one_statement_parses_to(
+        "SELECT * FROM ((SELECT 1 AS id, 'A' AS tag) AS t) MATCH_RECOGNIZE(ORDER BY id PATTERN (a) DEFINE a AS tag = 'A')",
+        "SELECT * FROM (SELECT 1 AS id, 'A' AS tag) AS t MATCH_RECOGNIZE(ORDER BY id PATTERN (a) DEFINE a AS tag = 'A')",
+    );
+    assert_eq!(
+        snowflake.parse_sql_statements(
+            "SELECT * FROM (my_table MATCH_RECOGNIZE(PATTERN (a) DEFINE a AS 1 = 1)) MATCH_RECOGNIZE(PATTERN (b) DEFINE b AS 1 = 1)"
+        ),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: MATCH_RECOGNIZE".to_string()
+        ))
+    );
+
+    // Derived table with PIVOT followed by MATCH_RECOGNIZE
+    let select_pivot = dialects.verified_only_select(
+        "SELECT * FROM (SELECT 1 AS id, 'A' AS tag) AS t PIVOT(SUM(id) FOR tag IN ('A')) MATCH_RECOGNIZE(PATTERN (a) DEFINE a AS 1 = 1)",
+    );
+    assert!(matches!(
+        select_pivot.from[0].relation,
+        TableFactor::MatchRecognize { ref table, .. } if matches!(**table, TableFactor::Pivot { .. })
+    ));
+
+    // Parenthesized joined table does not take MATCH_RECOGNIZE directly
+    assert_eq!(
+        dialects.parse_sql_statements(
+            "SELECT * FROM (t1 JOIN t2 ON t1.id = t2.id) MATCH_RECOGNIZE(PATTERN (a) DEFINE a AS 1 = 1)"
+        ),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: MATCH_RECOGNIZE".to_string()
+        ))
+    );
 
     // Dialects without MATCH_RECOGNIZE support reject it on derived tables
     let unsupported = all_dialects_where(|d| !d.supports_match_recognize());

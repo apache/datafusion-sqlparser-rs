@@ -17972,6 +17972,22 @@ impl<'a> Parser<'a> {
     #[cfg_attr(feature = "recursive-protection", recursive::recursive)]
     pub fn parse_table_factor(&mut self) -> Result<TableFactor, ParserError> {
         let _guard = self.recursion_counter.try_decrease()?;
+        let table = self.parse_table_factor_primary()?;
+        if !matches!(
+            table,
+            TableFactor::NestedJoin { .. }
+                | TableFactor::UnpivotExpr { .. }
+                | TableFactor::MatchRecognize { .. }
+        ) && self.dialect.supports_match_recognize()
+            && self.parse_keyword(Keyword::MATCH_RECOGNIZE)
+        {
+            self.parse_match_recognize(table)
+        } else {
+            Ok(table)
+        }
+    }
+
+    fn parse_table_factor_primary(&mut self) -> Result<TableFactor, ParserError> {
         if self.parse_keyword(Keyword::LATERAL) {
             // LATERAL must always be followed by a subquery or table function.
             if self.consume_token(&Token::LParen) {
@@ -18049,11 +18065,6 @@ impl<'a> Parser<'a> {
                             format!("Internal parser error: unexpected keyword `{unexpected_keyword}` in pivot/unpivot"),
                         )),
                     }
-                }
-                if self.dialect.supports_match_recognize()
-                    && self.parse_keyword(Keyword::MATCH_RECOGNIZE)
-                {
-                    table = self.parse_match_recognize(table)?;
                 }
                 return Ok(table);
             }
@@ -18363,12 +18374,6 @@ impl<'a> Parser<'a> {
                         format!("Internal parser error: unexpected keyword `{unexpected_keyword}` in pivot/unpivot"),
                     )),
                 }
-            }
-
-            if self.dialect.supports_match_recognize()
-                && self.parse_keyword(Keyword::MATCH_RECOGNIZE)
-            {
-                table = self.parse_match_recognize(table)?;
             }
 
             Ok(table)
@@ -18846,7 +18851,9 @@ impl<'a> Parser<'a> {
                 value,
                 quote_style: None,
                 ..
-            }) if value.eq_ignore_ascii_case("PERMUTE") => {
+            }) if value.eq_ignore_ascii_case("PERMUTE")
+                && self.peek_token_ref().token == Token::LParen =>
+            {
                 self.expect_token(&Token::LParen)?;
                 let symbols = self.parse_comma_separated(|p| {
                     p.parse_identifier().map(MatchRecognizeSymbol::Named)

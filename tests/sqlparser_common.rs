@@ -14872,6 +14872,19 @@ fn test_match_recognize() {
     all_dialects_where(|d| d.supports_match_recognize()).verified_only_select(
         r#"SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN ("a" "b") SUBSET "U" = ("a", "b") DEFINE "a" AS price > 0)"#,
     );
+    all_dialects_where(|d| d.supports_match_recognize()).verified_only_select(
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES LAST(u.price) AS last_u AFTER MATCH SKIP TO LAST u PATTERN (a b+ c+) SUBSET u = (b, c) DEFINE b AS price > PREV(u.price), c AS price < PREV(u.price))",
+    );
+    all_dialects_where(|d| d.supports_match_recognize()).one_statement_parses_to(
+        "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a b) subset u = (a, b) DEFINE a AS price > 0)",
+        "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a b) SUBSET u = (a, b) DEFINE a AS price > 0)",
+    );
+    all_dialects_where(|d| d.supports_match_recognize()).verified_only_select(
+        "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (subset+) DEFINE subset AS price > 0)",
+    );
+    all_dialects_where(|d| d.supports_match_recognize()).verified_only_select(
+        "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (subset+) SUBSET u = (subset) DEFINE subset AS price > 0)",
+    );
     all_dialects().verified_only_select("SELECT subset FROM t AS subset");
 
     let sql = "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a b) SUBSET u = (a, b) DEFINE a AS price > 0)";

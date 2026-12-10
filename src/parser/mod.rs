@@ -358,6 +358,9 @@ pub struct Parser<'a> {
     /// Cached failures from the speculative reserved-word prefix arm. See
     /// [`Parser::parse_prefix`] for the 2^N patterns this guards.
     failed_reserved_word_prefix_positions: BTreeMap<usize, ExprPrefixError>,
+    /// Cached failures from the speculative typed-string / cast prefix arm in
+    /// [`Parser::parse_prefix_inner`].
+    failed_typed_string_prefix_positions: BTreeSet<(usize, ParserState)>,
     /// Cached failures from the speculative derived-table arm of
     /// `parse_table_factor`. See [`Parser::parse_table_factor`] for the 2^N
     /// pattern this guards.
@@ -423,6 +426,7 @@ impl<'a> Parser<'a> {
             options: ParserOptions::new().with_trailing_commas(dialect.supports_trailing_commas()),
             failed_prefix_positions: BTreeMap::new(),
             failed_reserved_word_prefix_positions: BTreeMap::new(),
+            failed_typed_string_prefix_positions: BTreeSet::new(),
             failed_derived_table_factor_positions: BTreeSet::new(),
             failed_position_syntax_positions: BTreeSet::new(),
             failed_in_subquery_positions: BTreeMap::new(),
@@ -493,6 +497,7 @@ impl<'a> Parser<'a> {
         self.index = 0;
         self.failed_prefix_positions.clear();
         self.failed_reserved_word_prefix_positions.clear();
+        self.failed_typed_string_prefix_positions.clear();
         self.failed_derived_table_factor_positions.clear();
         self.failed_position_syntax_positions.clear();
         self.failed_in_subquery_positions.clear();
@@ -1920,44 +1925,69 @@ impl<'a> Parser<'a> {
         // name is not followed by a string literal, but in fact in PostgreSQL it is a valid
         // expression that should parse as the column name "date".
         let loc = self.peek_token_ref().span.start;
-        let first_keyword = match &self.peek_token_ref().token {
-            Token::Word(w) => Some(w.keyword),
-            _ => None,
+        let typed_string_memo_key = (self.index, self.state);
+        let (first_keyword, is_ident_gen_fn) = match self.peek_token_ref() {
+            TokenWithSpan {
+                token: Token::Word(w),
+                span,
+            } => {
+                let is_ident_gen_fn = matches!(self.peek_nth_token_ref(1).token, Token::LParen)
+                    && !self.dialect.is_custom_type_typed_string(w.keyword, false)
+                    && self
+                        .dialect
+                        .is_identifier_generating_function_name(&w.clone().into_ident(*span), &[]);
+                (Some(w.keyword), is_ident_gen_fn)
+            }
+            _ => (None, false),
         };
-        let opt_expr = self.maybe_parse(|parser| {
-            match parser.parse_data_type()? {
-                DataType::Interval { .. } => parser.parse_interval(),
-                // Custom names need dialect consent, else `NOT 'a'` would read as a typed string.
-                DataType::Custom(name, modifiers)
-                    if modifiers.is_empty()
-                        && ((Self::is_simple_unquoted_object_name(&name, "xml")
-                            && parser.dialect.supports_xml_expressions())
-                            || first_keyword
-                                .is_some_and(|kw| parser.peek_custom_typed_string(kw, &name))) =>
-                {
-                    Ok(Expr::TypedString(TypedString {
-                        data_type: DataType::Custom(name, modifiers),
+        let opt_expr = if is_ident_gen_fn
+            || self
+                .failed_typed_string_prefix_positions
+                .contains(&typed_string_memo_key)
+        {
+            None
+        } else {
+            let parsed = self.maybe_parse(|parser| {
+                match parser.parse_data_type()? {
+                    DataType::Interval { .. } => parser.parse_interval(),
+                    // Custom names need dialect consent, else `NOT 'a'` would read as a typed string.
+                    DataType::Custom(name, modifiers)
+                        if modifiers.is_empty()
+                            && ((Self::is_simple_unquoted_object_name(&name, "xml")
+                                && parser.dialect.supports_xml_expressions())
+                                || first_keyword.is_some_and(|kw| {
+                                    parser.peek_custom_typed_string(kw, &name)
+                                })) =>
+                    {
+                        Ok(Expr::TypedString(TypedString {
+                            data_type: DataType::Custom(name, modifiers),
+                            value: parser.parse_value()?,
+                            uses_odbc_syntax: false,
+                        }))
+                    }
+                    DataType::Custom(..) => parser_err!("dummy", loc),
+                    // MySQL supports using the `BINARY` keyword as a cast to binary type.
+                    DataType::Binary(..) if self.dialect.supports_binary_kw_as_cast() => {
+                        Ok(Expr::Cast {
+                            kind: CastKind::Cast,
+                            expr: Box::new(parser.parse_expr()?),
+                            data_type: DataType::Binary(None),
+                            format: None,
+                        })
+                    }
+                    data_type => Ok(Expr::TypedString(TypedString {
+                        data_type,
                         value: parser.parse_value()?,
                         uses_odbc_syntax: false,
-                    }))
+                    })),
                 }
-                DataType::Custom(..) => parser_err!("dummy", loc),
-                // MySQL supports using the `BINARY` keyword as a cast to binary type.
-                DataType::Binary(..) if self.dialect.supports_binary_kw_as_cast() => {
-                    Ok(Expr::Cast {
-                        kind: CastKind::Cast,
-                        expr: Box::new(parser.parse_expr()?),
-                        data_type: DataType::Binary(None),
-                        format: None,
-                    })
-                }
-                data_type => Ok(Expr::TypedString(TypedString {
-                    data_type,
-                    value: parser.parse_value()?,
-                    uses_odbc_syntax: false,
-                })),
+            })?;
+            if parsed.is_none() {
+                self.failed_typed_string_prefix_positions
+                    .insert(typed_string_memo_key);
             }
-        })?;
+            parsed
+        };
 
         if let Some(expr) = opt_expr {
             return Ok(expr);

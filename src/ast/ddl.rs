@@ -45,11 +45,11 @@ use crate::ast::{
     CreateFunctionBody, CreateFunctionUsing, CreateServerOption, CreateTableLikeKind,
     CreateTableOptions, CreateViewParams, DataType, Expr, FileFormat, FunctionBehavior,
     FunctionCalledOnNull, FunctionDefinitionSetParam, FunctionDesc, FunctionDeterminismSpecifier,
-    FunctionParallel, FunctionSecurity, HiveDistributionStyle, HiveFormat, HiveIOFormat,
-    HiveRowFormat, HiveSetLocation, Ident, InitializeKind, MySQLColumnPosition, ObjectName,
-    OnCommit, OneOrManyWithParens, OperateFunctionArg, OrderByExpr, ProjectionSelect, Query,
-    RefreshModeKind, ResetConfig, RowAccessPolicy, SequenceOptions, Spanned, SqlOption, Statement,
-    StorageLifecyclePolicy, StorageSerializationPolicy, TableVersion, Tag, TriggerEvent,
+    FunctionParallel, FunctionSecurity, GranteeName, HiveDistributionStyle, HiveFormat,
+    HiveIOFormat, HiveRowFormat, HiveSetLocation, Ident, InitializeKind, MySQLColumnPosition,
+    ObjectName, OnCommit, OneOrManyWithParens, OperateFunctionArg, OrderByExpr, ProjectionSelect,
+    Query, RefreshModeKind, ResetConfig, RowAccessPolicy, SequenceOptions, Spanned, SqlOption,
+    Statement, StorageLifecyclePolicy, StorageSerializationPolicy, TableVersion, Tag, TriggerEvent,
     TriggerExecBody, TriggerObject, TriggerPeriod, TriggerReferencing, Value, ValueWithSpan,
     WrappedCollection,
 };
@@ -4653,6 +4653,260 @@ impl fmt::Display for DropTrigger {
             write!(f, " {option}")?;
         }
         Ok(())
+    }
+}
+
+/// When a MySQL event runs, set by `ON SCHEDULE` in `CREATE EVENT` and `ALTER EVENT`.
+///
+/// See <https://dev.mysql.com/doc/refman/8.4/en/create-event.html>
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum EventSchedule {
+    /// `AT timestamp`, for an event that runs once.
+    At(Expr),
+    /// `EVERY interval [STARTS timestamp] [ENDS timestamp]`, for a recurring event.
+    Every {
+        /// The interval between runs, such as `1 DAY`, written without the
+        /// `INTERVAL` keyword.
+        interval: Box<Expr>,
+        /// `STARTS timestamp`
+        starts: Option<Expr>,
+        /// `ENDS timestamp`
+        ends: Option<Expr>,
+    },
+}
+
+impl fmt::Display for EventSchedule {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            EventSchedule::At(timestamp) => write!(f, "AT {timestamp}"),
+            EventSchedule::Every {
+                interval,
+                starts,
+                ends,
+            } => {
+                // The interval is parsed like an `INTERVAL` expression, but
+                // `EVERY` takes it without the keyword.
+                let interval = interval.to_string();
+                let interval = interval.strip_prefix("INTERVAL ").unwrap_or(&interval);
+                write!(f, "EVERY {interval}")?;
+                if let Some(starts) = starts {
+                    write!(f, " STARTS {starts}")?;
+                }
+                if let Some(ends) = ends {
+                    write!(f, " ENDS {ends}")?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// Whether a MySQL event is enabled, set in `CREATE EVENT` and `ALTER EVENT`.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum EventStatus {
+    /// `ENABLE`
+    Enable,
+    /// `DISABLE`
+    Disable,
+    /// `DISABLE ON SLAVE`
+    DisableOnSlave,
+    /// `DISABLE ON REPLICA`
+    DisableOnReplica,
+}
+
+impl fmt::Display for EventStatus {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            EventStatus::Enable => "ENABLE",
+            EventStatus::Disable => "DISABLE",
+            EventStatus::DisableOnSlave => "DISABLE ON SLAVE",
+            EventStatus::DisableOnReplica => "DISABLE ON REPLICA",
+        })
+    }
+}
+
+/// Writes the body of a MySQL event after `DO`: a single statement, or a
+/// `BEGIN ... END` block.
+fn format_event_body(f: &mut fmt::Formatter, body: &ConditionalStatements) -> fmt::Result {
+    match body {
+        ConditionalStatements::BeginEnd(block) => write!(f, " DO {block}"),
+        ConditionalStatements::Sequence { statements } => {
+            write!(f, " DO {}", display_separated(statements, "; "))
+        }
+    }
+}
+
+/// MySQL `CREATE EVENT` statement.
+///
+/// ```sql
+/// CREATE [DEFINER = user] EVENT [IF NOT EXISTS] event_name
+///     ON SCHEDULE schedule
+///     [ON COMPLETION [NOT] PRESERVE]
+///     [ENABLE | DISABLE | DISABLE ON {REPLICA | SLAVE}]
+///     [COMMENT 'string']
+///     DO event_body
+/// ```
+///
+/// See <https://dev.mysql.com/doc/refman/8.4/en/create-event.html>
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct CreateEvent {
+    /// `DEFINER = user`
+    pub definer: Option<GranteeName>,
+    /// `IF NOT EXISTS`
+    pub if_not_exists: bool,
+    /// The event name.
+    pub name: ObjectName,
+    /// `ON SCHEDULE ...`
+    pub schedule: EventSchedule,
+    /// `ON COMPLETION PRESERVE` (`Some(true)`) or `ON COMPLETION NOT PRESERVE`
+    /// (`Some(false)`).
+    pub on_completion_preserve: Option<bool>,
+    /// `ENABLE`, `DISABLE` or `DISABLE ON {REPLICA | SLAVE}`
+    pub status: Option<EventStatus>,
+    /// `COMMENT 'string'`
+    pub comment: Option<String>,
+    /// The statement after `DO`, or a `BEGIN ... END` block.
+    pub body: ConditionalStatements,
+}
+
+impl fmt::Display for CreateEvent {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "CREATE ")?;
+        if let Some(definer) = &self.definer {
+            write!(f, "DEFINER = {definer} ")?;
+        }
+        write!(f, "EVENT ")?;
+        if self.if_not_exists {
+            write!(f, "IF NOT EXISTS ")?;
+        }
+        write!(f, "{} ON SCHEDULE {}", self.name, self.schedule)?;
+        format_event_options(
+            f,
+            self.on_completion_preserve,
+            None,
+            self.status,
+            &self.comment,
+        )?;
+        format_event_body(f, &self.body)
+    }
+}
+
+/// Writes the options shared by `CREATE EVENT` and `ALTER EVENT`, in the
+/// order MySQL documents them.
+fn format_event_options(
+    f: &mut fmt::Formatter,
+    on_completion_preserve: Option<bool>,
+    rename_to: Option<&ObjectName>,
+    status: Option<EventStatus>,
+    comment: &Option<String>,
+) -> fmt::Result {
+    match on_completion_preserve {
+        Some(true) => write!(f, " ON COMPLETION PRESERVE")?,
+        Some(false) => write!(f, " ON COMPLETION NOT PRESERVE")?,
+        None => {}
+    }
+    if let Some(rename_to) = rename_to {
+        write!(f, " RENAME TO {rename_to}")?;
+    }
+    if let Some(status) = status {
+        write!(f, " {status}")?;
+    }
+    if let Some(comment) = comment {
+        write!(f, " COMMENT '{}'", escape_single_quote_string(comment))?;
+    }
+    Ok(())
+}
+
+/// MySQL `ALTER EVENT` statement.
+///
+/// ```sql
+/// ALTER [DEFINER = user] EVENT event_name
+///     [ON SCHEDULE schedule]
+///     [ON COMPLETION [NOT] PRESERVE]
+///     [RENAME TO new_event_name]
+///     [ENABLE | DISABLE | DISABLE ON {REPLICA | SLAVE}]
+///     [COMMENT 'string']
+///     [DO event_body]
+/// ```
+///
+/// See <https://dev.mysql.com/doc/refman/8.4/en/alter-event.html>
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct AlterEvent {
+    /// `DEFINER = user`
+    pub definer: Option<GranteeName>,
+    /// The event name.
+    pub name: ObjectName,
+    /// `ON SCHEDULE ...`
+    pub schedule: Option<EventSchedule>,
+    /// `ON COMPLETION PRESERVE` (`Some(true)`) or `ON COMPLETION NOT PRESERVE`
+    /// (`Some(false)`).
+    pub on_completion_preserve: Option<bool>,
+    /// `RENAME TO new_event_name`
+    pub rename_to: Option<ObjectName>,
+    /// `ENABLE`, `DISABLE` or `DISABLE ON {REPLICA | SLAVE}`
+    pub status: Option<EventStatus>,
+    /// `COMMENT 'string'`
+    pub comment: Option<String>,
+    /// The statement after `DO`, or a `BEGIN ... END` block.
+    pub body: Option<ConditionalStatements>,
+}
+
+impl fmt::Display for AlterEvent {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "ALTER ")?;
+        if let Some(definer) = &self.definer {
+            write!(f, "DEFINER = {definer} ")?;
+        }
+        write!(f, "EVENT {}", self.name)?;
+        if let Some(schedule) = &self.schedule {
+            write!(f, " ON SCHEDULE {schedule}")?;
+        }
+        format_event_options(
+            f,
+            self.on_completion_preserve,
+            self.rename_to.as_ref(),
+            self.status,
+            &self.comment,
+        )?;
+        if let Some(body) = &self.body {
+            format_event_body(f, body)?;
+        }
+        Ok(())
+    }
+}
+
+/// MySQL `DROP EVENT` statement.
+///
+/// ```sql
+/// DROP EVENT [IF EXISTS] event_name
+/// ```
+///
+/// See <https://dev.mysql.com/doc/refman/8.4/en/drop-event.html>
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct DropEvent {
+    /// `IF EXISTS`
+    pub if_exists: bool,
+    /// The event name.
+    pub name: ObjectName,
+}
+
+impl fmt::Display for DropEvent {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "DROP EVENT ")?;
+        if self.if_exists {
+            write!(f, "IF EXISTS ")?;
+        }
+        write!(f, "{}", self.name)
     }
 }
 

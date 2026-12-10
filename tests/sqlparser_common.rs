@@ -1451,6 +1451,7 @@ fn parse_select_count_wildcard() {
             over: None,
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -1476,6 +1477,7 @@ fn parse_select_count_distinct() {
             null_treatment: None,
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
             filter: None,
             over: None
         }),
@@ -3605,6 +3607,7 @@ fn parse_select_having() {
                 over: None,
                 within_group: vec![],
                 keep: None,
+                match_recognize_semantics: None,
             })),
             op: BinaryOperator::Gt,
             right: Box::new(Expr::value(number("1"))),
@@ -3649,6 +3652,7 @@ fn parse_select_qualify() {
                 })),
                 within_group: vec![],
                 keep: None,
+                match_recognize_semantics: None,
             })),
             op: BinaryOperator::Eq,
             right: Box::new(Expr::value(number("1"))),
@@ -4098,6 +4102,7 @@ fn parse_listagg() {
                 },
             ],
             keep: None,
+            match_recognize_semantics: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6637,6 +6642,7 @@ fn parse_named_argument_function() {
             over: None,
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6678,6 +6684,7 @@ fn parse_named_argument_function_with_eq_operator() {
             over: None,
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6751,6 +6758,7 @@ fn parse_window_functions() {
             })),
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
         }),
         expr_from_projection(&select.projection[0])
     );
@@ -6892,6 +6900,7 @@ fn test_parse_named_window() {
                     })),
                     within_group: vec![],
                     keep: None,
+                    match_recognize_semantics: None,
                 }),
                 alias: Ident {
                     value: "min1".to_string(),
@@ -6928,6 +6937,7 @@ fn test_parse_named_window() {
                     })),
                     within_group: vec![],
                     keep: None,
+                    match_recognize_semantics: None,
                 }),
                 alias: Ident {
                     value: "max1".to_string(),
@@ -11934,6 +11944,7 @@ fn parse_time_functions() {
             over: None,
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
         };
         assert_eq!(
             &Expr::Function(select_localtime_func_call_ast.clone()),
@@ -13725,6 +13736,7 @@ fn parse_call() {
             over: None,
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
         })
     );
 }
@@ -14245,6 +14257,7 @@ fn parse_map_access_expr() {
                     over: None,
                     within_group: vec![],
                     keep: None,
+                    match_recognize_semantics: None,
                     uses_odbc_syntax: false,
                 }),
             }),
@@ -14588,6 +14601,7 @@ fn test_selective_aggregation() {
                 over: None,
                 within_group: vec![],
                 keep: None,
+                match_recognize_semantics: None,
                 null_treatment: None
             })),
             SelectItem::ExprWithAlias {
@@ -14615,6 +14629,7 @@ fn test_selective_aggregation() {
                     over: None,
                     within_group: vec![],
                     keep: None,
+                    match_recognize_semantics: None,
                 }),
                 alias: Ident::new("agg2")
             },
@@ -14698,6 +14713,134 @@ fn test_xmltable() {
     all_dialects().verified_only_select(
         "SELECT xmltable.* FROM XMLTABLE(XMLNAMESPACES('http://example.com/myns' AS x, 'http://example.com/b' AS \"B\"), '/x:example/x:item' PASSING (SELECT data FROM xmldata) COLUMNS foo INT PATH '@foo', bar INT PATH '@B:bar')"
     );
+}
+
+#[test]
+fn test_match_recognize_running_final() {
+    let dialects = all_dialects_where(|d| d.supports_match_recognize());
+
+    fn assert_semantics(expr: &Expr, expected: Option<MatchRecognizeSemantics>) {
+        let Expr::Function(func) = expr else {
+            panic!("expected Function, got {expr:?}");
+        };
+        assert_eq!(func.match_recognize_semantics, expected);
+    }
+
+    // RUNNING / FINAL / default semantics in MEASURES, compound expressions, and DEFINE
+    let select = dialects.verified_only_select(
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES RUNNING LAST(a.price) AS running_last, FINAL SUM(a.price) AS final_sum, COUNT(*) AS default_cnt, FINAL SUM(a.price) + COUNT(*) AS mixed_default, FINAL LAST(a.price) - RUNNING FIRST(a.price) AS delta ALL ROWS PER MATCH PATTERN (a+ b+) DEFINE a AS price > RUNNING AVG(a.price), b AS price <= FINAL LAST(a.price))",
+    );
+    let TableFactor::MatchRecognize {
+        measures, symbols, ..
+    } = &select.from[0].relation
+    else {
+        panic!("expected MatchRecognize");
+    };
+    assert_semantics(&measures[0].expr, Some(MatchRecognizeSemantics::Running));
+    assert_semantics(&measures[1].expr, Some(MatchRecognizeSemantics::Final));
+    assert_semantics(&measures[2].expr, None);
+    let Expr::BinaryOp { left, right, .. } = &measures[3].expr else {
+        panic!("expected BinaryOp");
+    };
+    assert_semantics(left, Some(MatchRecognizeSemantics::Final));
+    assert_semantics(right, None);
+    let Expr::BinaryOp { left, right, .. } = &measures[4].expr else {
+        panic!("expected BinaryOp");
+    };
+    assert_semantics(left, Some(MatchRecognizeSemantics::Final));
+    assert_semantics(right, Some(MatchRecognizeSemantics::Running));
+    let Expr::BinaryOp { right: def_a, .. } = &symbols[0].definition else {
+        panic!("expected BinaryOp");
+    };
+    assert_semantics(def_a, Some(MatchRecognizeSemantics::Running));
+    let Expr::BinaryOp { right: def_b, .. } = &symbols[1].definition else {
+        panic!("expected BinaryOp");
+    };
+    assert_semantics(def_b, Some(MatchRecognizeSemantics::Final));
+
+    // Nested expression positions, navigation wrappers, qualified/quoted calls, and ORDER BY args
+    for sql in [
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES (FINAL SUM(a.price)) / FINAL COUNT(*) AS avg_price, -FINAL SUM(a.price) AS neg, COALESCE(FINAL SUM(a.price), 0) AS total, CAST(RUNNING COUNT(*) AS DOUBLE) AS cnt, CASE WHEN FINAL COUNT(*) > 1 THEN FINAL SUM(a.price) ELSE 0 END AS v PATTERN (a+) DEFINE a AS price > 0)",
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES PREV(RUNNING LAST(a.price)) AS prev_last, NEXT(FINAL FIRST(a.price)) AS next_first, FINAL my_schema.my_agg(a.price) AS qualified_agg, FINAL \"sum\"(a.price) AS quoted_agg, FINAL ARRAY_AGG(a.price ORDER BY a.ts) AS arr PATTERN (a+) DEFINE a AS price > 0)",
+    ] {
+        dialects.verified_only_select(sql);
+    }
+
+    // Aggregate modifiers (FILTER / KEEP) combined with FINAL on supporting dialects
+    all_dialects_where(|d| d.supports_match_recognize() && d.supports_filter_during_aggregation())
+        .verified_only_select(
+            "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES FINAL SUM(a.price) FILTER (WHERE a.x > 0) AS filtered PATTERN (a+) DEFINE a AS price > 0)",
+        );
+    all_dialects_where(|d| d.supports_match_recognize() && d.supports_aggregate_keep_clause())
+        .verified_only_select(
+            "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES FINAL MAX(a.price) KEEP (DENSE_RANK LAST ORDER BY a.ts) AS m PATTERN (a+) DEFINE a AS price > 0)",
+        );
+
+    // Lowercase canonicalization and implicit aliases
+    dialects.one_statement_parses_to(
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES running first(a.price) f, final count(*) c, running r, final final PATTERN (a+) DEFINE a AS price > 0)",
+        "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES RUNNING first(a.price) AS f, FINAL count(*) AS c, running AS r, final AS final PATTERN (a+) DEFINE a AS price > 0)",
+    );
+
+    // `running` and `final` remain ordinary identifiers/calls when not modifying a function call
+    for sql in [
+        "SELECT * FROM my_table MATCH_RECOGNIZE(PARTITION BY running ORDER BY final MEASURES running AS r, final AS f, running(a.price) AS r_fn, final(a.price) AS f_fn, running.price AS r_col, final.price AS f_col, running + 1 AS r1 PATTERN (running final) DEFINE running AS running.price > 0, final AS final.price > 0)",
+        "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a+) DEFINE a AS running AND (price > 0) AND final OR (price < 10) AND running IN (1, 2) AND running LIKE ('a%') AND final BETWEEN (1) AND (10))",
+        "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a+) DEFINE a AS CASE WHEN running THEN (price) WHEN x > 0 THEN running WHEN (y > 0) THEN running ELSE (price) END > 0 AND OVERLAY(running PLACING (x) FROM (1)) = 'a' AND SUBSTRING(running FROM (1)) = 'a')",
+        "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a+) DEFINE a AS EXISTS (SELECT running FROM other WHERE running AND (x > 0)) AND EXISTS (SELECT * FROM other MATCH_RECOGNIZE(MEASURES FINAL COUNT(*) AS c PATTERN (b+) DEFINE b AS x > 0)) AND price > RUNNING AVG(a.price))",
+    ] {
+        dialects.verified_only_select(sql);
+    }
+
+    // Non-reserved across all dialects outside MATCH_RECOGNIZE
+    all_dialects()
+        .verified_only_select("SELECT running, final FROM t AS running WHERE final IN (1, 2)");
+
+    // Invalid forms and non-swallowed syntax errors inside modified function calls
+    for (sql, expected_err) in [
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES RUNNING SUM(a.price +) AS x PATTERN (a+) DEFINE a AS price > 0)",
+            "Expected: an expression, found: )",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES FINAL a.price AS p PATTERN (a+) DEFINE a AS price > 0)",
+            "Expected: PATTERN, found: .",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES RUNNING FINAL COUNT(*) AS c PATTERN (a+) DEFINE a AS price > 0)",
+            "Expected: PATTERN, found: COUNT",
+        ),
+        (
+            r#"SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES "RUNNING" SUM(a.price) AS s PATTERN (a+) DEFINE a AS price > 0)"#,
+            "Expected: PATTERN, found: (",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES FINAL CAST(a.price AS INT) AS c PATTERN (a+) DEFINE a AS price > 0)",
+            "Expected: a function call, found: CAST",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(MEASURES FINAL ARRAY(SELECT 1) AS arr PATTERN (a+) DEFINE a AS price > 0)",
+            "Expected: a function call, found: ARRAY",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a+) DEFINE a AS running NOT (x))",
+            "Expected: a function call, found: NOT",
+        ),
+        (
+            "SELECT * FROM my_table MATCH_RECOGNIZE(PATTERN (a+) DEFINE a AS EXISTS (SELECT FINAL SUM(x) FROM other))",
+            "Expected: ), found: (",
+        ),
+        (
+            "SELECT FINAL SUM(x) FROM my_table",
+            "Expected: end of statement, found: (",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql),
+            Err(ParserError::ParserError(expected_err.to_string())),
+            "{sql}"
+        );
+    }
 }
 
 #[test]
@@ -17527,6 +17670,7 @@ fn parse_composite_access_expr() {
                 over: None,
                 within_group: vec![],
                 keep: None,
+                match_recognize_semantics: None,
             })),
             access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("b")))]
         }
@@ -17552,6 +17696,7 @@ fn parse_composite_access_expr() {
                 over: None,
                 within_group: vec![],
                 keep: None,
+                match_recognize_semantics: None,
             })),
             access_chain: vec![
                 AccessExpr::Dot(Expr::Identifier(Ident::new("b"))),
@@ -17579,6 +17724,7 @@ fn parse_composite_access_expr() {
             over: None,
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
         })),
         access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("b")))],
     };
@@ -22818,6 +22964,7 @@ fn parse_delimited_identifiers() {
             over: None,
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
         }),
         expr_from_projection(&select.projection[1]),
     );

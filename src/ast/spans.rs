@@ -1940,6 +1940,7 @@ impl Spanned for Function {
             over: _,           // todo
             within_group,
             keep,
+            match_recognize_semantics: _, // enum
         } = self;
 
         union_spans(

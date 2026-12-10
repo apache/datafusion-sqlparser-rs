@@ -344,6 +344,10 @@ pub struct Parser<'a> {
     index: usize,
     /// The current state of the parser.
     state: ParserState,
+    /// Whether the parser is currently inside a `MATCH_RECOGNIZE` `MEASURES` or
+    /// `DEFINE` expression, where `RUNNING` and `FINAL` function modifiers are
+    /// recognized.
+    in_match_recognize_expr: bool,
     /// The SQL dialect to use.
     dialect: &'a dyn Dialect,
     /// Additional options that allow you to mix & match behavior
@@ -418,6 +422,7 @@ impl<'a> Parser<'a> {
             tokens: vec![],
             index: 0,
             state: ParserState::Normal,
+            in_match_recognize_expr: false,
             dialect,
             recursion_counter: RecursionCounter::new(DEFAULT_REMAINING_DEPTH),
             options: ParserOptions::new().with_trailing_commas(dialect.supports_trailing_commas()),
@@ -491,6 +496,7 @@ impl<'a> Parser<'a> {
     pub fn with_tokens_with_locations(mut self, tokens: Vec<TokenWithSpan>) -> Self {
         self.tokens = tokens;
         self.index = 0;
+        self.in_match_recognize_expr = false;
         self.failed_prefix_positions.clear();
         self.failed_reserved_word_prefix_positions.clear();
         self.failed_derived_table_factor_positions.clear();
@@ -1666,6 +1672,7 @@ impl<'a> Parser<'a> {
                         over: None,
                         within_group: vec![],
                         keep: None,
+                        match_recognize_semantics: None,
                     })))
                 }
             Keyword::CURRENT_TIMESTAMP
@@ -1729,6 +1736,7 @@ impl<'a> Parser<'a> {
                         over: None,
                         within_group: vec![],
                         keep: None,
+                        match_recognize_semantics: None,
                     })))
                 }
             Keyword::NOT => Ok(Some(self.parse_not()?)),
@@ -1983,6 +1991,19 @@ impl<'a> Parser<'a> {
                 // We first try to parse the word and following tokens as a special expression, and if that fails,
                 // we rollback and try to parse it as an identifier.
                 let w = w.clone();
+                if self.in_match_recognize_expr
+                    && matches!(w.keyword, Keyword::RUNNING | Keyword::FINAL)
+                    && self.peek_match_recognize_semantics_function()?
+                {
+                    let semantics = if w.keyword == Keyword::RUNNING {
+                        MatchRecognizeSemantics::Running
+                    } else {
+                        MatchRecognizeSemantics::Final
+                    };
+                    let mut func = self.parse_match_recognize_semantics_function()?;
+                    func.match_recognize_semantics = Some(semantics);
+                    return Ok(Expr::Function(func));
+                }
                 // Memoize failed speculative reserved-word parses. When
                 // the reserved arm (CASE, CURRENT_TIME, etc.) does
                 // exponential work but the unreserved fallback ultimately
@@ -2701,6 +2722,7 @@ impl<'a> Parser<'a> {
                 over: None,
                 within_group: vec![],
                 keep: None,
+                match_recognize_semantics: None,
             });
         }
 
@@ -2799,6 +2821,7 @@ impl<'a> Parser<'a> {
             over,
             within_group,
             keep,
+            match_recognize_semantics: None,
         })
     }
 
@@ -2852,6 +2875,7 @@ impl<'a> Parser<'a> {
             null_treatment: None,
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
         }))
     }
 
@@ -13299,6 +13323,7 @@ impl<'a> Parser<'a> {
                 null_treatment: None,
                 within_group: vec![],
                 keep: None,
+                match_recognize_semantics: None,
             }))
         }
     }
@@ -16027,6 +16052,10 @@ impl<'a> Parser<'a> {
     #[cfg_attr(feature = "recursive-protection", recursive::recursive)]
     pub fn parse_query(&mut self) -> Result<Box<Query>, ParserError> {
         let _guard = self.recursion_counter.try_decrease()?;
+        self.with_match_recognize_expr(false, Self::parse_query_inner)
+    }
+
+    fn parse_query_inner(&mut self) -> Result<Box<Query>, ParserError> {
         let with = if self.parse_keyword(Keyword::WITH) {
             let with_token = self.get_current_token();
             Some(With {
@@ -17115,6 +17144,77 @@ impl<'a> Parser<'a> {
         let res = f(self);
         self.state = current_state;
         res
+    }
+
+    /// Invoke `f` with `MATCH_RECOGNIZE` `RUNNING`/`FINAL` function modifier
+    /// parsing enabled or disabled, restoring the previous flag on return.
+    fn with_match_recognize_expr<T, F>(&mut self, enabled: bool, f: F) -> Result<T, ParserError>
+    where
+        F: FnOnce(&mut Self) -> Result<T, ParserError>,
+    {
+        let prev = self.in_match_recognize_expr;
+        self.in_match_recognize_expr = enabled;
+        let res = f(self);
+        self.in_match_recognize_expr = prev;
+        res
+    }
+
+    /// Returns true if the tokens immediately following `RUNNING` or `FINAL`
+    /// look like a function call (`<ident> [.<ident>]* (`) rather than an
+    /// infix operator or expression delimiter after a `running`/`final` identifier.
+    fn peek_match_recognize_semantics_function(&self) -> Result<bool, ParserError> {
+        let Token::Word(first) = &self.peek_token_ref().token else {
+            return Ok(false);
+        };
+
+        let mut offset = 1;
+        while self.peek_nth_token_ref(offset).token == Token::Period
+            && matches!(self.peek_nth_token_ref(offset + 1).token, Token::Word(_))
+        {
+            offset += 2;
+        }
+        if self.peek_nth_token_ref(offset).token != Token::LParen {
+            return Ok(false);
+        }
+
+        if offset == 1 && first.quote_style.is_none() {
+            if self.get_next_precedence()? > self.dialect.prec_unknown() {
+                return Ok(false);
+            }
+            if matches!(
+                first.keyword,
+                Keyword::WHEN
+                    | Keyword::THEN
+                    | Keyword::ELSE
+                    | Keyword::FROM
+                    | Keyword::FOR
+                    | Keyword::PLACING
+                    | Keyword::ESCAPE
+            ) {
+                return Ok(false);
+            }
+        }
+
+        Ok(true)
+    }
+
+    /// Parses the function call following `RUNNING` or `FINAL`.
+    /// Unqualified calls delegate to `parse_prefix` so non-function expression
+    /// forms (`CAST(...)`, `EXISTS(...)`, `TRIM(...)`, etc.) are rejected
+    /// automatically without maintaining a separate keyword list.
+    fn parse_match_recognize_semantics_function(&mut self) -> Result<Function, ParserError> {
+        if self.peek_nth_token_ref(1).token == Token::LParen {
+            let start = self.peek_token();
+            match self.parse_prefix()? {
+                Expr::Function(func) if !matches!(func.args, FunctionArguments::Subquery(_)) => {
+                    Ok(func)
+                }
+                _ => self.expected("a function call", start),
+            }
+        } else {
+            let name = self.parse_object_name(false)?;
+            self.parse_function_call(name)
+        }
     }
 
     /// Parse a `CONNECT BY` clause (Oracle-style hierarchical query support).
@@ -18736,7 +18836,7 @@ impl<'a> Parser<'a> {
 
         let measures = if self.parse_keyword(Keyword::MEASURES) {
             self.parse_comma_separated(|p| {
-                let expr = p.parse_expr()?;
+                let expr = p.with_match_recognize_expr(true, Parser::parse_expr)?;
                 let _ = p.parse_keyword(Keyword::AS);
                 let alias = p.parse_identifier()?;
                 Ok(Measure { expr, alias })
@@ -18803,7 +18903,7 @@ impl<'a> Parser<'a> {
         let symbols = self.parse_comma_separated(|p| {
             let symbol = p.parse_identifier()?;
             p.expect_keyword_is(Keyword::AS)?;
-            let definition = p.parse_expr()?;
+            let definition = p.with_match_recognize_expr(true, Parser::parse_expr)?;
             Ok(SymbolDefinition { symbol, definition })
         })?;
 

@@ -22013,6 +22013,21 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_pragma_value(&mut self) -> Result<ValueWithSpan, ParserError> {
+        let token = self.peek_token_ref();
+        if let Token::Word(w) = &token.token {
+            if w.quote_style.is_none() {
+                let boolean = match w.keyword {
+                    Keyword::TRUE | Keyword::ON | Keyword::YES => Some(true),
+                    Keyword::FALSE | Keyword::OFF | Keyword::NO => Some(false),
+                    _ => None,
+                };
+                if let Some(b) = boolean {
+                    let span = token.span;
+                    self.advance_token();
+                    return Ok(Value::Boolean(b).with_span(span));
+                }
+            }
+        }
         let v = self.parse_value()?;
         match &v.value {
             Value::SingleQuotedString(_) => Ok(v),
@@ -22021,7 +22036,10 @@ impl<'a> Parser<'a> {
             Value::Placeholder(_) => Ok(v),
             _ => {
                 self.prev_token();
-                self.expected_ref("number or string or ? placeholder", self.peek_token_ref())
+                self.expected_ref(
+                    "boolean, number, string, or ? placeholder",
+                    self.peek_token_ref(),
+                )
             }
         }
     }

@@ -3288,6 +3288,19 @@ fn parse_select_order_by_all() {
 }
 
 #[test]
+fn parse_select_order_by_all_generic_dialect() {
+    let select = TestedDialects::new(vec![Box::new(GenericDialect {})])
+        .verified_query("SELECT id FROM customer ORDER BY ALL DESC NULLS LAST");
+    assert_eq!(
+        OrderByKind::All(OrderByOptions {
+            sort: Some(OrderBySort::Desc),
+            nulls_first: Some(false),
+        }),
+        select.order_by.expect("ORDER BY expected").kind
+    );
+}
+
+#[test]
 fn parse_select_order_by_not_support_all() {
     fn chk(sql: &str, except_order_by: OrderByKind) {
         let dialects = all_dialects_where(|d| !d.supports_order_by_all());

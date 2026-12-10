@@ -9282,6 +9282,43 @@ fn parse_trim() {
 }
 
 #[test]
+fn parse_trim_direction_without_characters() {
+    let select = all_dialects().verified_only_select_with_canonical(
+        "SELECT TRIM(LEADING FROM ' a ')",
+        "SELECT TRIM(LEADING ' a ')",
+    );
+    assert_eq!(
+        &Expr::Trim {
+            expr: Box::new(Expr::Value(
+                Value::SingleQuotedString(" a ".to_owned()).with_empty_span()
+            )),
+            trim_where: Some(TrimWhereField::Leading),
+            trim_what: None,
+            trim_characters: None,
+        },
+        expr_from_projection(only(&select.projection))
+    );
+
+    one_statement_parses_to(
+        "SELECT TRIM(TRAILING FROM UPPER(name)) FROM customers",
+        "SELECT TRIM(TRAILING UPPER(name)) FROM customers",
+    );
+
+    // the comma-separated character list stays limited to dialects that support it
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_comma_separated_trim())
+            .parse_sql_statements("SELECT TRIM(BOTH FROM 'xyz', 'x')"),
+        Err(ParserError::ParserError("Expected: ), found: ,".into()))
+    );
+    assert_eq!(
+        all_dialects().parse_sql_statements("SELECT TRIM(LEADING FROM)"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: )".into()
+        ))
+    );
+}
+
+#[test]
 fn parse_exists_subquery() {
     let expected_inner = verified_query("SELECT 1");
     let sql = "SELECT * FROM t WHERE EXISTS (SELECT 1)";

@@ -163,10 +163,7 @@ fn test_databricks_lambdas() {
                                         [Expr::Identifier(Ident::new("p2"))]
                                     )),
                                 },
-                                result: Expr::UnaryOp {
-                                    op: UnaryOperator::Minus,
-                                    expr: Box::new(Expr::value(number("1")))
-                                }
+                                result: Expr::value(number("-1"))
                             },
                         ],
                         else_result: Some(Box::new(Expr::value(number("1"))))

@@ -399,3 +399,11 @@ fn parse_string_literal_backslash_escape() {
         )
     );
 }
+
+#[test]
+fn parse_negative_long_literal() {
+    assert_eq!(
+        spark().verified_expr("-1L"),
+        Expr::value(Value::Number("-1".parse().unwrap(), true))
+    );
+}

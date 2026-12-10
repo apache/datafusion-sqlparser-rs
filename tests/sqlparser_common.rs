@@ -4300,37 +4300,40 @@ fn test_compound_expr() {
 
 #[test]
 fn test_double_value() {
-    let dialects = all_dialects();
-    let test_cases = vec![
-        gen_number_case_with_sign("0."),
-        gen_number_case_with_sign("0.0"),
-        gen_number_case_with_sign("0000."),
-        gen_number_case_with_sign("0000.00"),
-        gen_number_case_with_sign(".0"),
-        gen_number_case_with_sign(".00"),
-        gen_number_case_with_sign("0e0"),
-        gen_number_case_with_sign("0e+0"),
-        gen_number_case_with_sign("0e-0"),
-        gen_number_case_with_sign("0.e-0"),
-        gen_number_case_with_sign("0.e+0"),
-        gen_number_case_with_sign(".0e-0"),
-        gen_number_case_with_sign(".0e+0"),
-        gen_number_case_with_sign("00.0e+0"),
-        gen_number_case_with_sign("00.0e-0"),
-    ];
+    for dialect in all_dialects().dialects {
+        let negative_literals = dialect.supports_negative_numeric_literals();
+        let dialects = TestedDialects::new(vec![dialect]);
+        let test_cases = vec![
+            gen_number_case_with_sign(negative_literals, "0."),
+            gen_number_case_with_sign(negative_literals, "0.0"),
+            gen_number_case_with_sign(negative_literals, "0000."),
+            gen_number_case_with_sign(negative_literals, "0000.00"),
+            gen_number_case_with_sign(negative_literals, ".0"),
+            gen_number_case_with_sign(negative_literals, ".00"),
+            gen_number_case_with_sign(negative_literals, "0e0"),
+            gen_number_case_with_sign(negative_literals, "0e+0"),
+            gen_number_case_with_sign(negative_literals, "0e-0"),
+            gen_number_case_with_sign(negative_literals, "0.e-0"),
+            gen_number_case_with_sign(negative_literals, "0.e+0"),
+            gen_number_case_with_sign(negative_literals, ".0e-0"),
+            gen_number_case_with_sign(negative_literals, ".0e+0"),
+            gen_number_case_with_sign(negative_literals, "00.0e+0"),
+            gen_number_case_with_sign(negative_literals, "00.0e-0"),
+        ];
 
-    for (input, expected) in test_cases {
-        for (i, expr) in input.iter().enumerate() {
-            if let Statement::Query(query) =
-                dialects.one_statement_parses_to(&format!("SELECT {expr}"), "")
-            {
-                if let SetExpr::Select(select) = *query.body {
-                    assert_eq!(expected[i], select.projection[0]);
+        for (input, expected) in test_cases {
+            for (i, expr) in input.iter().enumerate() {
+                if let Statement::Query(query) =
+                    dialects.one_statement_parses_to(&format!("SELECT {expr}"), "")
+                {
+                    if let SetExpr::Select(select) = *query.body {
+                        assert_eq!(expected[i], select.projection[0]);
+                    } else {
+                        panic!("Expected a SELECT statement");
+                    }
                 } else {
                     panic!("Expected a SELECT statement");
                 }
-            } else {
-                panic!("Expected a SELECT statement");
             }
         }
     }
@@ -4395,10 +4398,17 @@ fn gen_sign_number_case(value: &str, op: UnaryOperator) -> (Vec<String>, Vec<Sel
 /// - "0.0"
 /// - "+0.0"
 /// - "-0.0"
-fn gen_number_case_with_sign(number: &str) -> (Vec<String>, Vec<SelectItem>) {
+fn gen_number_case_with_sign(
+    negative_literals: bool,
+    number: &str,
+) -> (Vec<String>, Vec<SelectItem>) {
     let (mut input, mut expected) = gen_number_case(number);
     for op in [UnaryOperator::Plus, UnaryOperator::Minus] {
-        let (input_sign, expected_sign) = gen_sign_number_case(number, op);
+        let (input_sign, expected_sign) = if negative_literals && op == UnaryOperator::Minus {
+            gen_number_case(&format!("-{number}"))
+        } else {
+            gen_sign_number_case(number, op)
+        };
         input.extend(input_sign);
         expected.extend(expected_sign);
     }
@@ -4407,14 +4417,17 @@ fn gen_number_case_with_sign(number: &str) -> (Vec<String>, Vec<SelectItem>) {
 
 #[test]
 fn parse_negative_value() {
-    let sql1 = "SELECT -1";
-    one_statement_parses_to(sql1, "SELECT -1");
+    for dialect in all_dialects().dialects {
+        let dialects = TestedDialects::new(vec![dialect]);
+        let sql1 = "SELECT -1";
+        dialects.one_statement_parses_to(sql1, "SELECT -1");
 
-    let sql2 = "CREATE SEQUENCE name INCREMENT -10 MINVALUE -1000 MAXVALUE 15 START -100;";
-    one_statement_parses_to(
-        sql2,
-        "CREATE SEQUENCE name INCREMENT -10 MINVALUE -1000 MAXVALUE 15 START -100",
-    );
+        let sql2 = "CREATE SEQUENCE name INCREMENT -10 MINVALUE -1000 MAXVALUE 15 START -100;";
+        dialects.one_statement_parses_to(
+            sql2,
+            "CREATE SEQUENCE name INCREMENT -10 MINVALUE -1000 MAXVALUE 15 START -100",
+        );
+    }
 }
 
 #[test]
@@ -7082,29 +7095,32 @@ fn parse_aggregate_with_where_filter() {
 
 #[test]
 fn parse_literal_integer() {
-    let sql = "SELECT 1, -10, +20";
-    let select = verified_only_select(sql);
-    assert_eq!(3, select.projection.len());
-    assert_eq!(
-        &Expr::value(number("1")),
-        expr_from_projection(&select.projection[0]),
-    );
-    // negative literal is parsed as a - and expr
-    assert_eq!(
-        &UnaryOp {
-            op: UnaryOperator::Minus,
-            expr: Box::new(Expr::value(number("10")))
-        },
-        expr_from_projection(&select.projection[1]),
-    );
-    // positive literal is parsed as a + and expr
-    assert_eq!(
-        &UnaryOp {
-            op: UnaryOperator::Plus,
-            expr: Box::new(Expr::value(number("20")))
-        },
-        expr_from_projection(&select.projection[2]),
-    )
+    for dialect in all_dialects().dialects {
+        let negative = if dialect.supports_negative_numeric_literals() {
+            Expr::value(number("-10"))
+        } else {
+            UnaryOp {
+                op: UnaryOperator::Minus,
+                expr: Box::new(Expr::value(number("10"))),
+            }
+        };
+        let sql = "SELECT 1, -10, +20";
+        let select = TestedDialects::new(vec![dialect]).verified_only_select(sql);
+        assert_eq!(3, select.projection.len());
+        assert_eq!(
+            &Expr::value(number("1")),
+            expr_from_projection(&select.projection[0]),
+        );
+        assert_eq!(&negative, expr_from_projection(&select.projection[1]));
+        // positive literal is parsed as a + and expr
+        assert_eq!(
+            &UnaryOp {
+                op: UnaryOperator::Plus,
+                expr: Box::new(Expr::value(number("20")))
+            },
+            expr_from_projection(&select.projection[2]),
+        )
+    }
 }
 
 #[test]
@@ -10087,7 +10103,10 @@ fn parse_fetch_expression_quantity() {
     verified_query(
         "SELECT foo FROM bar ORDER BY baz OFFSET (SELECT 1) ROWS FETCH FIRST (SELECT 2) ROWS ONLY",
     );
-    verified_query("SELECT foo FROM bar ORDER BY baz FETCH FIRST ABS(-1) ROWS WITH TIES");
+    for dialect in all_dialects().dialects {
+        TestedDialects::new(vec![dialect])
+            .verified_query("SELECT foo FROM bar ORDER BY baz FETCH FIRST ABS(-1) ROWS WITH TIES");
+    }
 
     assert_eq!(
         all_dialects().parse_sql_statements("SELECT foo FROM bar FETCH FIRST , ROWS ONLY"),
@@ -18253,7 +18272,11 @@ fn test_lambdas() {
                 })
             ]
         )),
-        dialects.verified_only_select(sql).projection[0]
+        all_dialects_where(|d| {
+            d.supports_lambda_functions() && !d.supports_negative_numeric_literals()
+        })
+        .verified_only_select(sql)
+        .projection[0]
     );
 
     dialects.verified_expr(
@@ -21686,16 +21709,22 @@ fn parse_insert_by_name() {
 
 #[test]
 fn parse_bitwise_not_renders_apart_from_operand() {
-    all_dialects().verified_stmt("SELECT ~ -1");
-    all_dialects().verified_stmt("SELECT ~ ~ 1");
+    for dialect in all_dialects().dialects {
+        let dialects = TestedDialects::new(vec![dialect]);
+        dialects.verified_stmt("SELECT ~ -1");
+        dialects.verified_stmt("SELECT ~ ~ 1");
+    }
 }
 
 #[test]
 fn parse_unary_minus_never_renders_line_comment() {
-    all_dialects().verified_stmt("SELECT - -1");
-    all_dialects().verified_stmt("SELECT - - -1");
-    all_dialects().verified_stmt("SELECT -1");
-    all_dialects().verified_stmt("SELECT -x");
+    for dialect in all_dialects().dialects {
+        let dialects = TestedDialects::new(vec![dialect]);
+        dialects.verified_stmt("SELECT - -1");
+        dialects.verified_stmt("SELECT - - -1");
+        dialects.verified_stmt("SELECT -1");
+        dialects.verified_stmt("SELECT -x");
+    }
 }
 
 #[test]
@@ -23932,4 +23961,169 @@ fn nested_derived_tables_do_not_overflow_the_stack() {
             .join()
             .unwrap();
     }
+}
+
+#[test]
+fn parse_negative_literal_cast_keeps_unary_precedence() {
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_negative_numeric_literals())
+            .verified_expr("-128::TINYINT"),
+        Expr::UnaryOp {
+            op: UnaryOperator::Minus,
+            expr: Box::new(Expr::Cast {
+                kind: CastKind::DoubleColon,
+                expr: Box::new(Expr::value(number("128"))),
+                data_type: DataType::TinyInt(None),
+                format: None,
+            }),
+        }
+    );
+}
+
+fn negative_numeric_literal_dialects() -> TestedDialects {
+    TestedDialects::new(vec![
+        Box::new(SparkSqlDialect {}),
+        Box::new(DatabricksDialect {}),
+    ])
+}
+
+#[test]
+fn parse_negative_numeric_literal_cast() {
+    let dialects = negative_numeric_literal_dialects();
+    for (literal, data_type) in [
+        ("-128", DataType::TinyInt(None)),
+        ("-32768", DataType::SmallInt(None)),
+        ("-2147483648", DataType::Int(None)),
+        ("-9223372036854775808", DataType::BigInt(None)),
+    ] {
+        let select = dialects.verified_only_select(&format!("SELECT {literal}::{data_type}"));
+        assert_eq!(
+            expr_from_projection(only(&select.projection)),
+            &Expr::Cast {
+                kind: CastKind::DoubleColon,
+                expr: Box::new(Expr::value(number(literal))),
+                data_type,
+                format: None,
+            }
+        );
+    }
+}
+
+#[test]
+fn parse_negative_numeric_literals() {
+    let dialects = negative_numeric_literal_dialects();
+    for (sql, literal) in [
+        ("-1", "-1"),
+        ("-0", "-0"),
+        ("-1.25", "-1.25"),
+        ("-.5", "-.5"),
+        ("-1e-3", "-1e-3"),
+        ("- /* sign */ 128", "-128"),
+    ] {
+        let expr = dialects.run_parser_method(sql, |p| p.parse_expr()).unwrap();
+        assert_eq!(expr, Expr::value(number(literal)));
+        let Expr::Value(value) = &expr else {
+            unreachable!()
+        };
+        assert_eq!(
+            value.span,
+            Span::new(Location::new(1, 1), Location::new(1, sql.len() as u64 + 1))
+        );
+        assert_eq!(
+            expr,
+            dialects
+                .run_parser_method(&expr.to_string(), |p| p.parse_expr())
+                .unwrap()
+        );
+    }
+}
+
+#[test]
+fn parse_negative_literal_preserves_operators() {
+    let dialects = negative_numeric_literal_dialects();
+    for (sql, op, inner) in [
+        (
+            "-a::INT",
+            UnaryOperator::Minus,
+            Expr::Identifier(Ident::new("a")),
+        ),
+        (
+            "-(1)::INT",
+            UnaryOperator::Minus,
+            Expr::Nested(Box::new(Expr::value(number("1")))),
+        ),
+        ("+1::INT", UnaryOperator::Plus, Expr::value(number("1"))),
+        ("- -1::INT", UnaryOperator::Minus, Expr::value(number("-1"))),
+    ] {
+        assert_eq!(
+            dialects.verified_expr(sql),
+            Expr::UnaryOp {
+                op,
+                expr: Box::new(Expr::Cast {
+                    kind: CastKind::DoubleColon,
+                    expr: Box::new(inner),
+                    data_type: DataType::Int(None),
+                    format: None,
+                }),
+            }
+        );
+    }
+    assert_eq!(
+        dialects.verified_expr("1 - 2::INT"),
+        Expr::BinaryOp {
+            left: Box::new(Expr::value(number("1"))),
+            op: BinaryOperator::Minus,
+            right: Box::new(Expr::Cast {
+                kind: CastKind::DoubleColon,
+                expr: Box::new(Expr::value(number("2"))),
+                data_type: DataType::Int(None),
+                format: None,
+            }),
+        }
+    );
+    for sql in [
+        "SELECT -1::INT::BIGINT",
+        "SELECT -1.25::DECIMAL(3,2)",
+        "SELECT - -1, 1 - -2, -1 * 2 + 3, CAST(-128 AS TINYINT)",
+    ] {
+        let statements = dialects.parse_sql_statements(sql).unwrap();
+        assert_eq!(
+            statements,
+            dialects
+                .parse_sql_statements(&statements[0].to_string())
+                .unwrap()
+        );
+    }
+}
+
+#[test]
+fn parse_negative_numeric_literal_errors() {
+    let dialects = negative_numeric_literal_dialects();
+    for (sql, expected) in [
+        (
+            "SELECT -::INT",
+            "Expected: an expression, found: :: at Line: 1, Column: 9",
+        ),
+        ("SELECT -1::", "Expected: a data type name, found: EOF"),
+    ] {
+        assert_eq!(
+            dialects
+                .one_of_identical_results(|d| Parser::parse_sql(d, sql))
+                .unwrap_err(),
+            ParserError::ParserError(expected.to_string())
+        );
+    }
+}
+
+#[test]
+#[cfg(feature = "bigdecimal")]
+fn parse_negative_numeric_literal_invalid_exponent() {
+    assert_eq!(
+        negative_numeric_literal_dialects()
+            .one_of_identical_results(|d| Parser::parse_sql(d, "SELECT -1e9223372036854775809"))
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Could not parse '-1e9223372036854775809' as bigdecimal::BigDecimal: Exponent overflow when parsing '-1e9223372036854775809' at Line: 1, Column: 8".to_string()
+        )
+    );
 }

@@ -44,4 +44,8 @@ impl Dialect for AnsiDialect {
     fn supports_nested_comments(&self) -> bool {
         true
     }
+
+    fn supports_create_view_check_option(&self) -> bool {
+        true
+    }
 }

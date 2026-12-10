@@ -1924,6 +1924,16 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports the `BINARY` attribute after a
+    /// character column type.
+    ///
+    /// For example: ```CREATE TABLE t (c CHAR(1) BINARY);```.
+    ///
+    /// [MySQL](https://dev.mysql.com/doc/refman/8.0/en/string-type-syntax.html)
+    fn supports_binary_column_attribute(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports PostgreSQL-style ordering operators:
     /// `ORDER BY expr USING <operator>`.
     ///

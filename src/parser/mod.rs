@@ -10547,6 +10547,10 @@ impl<'a> Parser<'a> {
             Ok(Some(ColumnOption::Collation(
                 self.parse_object_name(false)?,
             )))
+        } else if self.dialect.supports_binary_column_attribute()
+            && self.parse_keyword(Keyword::BINARY)
+        {
+            Ok(Some(ColumnOption::Binary))
         } else if self.parse_keywords(&[Keyword::NOT, Keyword::NULL]) {
             Ok(Some(ColumnOption::NotNull))
         } else if self.parse_keywords(&[Keyword::COMMENT]) {

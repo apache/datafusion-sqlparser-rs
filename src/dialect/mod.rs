@@ -857,6 +857,22 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Return true if the dialect supports a `SELECT` with neither a target list nor a
+    /// `FROM` clause, so that the keyword of a later clause may directly follow `SELECT`.
+    /// Only consulted when [`Self::supports_empty_projections`] is true.
+    ///
+    /// Example
+    /// ```sql
+    /// SELECT WHERE true
+    /// SELECT UNION SELECT
+    /// ```
+    ///
+    /// A dialect that accepts those keywords as unquoted column names must return false,
+    /// otherwise `SELECT offset FROM t` loses its target list.
+    fn supports_empty_projections_without_from(&self) -> bool {
+        false
+    }
+
     /// Return true if the dialect supports wildcard expansion on
     /// arbitrary expressions in projections.
     ///

@@ -17825,6 +17825,10 @@ fn parse_deeply_nested_boolean_expr_does_not_stackoverflow() {
 fn parse_select_without_projection() {
     let dialects = all_dialects_where(|d| d.supports_empty_projections());
     dialects.verified_stmt("SELECT FROM users");
+
+    let dialects = all_dialects_where(|d| {
+        d.supports_empty_projections() && d.supports_empty_projections_without_from()
+    });
     for sql in [
         "SELECT",
         "SELECT ALL",
@@ -17857,11 +17861,117 @@ fn parse_select_without_projection() {
         ParserError::ParserError("Expected: an expression, found: EOF".to_string())
     );
 
-    let dialects = all_dialects_where(|d| !d.supports_empty_projections());
+    let dialects = all_dialects_where(|d| {
+        !d.supports_empty_projections() || !d.supports_empty_projections_without_from()
+    });
     assert_eq!(
         dialects.parse_sql_statements("SELECT").unwrap_err(),
         ParserError::ParserError("Expected: an expression, found: EOF".to_string())
     );
+}
+
+#[test]
+fn parse_generic_clause_keyword_as_first_select_item() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    for keyword in [
+        "into",
+        "where",
+        "group",
+        "having",
+        "window",
+        "order",
+        "limit",
+        "offset",
+        "fetch",
+        "for",
+        "union",
+        "intersect",
+        "except",
+    ] {
+        for sql in [
+            format!("SELECT {keyword} FROM t"),
+            format!("SELECT {keyword}, a FROM t"),
+            format!("SELECT {keyword} + 1 FROM t"),
+            format!("SELECT DISTINCT {keyword} FROM t"),
+        ] {
+            let select = generic.verified_only_select(&sql);
+            assert!(!select.projection.is_empty(), "{sql}");
+            assert_eq!(select.from.len(), 1, "{sql}");
+        }
+    }
+}
+
+#[test]
+fn parse_generic_reserved_keyword_as_table_name() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    for keyword in ["into", "limit", "having", "where", "on"] {
+        generic.verified_stmt(&format!("SELECT * FROM {keyword}"));
+        generic.verified_stmt(&format!("SELECT * FROM {keyword} AS x"));
+        generic.verified_stmt(&format!("SELECT * FROM t JOIN {keyword} ON true"));
+        generic.verified_stmt(&format!(
+            "WITH {keyword} AS (SELECT 1) SELECT * FROM {keyword}"
+        ));
+    }
+}
+
+#[test]
+fn parse_generic_keyword_rejected_as_select_item() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    for keyword in ["exists", "struct", "top", "trim"] {
+        for sql in [
+            format!("SELECT {keyword} FROM t"),
+            format!("SELECT {keyword}, a FROM t"),
+            format!("SELECT a, {keyword} FROM t"),
+        ] {
+            assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+        }
+    }
+    // A keyword that starts other syntax is not a column name before a comma.
+    for keyword in ["all", "distinct", "from", "interval"] {
+        let sql = format!("SELECT {keyword}, a FROM t");
+        assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+    }
+    // A keyword that ends the target list is not a column name after a trailing comma.
+    for keyword in [
+        "analyze",
+        "cluster",
+        "distribute",
+        "end",
+        "exclude",
+        "explain",
+        "fetch",
+        "group",
+        "having",
+        "into",
+        "lateral",
+        "limit",
+        "offset",
+        "order",
+        "returning",
+        "select",
+        "sort",
+        "top",
+        "values",
+        "view",
+        "where",
+        "with",
+    ] {
+        let sql = format!("SELECT a, {keyword} FROM t");
+        assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+    }
+}
+
+#[test]
+fn parse_generic_keyword_rejected_as_table_name() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    for keyword in ["lateral", "table", "unnest"] {
+        for sql in [
+            format!("SELECT * FROM {keyword}"),
+            format!("SELECT * FROM t JOIN {keyword} ON true"),
+        ] {
+            assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+        }
+    }
 }
 
 #[test]

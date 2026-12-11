@@ -353,6 +353,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_delete_target_wildcard(&self) -> bool {
+        true
+    }
+
     fn supports_select_format(&self) -> bool {
         true
     }

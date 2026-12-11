@@ -2291,6 +2291,20 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports an optional `.*` after each target table of a
+    /// multi-table `DELETE`.
+    ///
+    /// Example:
+    /// ```sql
+    /// DELETE t1.*, t2.* FROM t1 JOIN t2 ON t1.id = t2.id;
+    /// DELETE FROM t1.*, t2.* USING t1 JOIN t2 ON t1.id = t2.id;
+    /// ```
+    ///
+    /// [MySQL](https://dev.mysql.com/doc/refman/8.4/en/delete.html)
+    fn supports_delete_target_wildcard(&self) -> bool {
+        false
+    }
+
     /// Returns true if this dialect supports the `ONLY` and `*` table
     /// inheritance markers on a table factor, and `ONLY` before the table
     /// name of `CREATE INDEX`.

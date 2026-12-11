@@ -1209,6 +1209,7 @@ fn parse_drop_and_comment_collation_ast() {
         Statement::Comment {
             object_type: CommentObject::Collation,
             object_name: ObjectName::from(vec![Ident::new("test0")]),
+            arguments: None,
             parent_name: None,
             comment: Some("US English".to_string()),
             if_exists: false,
@@ -11800,6 +11801,7 @@ fn parse_comment_on_foreign_table() {
         Statement::Comment {
             object_type,
             object_name,
+            arguments: None,
             parent_name: None,
             comment,
             if_exists,
@@ -13736,6 +13738,7 @@ fn parse_comment_on_constraint() {
         Statement::Comment {
             object_type,
             object_name,
+            arguments: None,
             parent_name,
             comment,
             if_exists,
@@ -13837,7 +13840,7 @@ fn parse_comment_on_constraint() {
 #[test]
 fn display_comment_on_constraint_propagates_write_errors() {
     let stmt = pg().verified_stmt("COMMENT ON CONSTRAINT c ON p IS 'x'");
-    assert_display_propagates_write_errors(&stmt, &["CONSTRAINT", "p", "IS "]);
+    assert_display_propagates_write_errors(&stmt, &["CONSTRAINT", "p", " IS "]);
     let stmt = pg().verified_stmt("COMMENT ON CONSTRAINT c ON DOMAIN d IS 'x'");
     assert_display_propagates_write_errors(&stmt, &["DOMAIN "]);
 }
@@ -14956,4 +14959,213 @@ fn parse_quantified_comparison_with_any_operator() {
             .to_string(),
         "sql parser error: Expected: (, found: ARRAY"
     );
+}
+
+#[test]
+fn parse_comment_on_table_member() {
+    for (sql, expected_type) in [
+        (
+            "COMMENT ON TRIGGER my_trigger ON public.my_table IS 'Used for RI'",
+            CommentObject::Trigger,
+        ),
+        (
+            "COMMENT ON POLICY my_policy ON public.my_table IS 'Filter rows by users'",
+            CommentObject::Policy,
+        ),
+        (
+            "COMMENT ON RULE my_rule ON public.my_table IS 'Logs updates of employee records'",
+            CommentObject::Rule,
+        ),
+    ] {
+        let Statement::Comment {
+            object_type,
+            object_name,
+            arguments,
+            parent_name,
+            ..
+        } = pg_and_generic().verified_stmt(sql)
+        else {
+            unreachable!()
+        };
+        assert_eq!(object_type, expected_type, "{sql}");
+        assert_eq!(object_name.to_string(), sql.split(' ').nth(3).unwrap());
+        assert_eq!(arguments, None, "{sql}");
+        assert_eq!(
+            parent_name,
+            Some(ObjectName::from(vec![
+                Ident::new("public"),
+                Ident::new("my_table")
+            ])),
+            "{sql}"
+        );
+    }
+
+    for (sql, expected) in [
+        ("COMMENT ON TRIGGER t IS 'x'", "Expected: ON, found: IS"),
+        (
+            "COMMENT ON POLICY s.p ON t IS 'x'",
+            "Expected: ON, found: .",
+        ),
+        ("COMMENT ON RULE r ON t", "Expected: IS, found: EOF"),
+        ("COMMENT ON RULE r IS 'x'", "Expected: ON, found: IS"),
+        ("COMMENT ON TRIGGER", "Expected: identifier, found: EOF"),
+        ("COMMENT ON POLICY p ON", "Expected: identifier, found: EOF"),
+    ] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(sql)
+                .unwrap_err()
+                .to_string(),
+            format!("sql parser error: {expected}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_comment_on_routine_signature() {
+    match pg_and_generic()
+        .verified_stmt("COMMENT ON FUNCTION public.f(IN a INTEGER, OUT b TEXT) IS 'x'")
+    {
+        Statement::Comment {
+            object_type,
+            object_name,
+            arguments,
+            parent_name: None,
+            ..
+        } => {
+            assert_eq!(object_type, CommentObject::Function);
+            assert_eq!(
+                object_name,
+                ObjectName::from(vec![Ident::new("public"), Ident::new("f")])
+            );
+            assert_eq!(
+                arguments,
+                Some(CommentArguments::Function(vec![
+                    OperateFunctionArg {
+                        mode: Some(ArgMode::In),
+                        name: Some(Ident::new("a")),
+                        data_type: DataType::Integer(None),
+                        default_expr: None,
+                    },
+                    OperateFunctionArg {
+                        mode: Some(ArgMode::Out),
+                        name: Some(Ident::new("b")),
+                        data_type: DataType::Text,
+                        default_expr: None,
+                    },
+                ]))
+            );
+        }
+        _ => unreachable!(),
+    }
+
+    for (sql, expected_type) in [
+        ("COMMENT ON FUNCTION f() IS 'x'", CommentObject::Function),
+        ("COMMENT ON PROCEDURE p() IS 'x'", CommentObject::Procedure),
+        ("COMMENT ON ROUTINE r() IS 'x'", CommentObject::Routine),
+    ] {
+        let Statement::Comment {
+            object_type,
+            arguments,
+            ..
+        } = pg_and_generic().verified_stmt(sql)
+        else {
+            unreachable!()
+        };
+        assert_eq!(object_type, expected_type, "{sql}");
+        assert_eq!(arguments, Some(CommentArguments::Function(vec![])), "{sql}");
+    }
+
+    let Statement::Comment { arguments, .. } =
+        pg_and_generic().verified_stmt("COMMENT ON ROUTINE r IS 'x'")
+    else {
+        unreachable!()
+    };
+    assert_eq!(arguments, None);
+
+    pg_and_generic().one_statement_parses_to(
+        "COMMENT ON FUNCTION my_function (timestamp) IS 'Returns Roman Numeral'",
+        "COMMENT ON FUNCTION my_function(TIMESTAMP) IS 'Returns Roman Numeral'",
+    );
+    pg_and_generic()
+        .verified_stmt("COMMENT ON PROCEDURE my_proc(INTEGER, INTEGER) IS 'Runs a report'");
+    pg_and_generic().verified_stmt("COMMENT IF EXISTS ON ROUTINE s.r(VARIADIC INTEGER[]) IS NULL");
+
+    for object_type in ["FUNCTION", "PROCEDURE", "ROUTINE"] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(&format!("COMMENT ON {object_type} f(INTEGER"))
+                .unwrap_err()
+                .to_string(),
+            "sql parser error: Expected: ), found: EOF"
+        );
+    }
+}
+
+#[test]
+fn parse_comment_on_aggregate() {
+    match pg_and_generic()
+        .verified_stmt("COMMENT ON AGGREGATE my_rank(INTEGER ORDER BY TEXT) IS 'x'")
+    {
+        Statement::Comment {
+            object_type,
+            object_name,
+            arguments,
+            ..
+        } => {
+            assert_eq!(object_type, CommentObject::Aggregate);
+            assert_eq!(object_name, ObjectName::from(vec![Ident::new("my_rank")]));
+            assert_eq!(
+                arguments,
+                Some(CommentArguments::Aggregate(AggregateArgs::List {
+                    args: vec![OperateFunctionArg::unnamed(DataType::Integer(None))],
+                    order_by: Some(vec![OperateFunctionArg::unnamed(DataType::Text)]),
+                }))
+            );
+        }
+        _ => unreachable!(),
+    }
+
+    let Statement::Comment { arguments, .. } =
+        pg_and_generic().verified_stmt("COMMENT ON AGGREGATE my_count(*) IS 'x'")
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        arguments,
+        Some(CommentArguments::Aggregate(AggregateArgs::Star))
+    );
+
+    pg_and_generic().verified_stmt(
+        "COMMENT ON AGGREGATE my_aggregate(DOUBLE PRECISION) IS 'Computes sample variance'",
+    );
+    pg_and_generic()
+        .verified_stmt("COMMENT ON AGGREGATE s.my_pct(ORDER BY DOUBLE PRECISION) IS NULL");
+    pg_and_generic().verified_stmt("COMMENT ON AGGREGATE my_aggregate() IS 'x'");
+
+    for (sql, expected) in [
+        ("COMMENT ON AGGREGATE a IS 'x'", "Expected: (, found: IS"),
+        (
+            "COMMENT ON AGGREGATE a(OUT x INTEGER) IS 'x'",
+            "Expected: IN or argument type in aggregate signature, found: OUT",
+        ),
+    ] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(sql)
+                .unwrap_err()
+                .to_string(),
+            format!("sql parser error: {expected}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn display_comment_on_signature_propagates_write_errors() {
+    let stmt = pg().verified_stmt("COMMENT ON FUNCTION f(INTEGER) IS 'x'");
+    assert_display_propagates_write_errors(&stmt, &["(", ")"]);
+    let stmt = pg().verified_stmt("COMMENT ON AGGREGATE a(*) IS 'x'");
+    assert_display_propagates_write_errors(&stmt, &["(", "*", ")"]);
 }

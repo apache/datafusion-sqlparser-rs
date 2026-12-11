@@ -14977,16 +14977,15 @@ fn parse_create_table_column_compression() {
 
     assert_eq!(
         TestedDialects::new(vec![Box::new(MySqlDialect {})])
-            .parse_sql_statements("CREATE TABLE t (f1 TEXT COMPRESSION pglz)")
-            .unwrap_err(),
-        ParserError::ParserError(
+            .parse_sql_statements("CREATE TABLE t (f1 TEXT COMPRESSION pglz)"),
+        Err(ParserError::ParserError(
             "Expected: ',' or ')' after column definition, found: COMPRESSION".to_string()
-        )
+        ))
     );
     assert_eq!(
-        pg_and_generic()
-            .parse_sql_statements("CREATE TABLE t (f1 TEXT COMPRESSION)")
-            .unwrap_err(),
-        ParserError::ParserError("Expected: identifier, found: )".to_string())
+        pg_and_generic().parse_sql_statements("CREATE TABLE t (f1 TEXT COMPRESSION)"),
+        Err(ParserError::ParserError(
+            "Expected: identifier, found: )".to_string()
+        ))
     );
 }

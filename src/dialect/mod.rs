@@ -49,6 +49,7 @@ pub use self::hive::HiveDialect;
 pub use self::mssql::MsSqlDialect;
 pub use self::mysql::MySqlDialect;
 pub use self::oracle::OracleDialect;
+pub(crate) use self::postgresql::is_postgresql_col_id;
 pub use self::postgresql::PostgreSqlDialect;
 pub use self::redshift::RedshiftSqlDialect;
 pub use self::snowflake::parse_snowflake_stage_name;
@@ -1959,6 +1960,11 @@ pub trait Dialect: Debug + Any {
     ///  ALTER TABLE tbl ALTER COLUMN col SET DATA TYPE <type> USING <exp>`
     /// ```
     fn supports_alter_column_type_using(&self) -> bool {
+        false
+    }
+
+    /// Returns true if `ALTER TABLE` and `ALTER MATERIALIZED VIEW` support `SET ACCESS METHOD`.
+    fn supports_alter_set_access_method(&self) -> bool {
         false
     }
 

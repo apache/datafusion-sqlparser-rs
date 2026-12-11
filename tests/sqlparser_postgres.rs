@@ -14957,3 +14957,155 @@ fn parse_quantified_comparison_with_any_operator() {
         "sql parser error: Expected: (, found: ARRAY"
     );
 }
+
+#[test]
+fn parse_alter_table_set_access_method() {
+    let dialects = pg_and_generic();
+    for (sql, access_method) in [
+        (
+            "ALTER TABLE my_table SET ACCESS METHOD heap",
+            Some(Ident::new("heap")),
+        ),
+        ("ALTER TABLE my_table SET ACCESS METHOD DEFAULT", None),
+        (
+            "ALTER TABLE IF EXISTS ONLY my_schema.my_table SET ACCESS METHOD my_access_method",
+            Some(Ident::new("my_access_method")),
+        ),
+        (
+            r#"ALTER TABLE my_table SET ACCESS METHOD "default""#,
+            Some(Ident::with_quote('"', "default")),
+        ),
+    ] {
+        let Statement::AlterTable(alter) = dialects.verified_stmt(sql) else {
+            unreachable!()
+        };
+        assert_eq!(
+            alter.operations,
+            vec![AlterTableOperation::SetAccessMethod { access_method }],
+            "{sql}"
+        );
+    }
+
+    let Statement::AlterTable(alter) =
+        dialects.verified_stmt("ALTER TABLE my_table SET ACCESS METHOD between, ADD COLUMN c INT")
+    else {
+        unreachable!()
+    };
+    assert!(matches!(
+        alter.operations.as_slice(),
+        [
+            AlterTableOperation::SetAccessMethod {
+                access_method: Some(method),
+            },
+            AlterTableOperation::AddColumn { column_def, .. },
+        ] if method == &Ident::new("between") && column_def.name == Ident::new("c")
+    ));
+}
+
+#[test]
+fn parse_alter_materialized_view_set_access_method() {
+    let dialects = pg_and_generic();
+    for (sql, access_method) in [
+        (
+            "ALTER MATERIALIZED VIEW my_view SET ACCESS METHOD heap",
+            Some(Ident::new("heap")),
+        ),
+        (
+            "ALTER MATERIALIZED VIEW IF EXISTS my_view SET ACCESS METHOD DEFAULT",
+            None,
+        ),
+        (
+            r#"ALTER MATERIALIZED VIEW my_schema.my_view SET ACCESS METHOD "default""#,
+            Some(Ident::with_quote('"', "default")),
+        ),
+    ] {
+        let Statement::AlterView(alter) = dialects.verified_stmt(sql) else {
+            unreachable!()
+        };
+        assert_eq!(
+            alter.operation,
+            AlterViewOperation::SetAccessMethod { access_method },
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_set_access_method_spans() {
+    let dialects = pg_and_generic();
+    for (sql, expected) in [
+        (
+            "ALTER TABLE my_table SET ACCESS METHOD heap",
+            Span::new(Location::new(1, 40), Location::new(1, 44)),
+        ),
+        (
+            r#"ALTER MATERIALIZED VIEW my_view SET ACCESS METHOD "default""#,
+            Span::new(Location::new(1, 51), Location::new(1, 60)),
+        ),
+        (
+            "ALTER TABLE my_table SET ACCESS METHOD DEFAULT",
+            Span::empty(),
+        ),
+        (
+            "ALTER MATERIALIZED VIEW my_view SET ACCESS METHOD DEFAULT",
+            Span::empty(),
+        ),
+    ] {
+        let span =
+            dialects.run_parser_method(sql, |parser| match parser.parse_statement().unwrap() {
+                Statement::AlterTable(alter) => alter.operations[0].span(),
+                Statement::AlterView(alter) => alter.operation.span(),
+                statement => {
+                    panic!("expected ALTER TABLE or ALTER MATERIALIZED VIEW, got {statement:?}")
+                }
+            });
+        assert_eq!(span, expected, "{sql}");
+    }
+}
+
+#[test]
+fn parse_alter_set_access_method_errors() {
+    let dialects: [&dyn Dialect; 2] = [&PostgreSqlDialect {}, &GenericDialect {}];
+    for relation in ["TABLE my_table", "MATERIALIZED VIEW my_view"] {
+        let prefix = format!("ALTER {relation} SET ACCESS METHOD");
+        for suffix in [
+            "",
+            " 42",
+            " 'heap'",
+            " SELECT",
+            " LEFT",
+            " ANALYSE",
+            " my_schema.heap",
+            " heap()",
+        ] {
+            let sql = format!("{prefix}{suffix}");
+            for dialect in dialects {
+                assert!(
+                    matches!(
+                        Parser::parse_sql(dialect, &sql),
+                        Err(ParserError::ParserError(_))
+                    ),
+                    "{dialect:?}: {sql}"
+                );
+            }
+        }
+        let sql = format!("{prefix} heap");
+        assert!(
+            matches!(
+                Parser::parse_sql(&MySqlDialect {}, &sql),
+                Err(ParserError::ParserError(_))
+            ),
+            "MySQL: {sql}"
+        );
+    }
+    let sql = "ALTER VIEW my_view SET ACCESS METHOD heap";
+    for dialect in dialects {
+        assert!(
+            matches!(
+                Parser::parse_sql(dialect, sql),
+                Err(ParserError::ParserError(_))
+            ),
+            "{dialect:?}: {sql}"
+        );
+    }
+}

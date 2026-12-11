@@ -876,6 +876,7 @@ define_keywords!(
     QUARTER,
     QUERIES,
     QUERY,
+    QUERY_TAGS,
     QUOTE,
     RAISE,
     RAISERROR,

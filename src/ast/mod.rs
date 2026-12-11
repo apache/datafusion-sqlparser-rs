@@ -3558,6 +3558,18 @@ pub enum Set {
         /// `true` when the `SESSION` keyword was used.
         session: bool,
     },
+    /// ```sql
+    /// SET QUERY_TAGS[<key>] = <value> [, ...]
+    /// SET QUERY_TAGS
+    /// ```
+    ///
+    /// Note: this is a Databricks-specific statement.
+    ///
+    /// See <https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-aux-conf-mgmt-set-query-tags>
+    SetQueryTags {
+        /// The query tags to set, or empty for `SET QUERY_TAGS`, which reads the query tags of the session.
+        assignments: Vec<QueryTagAssignment>,
+    },
 }
 
 impl Display for Set {
@@ -3602,6 +3614,13 @@ impl Display for Set {
                     write!(f, " SNAPSHOT {snapshot_id}")?;
                 }
                 Ok(())
+            }
+            Self::SetQueryTags { assignments } => {
+                if assignments.is_empty() {
+                    f.write_str("SET QUERY_TAGS")
+                } else {
+                    write!(f, "SET {}", display_comma_separated(assignments))
+                }
             }
             Self::SetTimeZone { local, value } => {
                 f.write_str("SET ")?;
@@ -6870,6 +6889,45 @@ impl fmt::Display for SetAssignment {
             self.name,
             self.value
         )
+    }
+}
+
+/// Assignment for a `SET QUERY_TAGS` statement (`QUERY_TAGS[<key>] = <value>`)
+///
+/// See [Set::SetQueryTags]
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct QueryTagAssignment {
+    /// The tag key.
+    pub key: ValueWithSpan,
+    /// The tag value.
+    pub value: QueryTagValue,
+}
+
+impl fmt::Display for QueryTagAssignment {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "QUERY_TAGS[{}] = {}", self.key, self.value)
+    }
+}
+
+/// The value of a [QueryTagAssignment]
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum QueryTagValue {
+    /// A string literal, or `NULL` for a tag without a value.
+    Value(ValueWithSpan),
+    /// `UNSET`, which removes the tag.
+    Unset,
+}
+
+impl fmt::Display for QueryTagValue {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            QueryTagValue::Value(value) => write!(f, "{value}"),
+            QueryTagValue::Unset => f.write_str("UNSET"),
+        }
     }
 }
 

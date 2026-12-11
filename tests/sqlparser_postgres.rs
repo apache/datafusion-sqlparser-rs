@@ -3553,6 +3553,7 @@ fn parse_create_indices_with_operator_classes() {
                         null_treatment: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     }),
                     options: OrderByOptions {
                         sort: None,
@@ -4074,7 +4075,8 @@ fn parse_array_subquery_expr() {
             filter: None,
             null_treatment: None,
             over: None,
-            within_group: vec![]
+            within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection)),
     );
@@ -4518,6 +4520,7 @@ fn test_composite_value() {
                 filter: None,
                 over: None,
                 within_group: vec![],
+                keep: None,
             })))),
             access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("n")))],
         },
@@ -4747,6 +4750,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[0])
     );
@@ -4760,6 +4764,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[1])
     );
@@ -4773,6 +4778,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[2])
     );
@@ -4786,6 +4792,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[3])
     );
@@ -14627,6 +14634,7 @@ fn parse_current_role_system_user_current_schema() {
                 filter: None,
                 over: None,
                 within_group: vec![],
+                keep: None,
             }),
             expr_from_projection(item)
         );
@@ -14647,6 +14655,7 @@ fn parse_current_role_system_user_current_schema() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );

@@ -1665,6 +1665,7 @@ impl<'a> Parser<'a> {
                         filter: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     })))
                 }
             Keyword::CURRENT_TIMESTAMP
@@ -1727,6 +1728,7 @@ impl<'a> Parser<'a> {
                         null_treatment: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     })))
                 }
             Keyword::NOT => Ok(Some(self.parse_not()?)),
@@ -2698,6 +2700,7 @@ impl<'a> Parser<'a> {
                 null_treatment: None,
                 over: None,
                 within_group: vec![],
+                keep: None,
             });
         }
 
@@ -2726,6 +2729,14 @@ impl<'a> Parser<'a> {
             order_by
         } else {
             vec![]
+        };
+
+        let keep = if self.dialect.supports_aggregate_keep_clause()
+            && self.parse_keyword_with_tokens(Keyword::KEEP, &[Token::LParen])
+        {
+            Some(Box::new(self.parse_keep_clause()?))
+        } else {
+            None
         };
 
         let filter = if self.dialect.supports_filter_during_aggregation()
@@ -2787,7 +2798,25 @@ impl<'a> Parser<'a> {
             filter,
             over,
             within_group,
+            keep,
         })
+    }
+
+    /// Parses the rest of a `KEEP (DENSE_RANK { FIRST | LAST } ORDER BY ...)` clause,
+    /// assuming `KEEP (` was already consumed.
+    fn parse_keep_clause(&mut self) -> Result<KeepClause, ParserError> {
+        self.expect_keyword_is(Keyword::DENSE_RANK)?;
+        let rank = if self.parse_keyword(Keyword::FIRST) {
+            KeepRank::First
+        } else if self.parse_keyword(Keyword::LAST) {
+            KeepRank::Last
+        } else {
+            return self.expected_ref("FIRST or LAST", self.peek_token_ref());
+        };
+        self.expect_keywords(&[Keyword::ORDER, Keyword::BY])?;
+        let order_by = self.parse_comma_separated(Parser::parse_order_by_expr)?;
+        self.expect_token(&Token::RParen)?;
+        Ok(KeepClause { rank, order_by })
     }
 
     /// Optionally parses a null treatment clause.
@@ -2822,6 +2851,7 @@ impl<'a> Parser<'a> {
             over: None,
             null_treatment: None,
             within_group: vec![],
+            keep: None,
         }))
     }
 
@@ -13339,6 +13369,7 @@ impl<'a> Parser<'a> {
                 filter: None,
                 null_treatment: None,
                 within_group: vec![],
+                keep: None,
             }))
         }
     }
@@ -15037,13 +15068,16 @@ impl<'a> Parser<'a> {
 
     /// Parse an optional `ORDER BY` clause, returning `Some(OrderBy)` when present.
     pub fn parse_optional_order_by(&mut self) -> Result<Option<OrderBy>, ParserError> {
-        if self.parse_keywords(&[Keyword::ORDER, Keyword::BY]) {
+        let siblings = self.dialect.supports_order_siblings_by()
+            && self.parse_keywords(&[Keyword::ORDER, Keyword::SIBLINGS, Keyword::BY]);
+        if siblings || self.parse_keywords(&[Keyword::ORDER, Keyword::BY]) {
             let order_by =
                 if self.dialect.supports_order_by_all() && self.parse_keyword(Keyword::ALL) {
                     let order_by_options = self.parse_order_by_options()?;
                     OrderBy {
                         kind: OrderByKind::All(order_by_options),
                         interpolate: None,
+                        siblings,
                     }
                 } else {
                     let exprs = self.parse_comma_separated(Parser::parse_order_by_expr)?;
@@ -15055,6 +15089,7 @@ impl<'a> Parser<'a> {
                     OrderBy {
                         kind: OrderByKind::Expressions(exprs),
                         interpolate,
+                        siblings,
                     }
                 };
             Ok(Some(order_by))
@@ -15368,6 +15403,8 @@ impl<'a> Parser<'a> {
     /// with a digit. Subsequent segments are either must either be valid identifiers or
     /// integers, e.g. foo-123 is allowed, but foo-123a is not.
     ///
+    /// A quoted alias may immediately follow the identifier.
+    ///
     /// [BigQuery-lexical](https://cloud.google.com/bigquery/docs/reference/standard-sql/lexical)
     ///
     /// Return a tuple of the identifier and a boolean indicating it ends with a period.
@@ -15423,11 +15460,16 @@ impl<'a> Parser<'a> {
                         }
                     }
 
-                    // If the last segment was a number, we must check that it's followed by whitespace,
-                    // otherwise foo-123a will be parsed as `foo-123` with the alias `a`.
+                    // An unquoted word or number can extend a trailing number, as in `foo-123a`.
                     if requires_whitespace {
-                        let token = self.next_token();
-                        if !matches!(token.token, Token::EOF | Token::Whitespace(_)) {
+                        let token = self.peek_token_no_skip();
+                        if matches!(
+                            token.token,
+                            Token::Word(Word {
+                                quote_style: None,
+                                ..
+                            }) | Token::Number(_, false)
+                        ) {
                             return self
                                 .expected("whitespace following hyphenated identifier", token);
                         }
@@ -17792,6 +17834,7 @@ impl<'a> Parser<'a> {
         Ok(TableWithJoins { relation, joins })
     }
 
+    #[cfg_attr(feature = "recursive-protection", recursive::recursive)]
     fn parse_joins(&mut self) -> Result<Vec<Join>, ParserError> {
         let mut joins = vec![];
         loop {
@@ -18441,6 +18484,16 @@ impl<'a> Parser<'a> {
         let modifier = if self.parse_keyword(Keyword::TABLESAMPLE) {
             TableSampleModifier::TableSample
         } else if self.parse_keyword(Keyword::SAMPLE) {
+            // When the sample clause precedes the alias, SAMPLE may itself be the
+            // alias, e.g. Oracle's `FROM t sample`
+            if self.dialect.supports_table_sample_before_alias()
+                && self
+                    .dialect
+                    .is_table_factor_alias(false, &Keyword::SAMPLE, self)
+            {
+                self.prev_token();
+                return Ok(None);
+            }
             TableSampleModifier::Sample
         } else {
             return Ok(None);
@@ -21476,7 +21529,7 @@ impl<'a> Parser<'a> {
         {
             (None, false)
         } else {
-            let quantity = Expr::Value(self.parse_value()?);
+            let quantity = self.parse_expr()?;
             let percent = self.parse_keyword(Keyword::PERCENT);
             let _ = self.parse_one_of_keywords(&[Keyword::ROW, Keyword::ROWS]);
             (Some(quantity), percent)
@@ -21766,6 +21819,11 @@ impl<'a> Parser<'a> {
                 TransactionMode::AccessMode(TransactionAccessMode::ReadOnly)
             } else if self.parse_keywords(&[Keyword::READ, Keyword::WRITE]) {
                 TransactionMode::AccessMode(TransactionAccessMode::ReadWrite)
+            } else if self.parse_keyword(Keyword::DEFERRABLE) {
+                TransactionMode::Deferrable(true)
+            } else if self.parse_keyword(Keyword::NOT) {
+                self.expect_keyword_is(Keyword::DEFERRABLE)?;
+                TransactionMode::Deferrable(false)
             } else if required {
                 self.expected_ref("transaction mode", self.peek_token_ref())?
             } else {

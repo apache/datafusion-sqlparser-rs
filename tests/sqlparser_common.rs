@@ -1449,7 +1449,8 @@ fn parse_select_count_wildcard() {
             null_treatment: None,
             filter: None,
             over: None,
-            within_group: vec![]
+            within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -1474,6 +1475,7 @@ fn parse_select_count_distinct() {
             }),
             null_treatment: None,
             within_group: vec![],
+            keep: None,
             filter: None,
             over: None
         }),
@@ -3601,7 +3603,8 @@ fn parse_select_having() {
                 null_treatment: None,
                 filter: None,
                 over: None,
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             op: BinaryOperator::Gt,
             right: Box::new(Expr::value(number("1"))),
@@ -3644,7 +3647,8 @@ fn parse_select_qualify() {
                     }],
                     window_frame: None,
                 })),
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             op: BinaryOperator::Eq,
             right: Box::new(Expr::value(number("1"))),
@@ -4092,7 +4096,8 @@ fn parse_listagg() {
                     },
                     with_fill: None,
                 },
-            ]
+            ],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6630,7 +6635,8 @@ fn parse_named_argument_function() {
             null_treatment: None,
             filter: None,
             over: None,
-            within_group: vec![]
+            within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6671,6 +6677,7 @@ fn parse_named_argument_function_with_eq_operator() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6743,6 +6750,7 @@ fn parse_window_functions() {
                 window_frame: None,
             })),
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[0])
     );
@@ -6883,6 +6891,7 @@ fn test_parse_named_window() {
                         span: Span::empty(),
                     })),
                     within_group: vec![],
+                    keep: None,
                 }),
                 alias: Ident {
                     value: "min1".to_string(),
@@ -6918,6 +6927,7 @@ fn test_parse_named_window() {
                         span: Span::empty(),
                     })),
                     within_group: vec![],
+                    keep: None,
                 }),
                 alias: Ident {
                     value: "max1".to_string(),
@@ -10059,6 +10069,35 @@ fn parse_fetch_variations() {
 }
 
 #[test]
+fn parse_fetch_expression_quantity() {
+    let ast = verified_query("SELECT foo FROM bar FETCH FIRST (10 + 15) PERCENT ROWS ONLY");
+    assert_eq!(
+        ast.fetch,
+        Some(Fetch {
+            with_ties: false,
+            percent: true,
+            quantity: Some(Expr::Nested(Box::new(Expr::BinaryOp {
+                left: Box::new(Expr::value(number("10"))),
+                op: BinaryOperator::Plus,
+                right: Box::new(Expr::value(number("15"))),
+            }))),
+        })
+    );
+
+    verified_query(
+        "SELECT foo FROM bar ORDER BY baz OFFSET (SELECT 1) ROWS FETCH FIRST (SELECT 2) ROWS ONLY",
+    );
+    verified_query("SELECT foo FROM bar ORDER BY baz FETCH FIRST ABS(-1) ROWS WITH TIES");
+
+    assert_eq!(
+        all_dialects().parse_sql_statements("SELECT foo FROM bar FETCH FIRST , ROWS ONLY"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: ,".into()
+        ))
+    );
+}
+
+#[test]
 fn lateral_derived() {
     fn chk(lateral_in: bool) {
         let lateral_str = if lateral_in { "LATERAL " } else { "" };
@@ -10582,6 +10621,128 @@ fn parse_abort() {
         parse_sql_statements("ABORT TO test1").unwrap_err(),
         ParserError::ParserError("Expected: end of statement, found: TO".to_string()),
     );
+}
+
+#[test]
+fn parse_transaction_deferrable_mode() {
+    let dialects = all_dialects_except(|d|
+        // BigQuery and Snowflake do not support this syntax
+        d.is::<BigQueryDialect>() || d.is::<SnowflakeDialect>());
+
+    let Statement::StartTransaction { modes, .. } =
+        dialects.verified_stmt("START TRANSACTION DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(modes, vec![TransactionMode::Deferrable(true)]);
+
+    dialects.verified_stmt("BEGIN TRANSACTION NOT DEFERRABLE");
+
+    // PostgreSQL's `BEGIN` needs no transaction keyword. MsSql is excluded because
+    // it reads a bare `BEGIN` followed by anything else as a `BEGIN ... END` block.
+    all_dialects_except(|d| {
+        d.is::<BigQueryDialect>() || d.is::<SnowflakeDialect>() || d.is::<MsSqlDialect>()
+    })
+    .verified_stmt("BEGIN DEFERRABLE");
+
+    let Statement::StartTransaction { modes, .. } = dialects
+        .verified_stmt("START TRANSACTION ISOLATION LEVEL SERIALIZABLE, READ ONLY, DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        modes,
+        vec![
+            TransactionMode::IsolationLevel(TransactionIsolationLevel::Serializable),
+            TransactionMode::AccessMode(TransactionAccessMode::ReadOnly),
+            TransactionMode::Deferrable(true),
+        ]
+    );
+
+    // As with the other modes, PostgreSQL allows the commas to be omitted.
+    let Statement::StartTransaction { modes, .. } = dialects.one_statement_parses_to(
+        "START TRANSACTION NOT DEFERRABLE READ WRITE",
+        "START TRANSACTION NOT DEFERRABLE, READ WRITE",
+    ) else {
+        unreachable!()
+    };
+    assert_eq!(
+        modes,
+        vec![
+            TransactionMode::Deferrable(false),
+            TransactionMode::AccessMode(TransactionAccessMode::ReadWrite),
+        ]
+    );
+
+    let Statement::Set(Set::SetTransaction { modes, .. }) =
+        verified_stmt("SET TRANSACTION DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(modes, vec![TransactionMode::Deferrable(true)]);
+
+    let Statement::Set(Set::SetTransaction { modes, session, .. }) =
+        verified_stmt("SET SESSION CHARACTERISTICS AS TRANSACTION NOT DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(modes, vec![TransactionMode::Deferrable(false)]);
+    assert!(session);
+
+    assert_eq!(
+        ParserError::ParserError("Expected: DEFERRABLE, found: SERIALIZABLE".to_string()),
+        dialects
+            .parse_sql_statements("START TRANSACTION NOT SERIALIZABLE")
+            .unwrap_err()
+    );
+
+    assert_eq!(
+        ParserError::ParserError("Expected: transaction mode, found: EOF".to_string()),
+        dialects
+            .parse_sql_statements("START TRANSACTION DEFERRABLE,")
+            .unwrap_err()
+    );
+}
+
+#[test]
+fn parse_transaction_deferrable_mode_malformed_not() {
+    let dialects = all_dialects_except(|d|
+        // BigQuery and Snowflake do not support this syntax
+        d.is::<BigQueryDialect>() || d.is::<SnowflakeDialect>());
+
+    assert_eq!(
+        ParserError::ParserError("Expected: DEFERRABLE, found: ,".to_string()),
+        dialects
+            .parse_sql_statements("START TRANSACTION NOT,")
+            .unwrap_err()
+    );
+
+    let Statement::StartTransaction { modes, .. } =
+        dialects.verified_stmt("START TRANSACTION NOT DEFERRABLE, READ ONLY")
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        modes,
+        vec![
+            TransactionMode::Deferrable(false),
+            TransactionMode::AccessMode(TransactionAccessMode::ReadOnly),
+        ]
+    );
+}
+
+#[test]
+#[cfg(all(feature = "serde", feature = "json_example"))]
+fn serde_roundtrip_transaction_deferrable_mode() {
+    for sql in [
+        "START TRANSACTION DEFERRABLE",
+        "START TRANSACTION NOT DEFERRABLE",
+    ] {
+        let stmt = verified_stmt(sql);
+        let json = serde_json::to_string(&stmt).unwrap();
+        let roundtripped: Statement = serde_json::from_str(&json).unwrap();
+        assert_eq!(stmt, roundtripped);
+    }
 }
 
 #[test]
@@ -11894,6 +12055,7 @@ fn parse_time_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         };
         assert_eq!(
             &Expr::Function(select_localtime_func_call_ast.clone()),
@@ -13684,6 +13846,7 @@ fn parse_call() {
             null_treatment: None,
             over: None,
             within_group: vec![],
+            keep: None,
         })
     );
 }
@@ -14203,6 +14366,7 @@ fn parse_map_access_expr() {
                     null_treatment: None,
                     over: None,
                     within_group: vec![],
+                    keep: None,
                     uses_odbc_syntax: false,
                 }),
             }),
@@ -14545,6 +14709,7 @@ fn test_selective_aggregation() {
                 })),
                 over: None,
                 within_group: vec![],
+                keep: None,
                 null_treatment: None
             })),
             SelectItem::ExprWithAlias {
@@ -14570,7 +14735,8 @@ fn test_selective_aggregation() {
                     })),
                     null_treatment: None,
                     over: None,
-                    within_group: vec![]
+                    within_group: vec![],
+                    keep: None,
                 }),
                 alias: Ident::new("agg2")
             },
@@ -17481,7 +17647,8 @@ fn parse_composite_access_expr() {
                 null_treatment: None,
                 filter: None,
                 over: None,
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("b")))]
         }
@@ -17505,7 +17672,8 @@ fn parse_composite_access_expr() {
                 null_treatment: None,
                 filter: None,
                 over: None,
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             access_chain: vec![
                 AccessExpr::Dot(Expr::Identifier(Ident::new("b"))),
@@ -17532,6 +17700,7 @@ fn parse_composite_access_expr() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         })),
         access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("b")))],
     };
@@ -22770,6 +22939,7 @@ fn parse_delimited_identifiers() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[1]),
     );
@@ -23865,5 +24035,23 @@ fn parse_quantified_comparison_with_arbitrary_operator() {
             format!("sql parser error: Expected one of [=, >, <, =>, =<, !=, ~, ~*, !~, !~*, ~~, ~~*, !~~, !~~*] as comparison operator, found: {keyword}"),
             "{sql}"
         );
+    }
+}
+
+#[test]
+#[cfg(feature = "recursive-protection")]
+fn nested_derived_tables_do_not_overflow_the_stack() {
+    let sql = (0..6).fold("SELECT a FROM t".to_owned(), |inner, _| {
+        format!("SELECT a FROM (SELECT a IN (SELECT a FROM ({inner}) AS e) AS a FROM t) AS d")
+    });
+    // The remaining stack at each check depends on the thread's stack size.
+    for stack_kib in (256..=2048).step_by(4) {
+        let sql = sql.clone();
+        std::thread::Builder::new()
+            .stack_size(stack_kib * 1024)
+            .spawn(move || Parser::parse_sql(&GenericDialect {}, &sql).unwrap())
+            .unwrap()
+            .join()
+            .unwrap();
     }
 }

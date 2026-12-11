@@ -486,6 +486,7 @@ fn parse_window_function_with_filter() {
                 })),
                 filter: Some(Box::new(Expr::Identifier(Ident::new("y")))),
                 within_group: vec![],
+                keep: None,
             }))]
         );
     }

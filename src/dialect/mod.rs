@@ -386,6 +386,19 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports the `KEEP (DENSE_RANK FIRST | LAST ORDER BY ...)`
+    /// clause after an aggregate function call.
+    ///
+    /// Example:
+    /// ```sql
+    /// SELECT MAX(salary) KEEP (DENSE_RANK LAST ORDER BY hire_date) FROM employees
+    /// ```
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html)
+    fn supports_aggregate_keep_clause(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports referencing another named window
     /// within a window clause declaration.
     ///
@@ -508,6 +521,16 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports `^=` as an alternate spelling of
+    /// the not-equal operator, e.g. `SELECT * FROM t WHERE a ^= b`.
+    ///
+    /// The tokenizer emits [`Token::Neq`] for `^=`, so it is displayed as `<>`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Comparison-Conditions.html)
+    fn supports_caret_not_equal(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports a join specification on CROSS JOIN.
     fn supports_cross_join_constraint(&self) -> bool {
         false
@@ -523,6 +546,15 @@ pub trait Dialect: Debug + Any {
 
     /// Returns true if the dialect supports CONNECT BY.
     fn supports_connect_by(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect supports `ORDER SIBLINGS BY` in hierarchical
+    /// (`CONNECT BY`) queries, e.g.
+    /// `SELECT id FROM t START WITH id = 1 CONNECT BY PRIOR id = parent ORDER SIBLINGS BY id`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_order_siblings_by(&self) -> bool {
         false
     }
 

@@ -13833,7 +13833,7 @@ fn parse_comment_on_constraint() {
 #[test]
 fn display_comment_on_constraint_propagates_write_errors() {
     let stmt = pg().verified_stmt("COMMENT ON CONSTRAINT c ON p IS 'x'");
-    assert_display_propagates_write_errors(&stmt, &["CONSTRAINT", "p", "IS "]);
+    assert_display_propagates_write_errors(&stmt, &["CONSTRAINT", "p", " IS "]);
     let stmt = pg().verified_stmt("COMMENT ON CONSTRAINT c ON DOMAIN d IS 'x'");
     assert_display_propagates_write_errors(&stmt, &["DOMAIN "]);
 }
@@ -14998,6 +14998,9 @@ fn parse_comment_on_table_member() {
             "Expected: ON, found: .",
         ),
         ("COMMENT ON RULE r ON t", "Expected: IS, found: EOF"),
+        ("COMMENT ON RULE r IS 'x'", "Expected: ON, found: IS"),
+        ("COMMENT ON TRIGGER", "Expected: identifier, found: EOF"),
+        ("COMMENT ON POLICY p ON", "Expected: identifier, found: EOF"),
     ] {
         assert_eq!(
             pg_and_generic()
@@ -15080,13 +15083,15 @@ fn parse_comment_on_routine_signature() {
         .verified_stmt("COMMENT ON PROCEDURE my_proc(INTEGER, INTEGER) IS 'Runs a report'");
     pg_and_generic().verified_stmt("COMMENT IF EXISTS ON ROUTINE s.r(VARIADIC INTEGER[]) IS NULL");
 
-    assert_eq!(
-        pg_and_generic()
-            .parse_sql_statements("COMMENT ON FUNCTION f(INTEGER")
-            .unwrap_err()
-            .to_string(),
-        "sql parser error: Expected: ), found: EOF"
-    );
+    for object_type in ["FUNCTION", "PROCEDURE", "ROUTINE"] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(&format!("COMMENT ON {object_type} f(INTEGER"))
+                .unwrap_err()
+                .to_string(),
+            "sql parser error: Expected: ), found: EOF"
+        );
+    }
 }
 
 #[test]

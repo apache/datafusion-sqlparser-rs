@@ -6447,16 +6447,15 @@ impl fmt::Display for Statement {
                 if let Some(arguments) = arguments {
                     write!(f, "{arguments}")?;
                 }
-                f.write_str(" ")?;
                 if let Some(parent_name) = parent_name {
                     let domain = if *object_type == CommentObject::DomainConstraint {
                         "DOMAIN "
                     } else {
                         ""
                     };
-                    write!(f, "ON {domain}{parent_name} ")?;
+                    write!(f, " ON {domain}{parent_name}")?;
                 }
-                write!(f, "IS ")?;
+                write!(f, " IS ")?;
                 if let Some(c) = comment {
                     write!(f, "'{c}'")
                 } else {

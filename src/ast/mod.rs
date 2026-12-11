@@ -8546,12 +8546,27 @@ pub struct Function {
     pub null_treatment: Option<NullTreatment>,
     /// The `OVER` clause, indicating a window function call.
     pub over: Option<WindowType>,
+    /// Optional `RUNNING` or `FINAL` semantics modifier for `MATCH_RECOGNIZE`
+    /// navigation (`FIRST`, `LAST`) and aggregate function calls.
+    ///
+    /// Example:
+    /// ```plaintext
+    /// FINAL SUM(a.price)
+    /// RUNNING LAST(a.price)
+    /// ```
+    ///
+    /// See <https://trino.io/docs/current/sql/match-recognize.html#running-versus-final-semantics>.
+    pub match_recognize_semantics: Option<MatchRecognizeSemantics>,
 }
 
 impl fmt::Display for Function {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         if self.uses_odbc_syntax {
             write!(f, "{{fn ")?;
+        }
+
+        if let Some(semantics) = self.match_recognize_semantics {
+            write!(f, "{semantics} ")?;
         }
 
         write!(f, "{}{}{}", self.name, self.parameters, self.args)?;
@@ -8586,6 +8601,29 @@ impl fmt::Display for Function {
         }
 
         Ok(())
+    }
+}
+
+/// Row pattern evaluation semantics (`RUNNING` or `FINAL`) on a function call
+/// inside `MATCH_RECOGNIZE` (`MEASURES` or `DEFINE`).
+///
+/// See <https://trino.io/docs/current/sql/match-recognize.html#running-versus-final-semantics>.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum MatchRecognizeSemantics {
+    /// `RUNNING` semantics (evaluate over the match prefix up to the current row).
+    Running,
+    /// `FINAL` semantics (evaluate over the entire completed match).
+    Final,
+}
+
+impl fmt::Display for MatchRecognizeSemantics {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            MatchRecognizeSemantics::Running => "RUNNING",
+            MatchRecognizeSemantics::Final => "FINAL",
+        })
     }
 }
 

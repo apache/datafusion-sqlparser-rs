@@ -2320,6 +2320,7 @@ fn parse_map_access_expr() {
                     over: None,
                     within_group: vec![],
                     keep: None,
+                    match_recognize_semantics: None,
                     uses_odbc_syntax: false,
                 }),
             }),

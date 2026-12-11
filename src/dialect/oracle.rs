@@ -101,6 +101,11 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/NTH_VALUE.html>
+    fn supports_nth_value_from_first_last(&self) -> bool {
+        true
+    }
+
     /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html>
     fn supports_aggregate_keep_clause(&self) -> bool {
         true

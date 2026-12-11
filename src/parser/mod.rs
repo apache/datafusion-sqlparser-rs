@@ -1666,6 +1666,7 @@ impl<'a> Parser<'a> {
                         over: None,
                         within_group: vec![],
                         keep: None,
+                        nth_value_from: None,
                     })))
                 }
             Keyword::CURRENT_TIMESTAMP
@@ -1729,6 +1730,7 @@ impl<'a> Parser<'a> {
                         over: None,
                         within_group: vec![],
                         keep: None,
+                        nth_value_from: None,
                     })))
                 }
             Keyword::NOT => Ok(Some(self.parse_not()?)),
@@ -2701,6 +2703,7 @@ impl<'a> Parser<'a> {
                 over: None,
                 within_group: vec![],
                 keep: None,
+                nth_value_from: None,
             });
         }
 
@@ -2751,6 +2754,31 @@ impl<'a> Parser<'a> {
             None
         };
 
+        // Only taken when the rest of the call follows, so that a table named
+        // `first` or `last` after `NTH_VALUE(...)` is still the query's FROM.
+        let nth_value_from = if self.dialect.supports_nth_value_from_first_last()
+            && Self::is_simple_unquoted_object_name(&name, "nth_value")
+        {
+            self.maybe_parse(|parser| {
+                parser.expect_keyword_is(Keyword::FROM)?;
+                let nth_value_from = if parser.parse_keyword(Keyword::FIRST) {
+                    NthValueFrom::First
+                } else {
+                    parser.expect_keyword_is(Keyword::LAST)?;
+                    NthValueFrom::Last
+                };
+                if parser
+                    .peek_one_of_keywords(&[Keyword::OVER, Keyword::RESPECT, Keyword::IGNORE])
+                    .is_none()
+                {
+                    return parser.expected_ref("OVER, RESPECT or IGNORE", parser.peek_token_ref());
+                }
+                Ok(nth_value_from)
+            })?
+        } else {
+            None
+        };
+
         // Syntax for null treatment shows up either in the args list
         // or after the function call, but not both.
         let null_treatment = if args
@@ -2796,6 +2824,7 @@ impl<'a> Parser<'a> {
             args: FunctionArguments::List(args),
             null_treatment,
             filter,
+            nth_value_from,
             over,
             within_group,
             keep,
@@ -2852,6 +2881,7 @@ impl<'a> Parser<'a> {
             null_treatment: None,
             within_group: vec![],
             keep: None,
+            nth_value_from: None,
         }))
     }
 
@@ -13299,6 +13329,7 @@ impl<'a> Parser<'a> {
                 null_treatment: None,
                 within_group: vec![],
                 keep: None,
+                nth_value_from: None,
             }))
         }
     }

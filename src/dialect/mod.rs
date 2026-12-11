@@ -670,6 +670,16 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports the `FROM FIRST` / `FROM LAST`
+    /// clause after the arguments of `NTH_VALUE`.
+    ///
+    /// ```sql
+    /// NTH_VALUE(salary, 2) FROM LAST OVER (ORDER BY hire_date)
+    /// ```
+    fn supports_nth_value_from_first_last(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports defining structs or objects using a
     /// syntax like `{'x': 1, 'y': 2, 'z': 3}`.
     fn supports_dictionary_syntax(&self) -> bool {

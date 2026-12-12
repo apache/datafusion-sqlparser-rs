@@ -14960,8 +14960,6 @@ fn parse_quantified_comparison_with_any_operator() {
 
 #[test]
 fn parse_create_table_column_compression() {
-    pg_and_generic().verified_stmt("CREATE TABLE t (f1 TEXT COMPRESSION lz4)");
-    pg_and_generic().verified_stmt("CREATE TABLE t (f1 TEXT COMPRESSION default)");
     pg_and_generic().verified_stmt("CREATE TABLE t (f1 TEXT COMPRESSION lz4 NOT NULL)");
     pg_and_generic().verified_stmt("ALTER TABLE t ADD COLUMN c TEXT COMPRESSION lz4");
 

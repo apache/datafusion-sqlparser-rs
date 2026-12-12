@@ -3052,3 +3052,16 @@ fn parse_table_identifier_with_adjacent_quoted_alias() {
         assert_eq!(alias.as_ref().unwrap().name, Ident::with_quote('`', "x"));
     }
 }
+
+#[test]
+fn parse_pipe_operator_named_window() {
+    bigquery().verified_stmt(
+        "FROM Produce |> SELECT item, sales, category, SUM(sales) OVER item_window AS category_total WINDOW item_window AS (PARTITION BY category)",
+    );
+    bigquery().verified_stmt(
+        "FROM Produce |> EXTEND SUM(sales) OVER item_window AS category_total WINDOW item_window AS (PARTITION BY category)",
+    );
+    bigquery().verified_stmt(
+        "FROM t |> EXTEND SUM(v) OVER w2 AS s WINDOW w1 AS (PARTITION BY k), w2 AS w1",
+    );
+}

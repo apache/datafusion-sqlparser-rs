@@ -1,0 +1,1 @@
+CREATE TABLE t (f1 text COMPRESSION pglz);

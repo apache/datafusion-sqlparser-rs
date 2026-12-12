@@ -14957,3 +14957,33 @@ fn parse_quantified_comparison_with_any_operator() {
         "sql parser error: Expected: (, found: ARRAY"
     );
 }
+
+#[test]
+fn parse_create_table_column_compression() {
+    pg_and_generic().verified_stmt("CREATE TABLE t (f1 TEXT COMPRESSION lz4 NOT NULL)");
+    pg_and_generic().verified_stmt("ALTER TABLE t ADD COLUMN c TEXT COMPRESSION lz4");
+
+    match pg_and_generic().verified_stmt("CREATE TABLE t (f1 TEXT COMPRESSION pglz)") {
+        Statement::CreateTable(CreateTable { columns, .. }) => {
+            assert_eq!(
+                columns[0].options[0].option,
+                ColumnOption::Compression(Ident::new("pglz"))
+            );
+        }
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        TestedDialects::new(vec![Box::new(MySqlDialect {})])
+            .parse_sql_statements("CREATE TABLE t (f1 TEXT COMPRESSION pglz)"),
+        Err(ParserError::ParserError(
+            "Expected: ',' or ')' after column definition, found: COMPRESSION".to_string()
+        ))
+    );
+    assert_eq!(
+        pg_and_generic().parse_sql_statements("CREATE TABLE t (f1 TEXT COMPRESSION)"),
+        Err(ParserError::ParserError(
+            "Expected: identifier, found: )".to_string()
+        ))
+    );
+}

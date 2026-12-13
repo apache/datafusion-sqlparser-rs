@@ -14957,3 +14957,109 @@ fn parse_quantified_comparison_with_any_operator() {
         "sql parser error: Expected: (, found: ARRAY"
     );
 }
+
+#[test]
+fn parse_alter_column_set_statistics() {
+    for (sql, canonical, target) in [
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS 100",
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS 100",
+            Some(100),
+        ),
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS -1",
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS -1",
+            Some(-1),
+        ),
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS DEFAULT",
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS DEFAULT",
+            None,
+        ),
+        (
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS +5",
+            "ALTER TABLE t ALTER COLUMN c SET STATISTICS 5",
+            Some(5),
+        ),
+    ] {
+        let statement = pg_and_generic().one_statement_parses_to(sql, canonical);
+        let Statement::AlterTable(AlterTable { operations, .. }) = statement else {
+            panic!("expected ALTER TABLE, got {statement:?}")
+        };
+        assert_eq!(
+            operations,
+            vec![AlterTableOperation::AlterColumn {
+                column_name: Ident::new("c"),
+                op: AlterColumnOperation::SetStatistics { target },
+            }]
+        );
+    }
+
+    for sql in [
+        "ALTER TABLE t ALTER COLUMN c SET STATISTICS",
+        "ALTER TABLE t ALTER COLUMN c SET STATISTICS c",
+        "ALTER TABLE t ALTER COLUMN c SET STATISTICS 1.5",
+        "ALTER TABLE t ALTER COLUMN c SET STATISTICS '5'",
+        "ALTER TABLE t ALTER COLUMN c SET STATISTICS 1 + 2",
+    ] {
+        for dialect in [&PostgreSqlDialect {} as &dyn Dialect, &GenericDialect {}] {
+            assert!(
+                matches!(
+                    Parser::parse_sql(dialect, sql),
+                    Err(ParserError::ParserError(_))
+                ),
+                "{dialect:?}: {sql}"
+            );
+        }
+    }
+
+    let sql = "ALTER TABLE t ALTER COLUMN c SET STATISTICS 1";
+    assert!(matches!(
+        Parser::parse_sql(&MySqlDialect {}, sql),
+        Err(ParserError::ParserError(_))
+    ));
+}
+
+#[test]
+fn parse_alter_materialized_view_column_set_statistics() {
+    let statement = pg_and_generic().one_statement_parses_to(
+        "ALTER MATERIALIZED VIEW m ALTER c SET STATISTICS 10",
+        "ALTER MATERIALIZED VIEW m ALTER COLUMN c SET STATISTICS 10",
+    );
+    assert_eq!(
+        statement,
+        Statement::AlterView(AlterView {
+            materialized: true,
+            name: ObjectName::from(vec![Ident::new("m")]),
+            if_exists: false,
+            operation: AlterViewOperation::AlterColumn {
+                column_name: Ident::new("c"),
+                op: AlterColumnOperation::SetStatistics { target: Some(10) },
+            },
+        })
+    );
+
+    let Statement::AlterView(AlterView { operation, .. }) = pg_and_generic().verified_stmt(
+        "ALTER MATERIALIZED VIEW IF EXISTS s.m ALTER COLUMN c SET STATISTICS DEFAULT",
+    ) else {
+        unreachable!()
+    };
+    assert_eq!(
+        operation,
+        AlterViewOperation::AlterColumn {
+            column_name: Ident::new("c"),
+            op: AlterColumnOperation::SetStatistics { target: None },
+        }
+    );
+
+    let sql = "ALTER VIEW v ALTER COLUMN c SET STATISTICS 1";
+    for dialect in [&PostgreSqlDialect {} as &dyn Dialect, &GenericDialect {}] {
+        assert!(
+            matches!(
+                Parser::parse_sql(dialect, sql),
+                Err(ParserError::ParserError(_))
+            ),
+            "{dialect:?}: {sql}"
+        );
+    }
+}

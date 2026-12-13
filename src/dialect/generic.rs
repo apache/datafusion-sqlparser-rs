@@ -396,4 +396,8 @@ impl Dialect for GenericDialect {
     fn supports_add_column_if_not_exists(&self) -> bool {
         true
     }
+
+    fn supports_alter_column_set_statistics(&self) -> bool {
+        true
+    }
 }

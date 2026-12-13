@@ -22977,6 +22977,7 @@ fn parse_grant_function_signature() {
         Some(GrantObjects::Procedures(vec![function(Some(vec![
             OperateFunctionArg {
                 mode: Some(ArgMode::In),
+                mode_after_name: false,
                 name: Some(Ident::new("p_id")),
                 data_type: DataType::Uuid,
                 default_expr: None,

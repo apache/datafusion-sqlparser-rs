@@ -1,0 +1,1 @@
+CREATE FUNCTION f(a OUT int) RETURNS int AS 'x' LANGUAGE sql;

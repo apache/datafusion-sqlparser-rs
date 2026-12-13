@@ -248,12 +248,14 @@ fn parse_create_function() {
             args: Some(vec![
                 OperateFunctionArg {
                     mode: None,
+                    mode_after_name: false,
                     name: Some(Ident::new("@foo")),
                     data_type: DataType::Int(None),
                     default_expr: None,
                 },
                 OperateFunctionArg {
                     mode: None,
+                    mode_after_name: false,
                     name: Some(Ident::new("@bar")),
                     data_type: DataType::Varchar(Some(CharacterLength::IntegerLength {
                         length: 256,
@@ -439,6 +441,7 @@ fn parse_create_function_parameter_default_values() {
             name: ObjectName::from(vec![Ident::new("test_func")]),
             args: Some(vec![OperateFunctionArg {
                 mode: None,
+                mode_after_name: false,
                 name: Some(Ident::new("@param1")),
                 data_type: DataType::Int(None),
                 default_expr: Some(Expr::Value((number("42")).with_empty_span())),
@@ -2955,6 +2958,7 @@ fn parse_bracket_quoted_function_argument_name() {
         drop.func_desc[0].args,
         Some(vec![OperateFunctionArg {
             mode: None,
+            mode_after_name: false,
             name: Some(Ident::with_quote('[', "Role")),
             data_type: Int(None),
             default_expr: None,

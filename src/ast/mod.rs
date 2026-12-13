@@ -10468,6 +10468,8 @@ impl fmt::Display for FunctionDesc {
 pub struct OperateFunctionArg {
     /// Optional argument mode (`IN`, `OUT`, `INOUT`).
     pub mode: Option<ArgMode>,
+    /// Whether the mode was written after the name, as in `a OUT int`.
+    pub mode_after_name: bool,
     /// Optional argument identifier/name.
     pub name: Option<Ident>,
     /// The data type of the argument.
@@ -10481,6 +10483,7 @@ impl OperateFunctionArg {
     pub fn unnamed(data_type: DataType) -> Self {
         Self {
             mode: None,
+            mode_after_name: false,
             name: None,
             data_type,
             default_expr: None,
@@ -10491,6 +10494,7 @@ impl OperateFunctionArg {
     pub fn with_name(name: &str, data_type: DataType) -> Self {
         Self {
             mode: None,
+            mode_after_name: false,
             name: Some(name.into()),
             data_type,
             default_expr: None,
@@ -10500,11 +10504,18 @@ impl OperateFunctionArg {
 
 impl fmt::Display for OperateFunctionArg {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        if let Some(mode) = &self.mode {
-            write!(f, "{mode} ")?;
+        if !self.mode_after_name {
+            if let Some(mode) = &self.mode {
+                write!(f, "{mode} ")?;
+            }
         }
         if let Some(name) = &self.name {
             write!(f, "{name} ")?;
+        }
+        if self.mode_after_name {
+            if let Some(mode) = &self.mode {
+                write!(f, "{mode} ")?;
+            }
         }
         write!(f, "{}", self.data_type)?;
         if let Some(default_expr) = &self.default_expr {

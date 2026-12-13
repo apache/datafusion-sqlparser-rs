@@ -6019,6 +6019,7 @@ fn parse_drop_function() {
                     OperateFunctionArg::with_name("a", DataType::Integer(None)),
                     OperateFunctionArg {
                         mode: Some(ArgMode::In),
+                        mode_after_name: false,
                         name: Some("b".into()),
                         data_type: DataType::Integer(None),
                         default_expr: Some(Expr::Value(
@@ -6047,6 +6048,7 @@ fn parse_drop_function() {
                         OperateFunctionArg::with_name("a", DataType::Integer(None)),
                         OperateFunctionArg {
                             mode: Some(ArgMode::In),
+                            mode_after_name: false,
                             name: Some("b".into()),
                             data_type: DataType::Integer(None),
                             default_expr: Some(Expr::Value(
@@ -6065,6 +6067,7 @@ fn parse_drop_function() {
                         OperateFunctionArg::with_name("a", DataType::Varchar(None)),
                         OperateFunctionArg {
                             mode: Some(ArgMode::In),
+                            mode_after_name: false,
                             name: Some("b".into()),
                             data_type: DataType::Integer(None),
                             default_expr: Some(Expr::Value(
@@ -6192,6 +6195,7 @@ fn parse_drop_procedure() {
                     OperateFunctionArg::with_name("a", DataType::Integer(None)),
                     OperateFunctionArg {
                         mode: Some(ArgMode::In),
+                        mode_after_name: false,
                         name: Some("b".into()),
                         data_type: DataType::Integer(None),
                         default_expr: Some(Expr::Value(
@@ -6220,6 +6224,7 @@ fn parse_drop_procedure() {
                         OperateFunctionArg::with_name("a", DataType::Integer(None)),
                         OperateFunctionArg {
                             mode: Some(ArgMode::In),
+                            mode_after_name: false,
                             name: Some("b".into()),
                             data_type: DataType::Integer(None),
                             default_expr: Some(Expr::Value(
@@ -6238,6 +6243,7 @@ fn parse_drop_procedure() {
                         OperateFunctionArg::with_name("a", DataType::Varchar(None)),
                         OperateFunctionArg {
                             mode: Some(ArgMode::In),
+                            mode_after_name: false,
                             name: Some("b".into()),
                             data_type: DataType::Integer(None),
                             default_expr: Some(Expr::Value(
@@ -10766,6 +10772,7 @@ fn parse_quoted_function_argument_name() {
         function.args,
         Some(vec![OperateFunctionArg {
             mode: None,
+            mode_after_name: false,
             name: Some(Ident::with_quote('"', "Role")),
             data_type: DataType::Text,
             default_expr: None,
@@ -10783,6 +10790,7 @@ fn parse_quoted_function_argument_name() {
         function.args,
         Some(vec![OperateFunctionArg {
             mode: None,
+            mode_after_name: false,
             name: Some(Ident::with_quote('"', r#"we"ird"#)),
             data_type: DataType::Int(None),
             default_expr: None,
@@ -10824,6 +10832,7 @@ fn parse_function_argument_modes_and_defaults_keep_quoted_names() {
         Some(vec![
             OperateFunctionArg {
                 mode: Some(ArgMode::In),
+                mode_after_name: false,
                 name: Some(Ident::with_quote('"', "A")),
                 data_type: DataType::Int(None),
                 default_expr: Some(Expr::Value(
@@ -10832,18 +10841,21 @@ fn parse_function_argument_modes_and_defaults_keep_quoted_names() {
             },
             OperateFunctionArg {
                 mode: Some(ArgMode::Out),
+                mode_after_name: false,
                 name: Some(Ident::with_quote('"', "B")),
                 data_type: DataType::Text,
                 default_expr: None,
             },
             OperateFunctionArg {
                 mode: Some(ArgMode::InOut),
+                mode_after_name: false,
                 name: Some(Ident::with_quote('"', "C")),
                 data_type: DataType::Boolean,
                 default_expr: None,
             },
             OperateFunctionArg {
                 mode: Some(ArgMode::Variadic),
+                mode_after_name: false,
                 name: Some(Ident::with_quote('"', "D")),
                 data_type: DataType::Array(ArrayElemTypeDef::SquareBracket(
                     Box::new(DataType::Int(None)),
@@ -10884,6 +10896,7 @@ fn parse_quoted_argument_names_in_function_signatures() {
         args,
         vec![OperateFunctionArg {
             mode: None,
+            mode_after_name: false,
             name: Some(Ident::with_quote('"', "A")),
             data_type: DataType::Int(None),
             default_expr: None,
@@ -10893,6 +10906,7 @@ fn parse_quoted_argument_names_in_function_signatures() {
         order_by,
         Some(vec![OperateFunctionArg {
             mode: None,
+            mode_after_name: false,
             name: Some(Ident::with_quote('"', "B")),
             data_type: DataType::Int(None),
             default_expr: None,
@@ -14956,4 +14970,62 @@ fn parse_quantified_comparison_with_any_operator() {
             .to_string(),
         "sql parser error: Expected: (, found: ARRAY"
     );
+}
+
+#[test]
+fn parse_function_arg_mode_after_name() {
+    let stmt = pg_and_generic().verified_stmt(
+        "CREATE FUNCTION f(a OUT INT, b INOUT TEXT) RETURNS INT LANGUAGE sql AS 'x'",
+    );
+    let Statement::CreateFunction(create) = stmt else {
+        unreachable!()
+    };
+    assert_eq!(
+        create.args,
+        Some(vec![
+            OperateFunctionArg {
+                mode: Some(ArgMode::Out),
+                mode_after_name: true,
+                name: Some(Ident::new("a")),
+                data_type: DataType::Int(None),
+                default_expr: None
+            },
+            OperateFunctionArg {
+                mode: Some(ArgMode::InOut),
+                mode_after_name: true,
+                name: Some(Ident::new("b")),
+                data_type: DataType::Text,
+                default_expr: None
+            },
+        ])
+    );
+
+    pg_and_generic().verified_stmt(
+        "CREATE FUNCTION f(a IN INT, b VARIADIC INT[]) RETURNS INT LANGUAGE sql AS 'x'",
+    );
+    pg_and_generic()
+        .verified_stmt("CREATE FUNCTION f(a OUT INT = 1) RETURNS INT LANGUAGE sql AS 'x'");
+    pg_and_generic().verified_stmt("DROP FUNCTION f(a OUT INT)");
+
+    // `out` here is a type name, not a mode
+    let stmt =
+        pg_and_generic().verified_stmt("CREATE FUNCTION f(a out) RETURNS INT LANGUAGE sql AS 'x'");
+    let Statement::CreateFunction(create) = stmt else {
+        unreachable!()
+    };
+    assert_eq!(
+        create.args,
+        Some(vec![OperateFunctionArg {
+            mode: None,
+            mode_after_name: false,
+            name: Some(Ident::new("a")),
+            data_type: DataType::Custom(ObjectName::from(vec![Ident::new("out")]), vec![]),
+            default_expr: None,
+        },])
+    );
+
+    let err = pg_and_generic()
+        .parse_sql_statements("CREATE FUNCTION f(OUT a OUT INT) RETURNS INT LANGUAGE sql AS 'x'")
+        .unwrap_err();
+    assert_eq!(err.to_string(), "sql parser error: Expected: ), found: INT");
 }

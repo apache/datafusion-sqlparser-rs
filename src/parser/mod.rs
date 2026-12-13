@@ -6731,6 +6731,7 @@ impl<'a> Parser<'a> {
 
                 Ok(OperateFunctionArg {
                     mode: None,
+                    mode_after_name: false,
                     name: Some(name),
                     data_type,
                     default_expr,
@@ -6759,21 +6760,12 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_function_arg(&mut self) -> Result<OperateFunctionArg, ParserError> {
-        let mode = if self.parse_keyword(Keyword::IN) {
-            Some(ArgMode::In)
-        } else if self.parse_keyword(Keyword::OUT) {
-            Some(ArgMode::Out)
-        } else if self.parse_keyword(Keyword::INOUT) {
-            Some(ArgMode::InOut)
-        } else if self.parse_keyword(Keyword::VARIADIC) {
-            Some(ArgMode::Variadic)
-        } else {
-            None
-        };
+        let mut mode = self.parse_optional_arg_mode();
 
         // parse: [ argname ] argtype
         let mut name = None;
         let mut data_type = self.parse_data_type()?;
+        let mut mode_after_name = false;
 
         // To check whether the first token is a name or a type, we need to
         // peek the next token, which if it is another type keyword, then the
@@ -6792,7 +6784,29 @@ impl<'a> Parser<'a> {
             }
         }
 
-        if let Some(next_data_type) = self.maybe_parse(parse_data_type_no_arg_boundary)? {
+        let mode_and_type = if mode.is_none() {
+            self.maybe_parse(|parser| {
+                let Some(after_mode) = parser.parse_optional_arg_mode() else {
+                    return parser.expected_ref("argument mode", parser.peek_token_ref());
+                };
+                let after_type = parser.parse_data_type()?;
+                Ok((after_mode, after_type))
+            })?
+        } else {
+            None
+        };
+
+        if let Some((after_mode, after_type)) = mode_and_type {
+            let token = self.token_at(data_type_idx).clone();
+            match token.token {
+                Token::Word(word) => name = Some(word.into_ident(token.span)),
+                _ => return self.expected("a name or type", token),
+            }
+
+            mode = Some(after_mode);
+            mode_after_name = true;
+            data_type = after_type;
+        } else if let Some(next_data_type) = self.maybe_parse(parse_data_type_no_arg_boundary)? {
             let token = self.token_at(data_type_idx).clone();
 
             // We ensure that the token is a `Word` token, and not other special tokens.
@@ -6812,10 +6826,25 @@ impl<'a> Parser<'a> {
         };
         Ok(OperateFunctionArg {
             mode,
+            mode_after_name,
             name,
             data_type,
             default_expr,
         })
+    }
+
+    fn parse_optional_arg_mode(&mut self) -> Option<ArgMode> {
+        if self.parse_keyword(Keyword::IN) {
+            Some(ArgMode::In)
+        } else if self.parse_keyword(Keyword::OUT) {
+            Some(ArgMode::Out)
+        } else if self.parse_keyword(Keyword::INOUT) {
+            Some(ArgMode::InOut)
+        } else if self.parse_keyword(Keyword::VARIADIC) {
+            Some(ArgMode::Variadic)
+        } else {
+            None
+        }
     }
 
     fn parse_aggregate_function_arg(&mut self) -> Result<OperateFunctionArg, ParserError> {
@@ -6875,6 +6904,7 @@ impl<'a> Parser<'a> {
 
         Ok(OperateFunctionArg {
             mode,
+            mode_after_name: false,
             name,
             data_type,
             default_expr: None,

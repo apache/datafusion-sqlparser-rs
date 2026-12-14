@@ -14957,3 +14957,30 @@ fn parse_quantified_comparison_with_any_operator() {
         "sql parser error: Expected: (, found: ARRAY"
     );
 }
+
+#[test]
+fn parse_comment_starting_inside_operator() {
+    pg().one_statement_parses_to(
+        "select 2 #--'\n 3, pg_backend_pid() --'",
+        "SELECT 2 # 3, pg_backend_pid()",
+    );
+    pg().one_statement_parses_to(
+        "select 9 |/*'*/ 2, pg_backend_pid() --'",
+        "SELECT 9 | 2, pg_backend_pid()",
+    );
+    pg().one_statement_parses_to("select 'a' ||/*'*/ 'b'", "SELECT 'a' || 'b'");
+    pg().one_statement_parses_to("SELECT 1 <<--comment\n 2", "SELECT 1 << 2");
+    pg().one_statement_parses_to("SELECT 1 <</*comment*/ 2", "SELECT 1 << 2");
+    pg().one_statement_parses_to("SELECT 1 -/*comment*/ 2", "SELECT 1 - 2");
+    pg().one_statement_parses_to("SELECT a ->--comment\n 'b'", "SELECT a -> 'b'");
+    pg().one_statement_parses_to("SELECT a ->>/*comment*/ 'b'", "SELECT a ->> 'b'");
+    pg().one_statement_parses_to("SELECT @--comment\n -5", "SELECT @ -5");
+    pg().one_statement_parses_to("SELECT j ?--comment\n 'k'", "SELECT j ? 'k'");
+    pg().one_statement_parses_to("SELECT |/--comment\n 9", "SELECT |/ 9");
+    pg().one_statement_parses_to("SELECT ||/--comment\n 27", "SELECT ||/ 27");
+    pg().verified_stmt("SELECT a #- '{b}'");
+    pg().verified_stmt("SELECT |/ 9");
+    pg().verified_stmt("SELECT ||/ 27");
+    pg().verified_stmt("SELECT @-@ x");
+    pg().verified_stmt("SELECT a ?- b");
+}

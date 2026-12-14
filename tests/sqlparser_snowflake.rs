@@ -1092,6 +1092,7 @@ fn parse_sf_create_or_replace_with_comment_for_snowflake() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             ..

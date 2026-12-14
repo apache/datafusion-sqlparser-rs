@@ -655,4 +655,9 @@ impl Dialect for PostgreSqlDialect {
     fn supports_column_generic_options(&self) -> bool {
         true
     }
+
+    /// See <https://www.postgresql.org/docs/current/sql-createview.html>
+    fn supports_create_view_check_option(&self) -> bool {
+        true
+    }
 }

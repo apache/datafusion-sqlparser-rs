@@ -7347,7 +7347,11 @@ impl<'a> Parser<'a> {
 
         self.expect_keyword_is(Keyword::AS)?;
         let query = self.parse_query()?;
-        // Optional `WITH [ CASCADED | LOCAL ] CHECK OPTION` is widely supported here.
+        let check_option = if !materialized && self.dialect.supports_create_view_check_option() {
+            self.parse_view_check_option()
+        } else {
+            None
+        };
 
         let with_no_schema_binding = dialect_of!(self is RedshiftSqlDialect | GenericDialect)
             && self.parse_keywords(&[
@@ -7369,6 +7373,7 @@ impl<'a> Parser<'a> {
             cluster_by,
             comment,
             with_no_schema_binding,
+            check_option,
             if_not_exists,
             temporary,
             copy_grants,
@@ -7376,6 +7381,28 @@ impl<'a> Parser<'a> {
             params: create_view_params,
             name_before_not_exists,
         })
+    }
+
+    fn parse_view_check_option(&mut self) -> Option<ViewCheckOption> {
+        if self.parse_keywords(&[Keyword::WITH, Keyword::CHECK, Keyword::OPTION]) {
+            Some(ViewCheckOption::Unspecified)
+        } else if self.parse_keywords(&[
+            Keyword::WITH,
+            Keyword::CASCADED,
+            Keyword::CHECK,
+            Keyword::OPTION,
+        ]) {
+            Some(ViewCheckOption::Cascaded)
+        } else if self.parse_keywords(&[
+            Keyword::WITH,
+            Keyword::LOCAL,
+            Keyword::CHECK,
+            Keyword::OPTION,
+        ]) {
+            Some(ViewCheckOption::Local)
+        } else {
+            None
+        }
     }
 
     /// Parse optional parameters for the `CREATE VIEW` statement supported by [MySQL].

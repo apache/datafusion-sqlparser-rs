@@ -9451,10 +9451,18 @@ impl fmt::Display for SqlOption {
             }
             SqlOption::Comment(comment) => match comment {
                 CommentDef::WithEq(comment) => {
-                    write!(f, "COMMENT = '{comment}'")
+                    write!(
+                        f,
+                        "COMMENT = '{}'",
+                        value::escape_single_quote_string(comment)
+                    )
                 }
                 CommentDef::WithoutEq(comment) => {
-                    write!(f, "COMMENT '{comment}'")
+                    write!(
+                        f,
+                        "COMMENT '{}'",
+                        value::escape_single_quote_string(comment)
+                    )
                 }
             },
             SqlOption::NamedParenthesizedList(value) => {

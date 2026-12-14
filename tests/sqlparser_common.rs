@@ -24211,3 +24211,39 @@ fn parse_create_table_as_column_names() {
         );
     }
 }
+
+#[test]
+fn parse_create_table_comment_with_escaped_quote() {
+    for dialect in all_dialects().dialects {
+        // Hive only accepts the table comment without `=`.
+        let with_eq = !dialect.is::<HiveDialect>();
+        let dialect = TestedDialects::new(vec![dialect]);
+        let mut sqls = vec!["CREATE TABLE t (a INT) COMMENT 'it''s'"];
+        if with_eq {
+            sqls.push("CREATE TABLE t (a INT) COMMENT = 'it''s'");
+        }
+        for sql in sqls {
+            let comment = match dialect.verified_stmt(sql) {
+                Statement::CreateTable(CreateTable {
+                    comment: Some(comment),
+                    ..
+                }) => comment,
+                Statement::CreateTable(CreateTable {
+                    table_options: CreateTableOptions::Plain(options),
+                    ..
+                }) => match options.as_slice() {
+                    [SqlOption::Comment(comment)] => comment.clone(),
+                    _ => unreachable!(),
+                },
+                _ => unreachable!(),
+            };
+            let (CommentDef::WithEq(comment) | CommentDef::WithoutEq(comment)) = comment;
+            assert_eq!(comment, "it's");
+        }
+
+        assert!(matches!(
+            dialect.parse_sql_statements("CREATE TABLE t (a INT) COMMENT 'it's'"),
+            Err(ParserError::TokenizerError(_))
+        ));
+    }
+}

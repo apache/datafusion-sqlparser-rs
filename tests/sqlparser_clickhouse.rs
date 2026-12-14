@@ -2486,3 +2486,44 @@ fn parse_unterminated_dollar_tag_spans() {
         ]
     );
 }
+
+#[test]
+fn parse_create_materialized_view_engine() {
+    clickhouse_and_generic()
+        .verified_stmt("CREATE MATERIALIZED VIEW mv ENGINE = Log AS SELECT 1 AS x");
+    clickhouse()
+        .verified_stmt("CREATE MATERIALIZED VIEW mv (x UInt8) ENGINE = Memory AS SELECT 1 AS x");
+
+    match clickhouse_and_generic()
+        .verified_stmt("CREATE MATERIALIZED VIEW mv ENGINE = Memory AS SELECT 1 AS x")
+    {
+        Statement::CreateView(CreateView { options, .. }) => {
+            assert_eq!(
+                options,
+                CreateTableOptions::Plain(vec![SqlOption::NamedParenthesizedList(
+                    NamedParenthesizedList {
+                        key: Ident::new("ENGINE"),
+                        name: Some(Ident::new("Memory")),
+                        values: vec![],
+                    }
+                )])
+            );
+        }
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        TestedDialects::new(vec![Box::new(sqlparser::dialect::PostgreSqlDialect {})])
+            .parse_sql_statements("CREATE MATERIALIZED VIEW mv ENGINE = Memory AS SELECT 1 AS x")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: AS, found: ENGINE"
+    );
+    assert_eq!(
+        clickhouse_and_generic()
+            .parse_sql_statements("CREATE VIEW v ENGINE = Memory AS SELECT 1 AS x")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: AS, found: ENGINE"
+    );
+}

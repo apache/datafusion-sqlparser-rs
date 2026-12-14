@@ -7336,6 +7336,16 @@ impl<'a> Parser<'a> {
             None
         };
 
+        if materialized
+            && self.dialect.supports_create_view_engine()
+            && matches!(options, CreateTableOptions::None)
+            && self.peek_keyword(Keyword::ENGINE)
+        {
+            if let Some(engine) = self.parse_plain_option()? {
+                options = CreateTableOptions::Plain(vec![engine]);
+            }
+        }
+
         let comment = if self.dialect.supports_create_view_comment_syntax()
             && self.parse_keyword(Keyword::COMMENT)
         {

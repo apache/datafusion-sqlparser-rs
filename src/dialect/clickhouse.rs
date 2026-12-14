@@ -225,4 +225,8 @@ impl Dialect for ClickHouseDialect {
     fn supports_tuple_element_access(&self) -> bool {
         true
     }
+
+    fn supports_create_view_engine(&self) -> bool {
+        true
+    }
 }

@@ -186,6 +186,7 @@ fn parse_create_view_temporary_if_not_exists() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             ..
@@ -486,6 +487,7 @@ fn parse_window_function_with_filter() {
                 })),
                 filter: Some(Box::new(Expr::Identifier(Ident::new("y")))),
                 within_group: vec![],
+                keep: None,
             }))]
         );
     }

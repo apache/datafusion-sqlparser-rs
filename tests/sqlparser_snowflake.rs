@@ -551,6 +551,7 @@ fn test_snowflake_create_table_cluster_by() {
                         null_treatment: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     }),
                 ])),
                 cluster_by
@@ -1091,6 +1092,7 @@ fn parse_sf_create_or_replace_with_comment_for_snowflake() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             ..
@@ -1614,7 +1616,8 @@ fn test_alter_table_clustering() {
                         filter: None,
                         null_treatment: None,
                         over: None,
-                        within_group: vec![]
+                        within_group: vec![],
+                        keep: None,
                     })
                 ],
             );

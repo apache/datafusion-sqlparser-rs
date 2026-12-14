@@ -482,6 +482,14 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect accepts the `HAVING` clause before `GROUP BY`,
+    /// e.g. `SELECT COUNT(*) FROM t HAVING COUNT(*) > 1 GROUP BY a`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_having_before_group_by(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialects supports `GROUP BY` modifiers prefixed by a `WITH` keyword.
     /// Example: `GROUP BY value WITH ROLLUP`.
     fn supports_group_by_with_modifier(&self) -> bool {

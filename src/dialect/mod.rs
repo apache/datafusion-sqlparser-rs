@@ -482,6 +482,14 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect accepts the `HAVING` clause before `GROUP BY`,
+    /// e.g. `SELECT COUNT(*) FROM t HAVING COUNT(*) > 1 GROUP BY a`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_having_before_group_by(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialects supports `GROUP BY` modifiers prefixed by a `WITH` keyword.
     /// Example: `GROUP BY value WITH ROLLUP`.
     fn supports_group_by_with_modifier(&self) -> bool {
@@ -1303,6 +1311,17 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if this dialect supports the
+    /// `WITH [ CASCADED | LOCAL ] CHECK OPTION` clause of `CREATE VIEW`.
+    ///
+    /// Example:
+    /// ```sql
+    /// CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH LOCAL CHECK OPTION;
+    /// ```
+    fn supports_create_view_check_option(&self) -> bool {
+        false
+    }
+
     /// Returns true if a data type can carry a collation, including inside a
     /// nested type such as `MAP<STRING COLLATE UTF8_BINARY, STRING>`.
     fn supports_data_type_collation(&self) -> bool {
@@ -1653,6 +1672,16 @@ pub trait Dialect: Debug + Any {
 
     /// Returns true if the dialect supports the `CREATE TABLE SELECT` statement
     fn supports_create_table_select(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect accepts a list of column names without data
+    /// types before the query of a `CREATE TABLE ... AS` statement, e.g.
+    ///
+    /// ```sql
+    /// CREATE TABLE t (a, b) AS SELECT 1, 2
+    /// ```
+    fn supports_create_table_as_column_names(&self) -> bool {
         false
     }
 

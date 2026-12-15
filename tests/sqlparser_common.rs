@@ -3618,6 +3618,40 @@ fn parse_select_having() {
 }
 
 #[test]
+fn parse_select_having_before_group_by() {
+    let dialects = all_dialects_where(|d| d.supports_having_before_group_by());
+
+    let select = dialects.verified_only_select_with_canonical(
+        "SELECT foo FROM bar HAVING COUNT(*) > 1 GROUP BY foo",
+        "SELECT foo FROM bar GROUP BY foo HAVING COUNT(*) > 1",
+    );
+    assert_eq!(
+        select,
+        dialects.verified_only_select("SELECT foo FROM bar GROUP BY foo HAVING COUNT(*) > 1")
+    );
+
+    dialects.one_statement_parses_to(
+        "SELECT COUNT(*) FROM bar WHERE id < 4 HAVING COUNT(*) > 0 GROUP BY GROUPING SETS ((id), ())",
+        "SELECT COUNT(*) FROM bar WHERE id < 4 GROUP BY GROUPING SETS ((id), ()) HAVING COUNT(*) > 0",
+    );
+
+    assert_eq!(
+        dialects
+            .parse_sql_statements("SELECT foo FROM bar HAVING foo > 1 GROUP BY foo HAVING foo < 5"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: HAVING".into()
+        ))
+    );
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_having_before_group_by())
+            .parse_sql_statements("SELECT foo FROM bar HAVING COUNT(*) > 1 GROUP BY foo"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: GROUP".into()
+        ))
+    );
+}
+
+#[test]
 fn parse_select_qualify() {
     let sql = "SELECT i, p, o FROM qt QUALIFY ROW_NUMBER() OVER (PARTITION BY p ORDER BY o) = 1";
     let select = verified_only_select(sql);
@@ -5148,8 +5182,6 @@ fn parse_create_table_as() {
     }
 
     // BigQuery allows specifying table schema in CTAS
-    // ANSI SQL and PostgreSQL let you only specify the list of columns
-    // (without data types) in a CTAS, but we have yet to support that.
     let dialects = all_dialects_where(|d| d.supports_create_table_multi_schema_info_sources());
     let sql = "CREATE TABLE t (a INT, b INT) AS SELECT 1 AS b, 2 AS a";
     match dialects.verified_stmt(sql) {
@@ -9443,6 +9475,7 @@ fn parse_create_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option,
             if_not_exists,
             temporary,
             to,
@@ -9461,6 +9494,7 @@ fn parse_create_view() {
             assert_eq!(cluster_by, vec![]);
             assert!(comment.is_none());
             assert!(!late_binding);
+            assert!(check_option.is_none());
             assert!(!if_not_exists);
             assert!(!temporary);
             assert!(to.is_none());
@@ -9562,6 +9596,7 @@ fn parse_create_view_temporary() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9604,6 +9639,7 @@ fn parse_create_or_replace_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9650,6 +9686,7 @@ fn parse_create_or_replace_materialized_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9692,6 +9729,7 @@ fn parse_create_materialized_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9734,6 +9772,7 @@ fn parse_create_materialized_view_with_cluster_by() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -10621,6 +10660,128 @@ fn parse_abort() {
         parse_sql_statements("ABORT TO test1").unwrap_err(),
         ParserError::ParserError("Expected: end of statement, found: TO".to_string()),
     );
+}
+
+#[test]
+fn parse_transaction_deferrable_mode() {
+    let dialects = all_dialects_except(|d|
+        // BigQuery and Snowflake do not support this syntax
+        d.is::<BigQueryDialect>() || d.is::<SnowflakeDialect>());
+
+    let Statement::StartTransaction { modes, .. } =
+        dialects.verified_stmt("START TRANSACTION DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(modes, vec![TransactionMode::Deferrable(true)]);
+
+    dialects.verified_stmt("BEGIN TRANSACTION NOT DEFERRABLE");
+
+    // PostgreSQL's `BEGIN` needs no transaction keyword. MsSql is excluded because
+    // it reads a bare `BEGIN` followed by anything else as a `BEGIN ... END` block.
+    all_dialects_except(|d| {
+        d.is::<BigQueryDialect>() || d.is::<SnowflakeDialect>() || d.is::<MsSqlDialect>()
+    })
+    .verified_stmt("BEGIN DEFERRABLE");
+
+    let Statement::StartTransaction { modes, .. } = dialects
+        .verified_stmt("START TRANSACTION ISOLATION LEVEL SERIALIZABLE, READ ONLY, DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        modes,
+        vec![
+            TransactionMode::IsolationLevel(TransactionIsolationLevel::Serializable),
+            TransactionMode::AccessMode(TransactionAccessMode::ReadOnly),
+            TransactionMode::Deferrable(true),
+        ]
+    );
+
+    // As with the other modes, PostgreSQL allows the commas to be omitted.
+    let Statement::StartTransaction { modes, .. } = dialects.one_statement_parses_to(
+        "START TRANSACTION NOT DEFERRABLE READ WRITE",
+        "START TRANSACTION NOT DEFERRABLE, READ WRITE",
+    ) else {
+        unreachable!()
+    };
+    assert_eq!(
+        modes,
+        vec![
+            TransactionMode::Deferrable(false),
+            TransactionMode::AccessMode(TransactionAccessMode::ReadWrite),
+        ]
+    );
+
+    let Statement::Set(Set::SetTransaction { modes, .. }) =
+        verified_stmt("SET TRANSACTION DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(modes, vec![TransactionMode::Deferrable(true)]);
+
+    let Statement::Set(Set::SetTransaction { modes, session, .. }) =
+        verified_stmt("SET SESSION CHARACTERISTICS AS TRANSACTION NOT DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(modes, vec![TransactionMode::Deferrable(false)]);
+    assert!(session);
+
+    assert_eq!(
+        ParserError::ParserError("Expected: DEFERRABLE, found: SERIALIZABLE".to_string()),
+        dialects
+            .parse_sql_statements("START TRANSACTION NOT SERIALIZABLE")
+            .unwrap_err()
+    );
+
+    assert_eq!(
+        ParserError::ParserError("Expected: transaction mode, found: EOF".to_string()),
+        dialects
+            .parse_sql_statements("START TRANSACTION DEFERRABLE,")
+            .unwrap_err()
+    );
+}
+
+#[test]
+fn parse_transaction_deferrable_mode_malformed_not() {
+    let dialects = all_dialects_except(|d|
+        // BigQuery and Snowflake do not support this syntax
+        d.is::<BigQueryDialect>() || d.is::<SnowflakeDialect>());
+
+    assert_eq!(
+        ParserError::ParserError("Expected: DEFERRABLE, found: ,".to_string()),
+        dialects
+            .parse_sql_statements("START TRANSACTION NOT,")
+            .unwrap_err()
+    );
+
+    let Statement::StartTransaction { modes, .. } =
+        dialects.verified_stmt("START TRANSACTION NOT DEFERRABLE, READ ONLY")
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        modes,
+        vec![
+            TransactionMode::Deferrable(false),
+            TransactionMode::AccessMode(TransactionAccessMode::ReadOnly),
+        ]
+    );
+}
+
+#[test]
+#[cfg(all(feature = "serde", feature = "json_example"))]
+fn serde_roundtrip_transaction_deferrable_mode() {
+    for sql in [
+        "START TRANSACTION DEFERRABLE",
+        "START TRANSACTION NOT DEFERRABLE",
+    ] {
+        let stmt = verified_stmt(sql);
+        let json = serde_json::to_string(&stmt).unwrap();
+        let roundtripped: Statement = serde_json::from_str(&json).unwrap();
+        assert_eq!(stmt, roundtripped);
+    }
 }
 
 #[test]
@@ -23936,5 +24097,122 @@ fn nested_derived_tables_do_not_overflow_the_stack() {
             .unwrap()
             .join()
             .unwrap();
+    }
+}
+
+#[test]
+fn parse_create_view_with_check_option() {
+    let dialects = all_dialects_where(|d| d.supports_create_view_check_option());
+    for (sql, expected) in [
+        (
+            "CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH CHECK OPTION",
+            ViewCheckOption::Unspecified,
+        ),
+        (
+            "CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH CASCADED CHECK OPTION",
+            ViewCheckOption::Cascaded,
+        ),
+        (
+            "CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH LOCAL CHECK OPTION",
+            ViewCheckOption::Local,
+        ),
+        (
+            "CREATE OR REPLACE VIEW v AS SELECT * FROM t WITH LOCAL CHECK OPTION",
+            ViewCheckOption::Local,
+        ),
+        (
+            "CREATE TEMPORARY VIEW v AS SELECT * FROM t WITH CHECK OPTION",
+            ViewCheckOption::Unspecified,
+        ),
+        (
+            "CREATE VIEW v (a, b) AS SELECT a, b FROM t UNION ALL SELECT a, b FROM u WITH CASCADED CHECK OPTION",
+            ViewCheckOption::Cascaded,
+        ),
+    ] {
+        match dialects.verified_stmt(sql) {
+            Statement::CreateView(CreateView { check_option, .. }) => {
+                assert_eq!(check_option, Some(expected), "{sql}")
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    for sql in [
+        "CREATE MATERIALIZED VIEW v AS SELECT 1 WITH CHECK OPTION",
+        "CREATE VIEW v AS SELECT 1 WITH CHECK",
+        "CREATE VIEW v AS SELECT 1 WITH LOCAL OPTION",
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: end of statement, found: WITH".to_string()),
+            "{sql}"
+        );
+    }
+
+    let sql = "CREATE VIEW v AS SELECT 1 WITH CHECK OPTION";
+    for dialect in all_dialects_where(|d| !d.supports_create_view_check_option()).dialects {
+        assert!(Parser::parse_sql(&*dialect, sql).is_err(), "{dialect:?}");
+    }
+}
+
+#[test]
+fn parse_create_table_as_column_names() {
+    let dialects = all_dialects_where(|d| d.supports_create_table_as_column_names());
+
+    let sql = "CREATE TABLE cn (a, b) AS SELECT id, iv FROM t2 WITH NO DATA";
+    match dialects.verified_stmt(sql) {
+        Statement::CreateTable(CreateTable {
+            columns,
+            constraints,
+            query,
+            ..
+        }) => {
+            let column = |name| ColumnDef {
+                name: Ident::new(name),
+                data_type: DataType::Unspecified,
+                options: vec![],
+            };
+            assert_eq!(columns, vec![column("a"), column("b")]);
+            assert!(constraints.is_empty());
+            assert_eq!(
+                query,
+                Some(Box::new(verified_query("SELECT id, iv FROM t2")))
+            );
+        }
+        _ => unreachable!(),
+    }
+
+    dialects.verified_stmt("CREATE TABLE cn (a) AS SELECT 1, 2");
+    dialects.verified_stmt("CREATE TABLE cn (a, b, c) AS SELECT 1, 2");
+    dialects.verified_stmt("CREATE TEMPORARY TABLE cn (a, b) ON COMMIT DROP AS SELECT 1, 2");
+    dialects.verified_stmt("CREATE TABLE cn (a INT, b INT) AS SELECT 1, 2");
+
+    for (sql, error) in [
+        (
+            "CREATE TABLE cn (a, b)",
+            "Expected: AS after column names, found: EOF",
+        ),
+        (
+            "CREATE TABLE cn (a, b INT) AS SELECT 1, 2",
+            "Expected: ), found: INT",
+        ),
+        (
+            "CREATE TABLE cn (a INT, b) AS SELECT 1, 2",
+            "Expected: a data type name, found: )",
+        ),
+        (
+            "CREATE TABLE cn (a, 1) AS SELECT 1, 2",
+            "Expected: column name, found: 1",
+        ),
+        (
+            "CREATE TABLE cn ('a') AS SELECT 1",
+            "Expected: column name or constraint definition, found: 'a'",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
     }
 }

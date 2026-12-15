@@ -4656,6 +4656,31 @@ impl fmt::Display for DropTrigger {
     }
 }
 
+/// ```sql
+/// DROP EVENT [IF EXISTS] event_name
+/// ```
+///
+/// See <https://dev.mysql.com/doc/refman/8.4/en/drop-event.html>
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct DropEvent {
+    /// `IF EXISTS`
+    pub if_exists: bool,
+    /// The event name.
+    pub name: ObjectName,
+}
+
+impl fmt::Display for DropEvent {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "DROP EVENT ")?;
+        if self.if_exists {
+            write!(f, "IF EXISTS ")?;
+        }
+        write!(f, "{}", self.name)
+    }
+}
+
 /// A `TRUNCATE` statement.
 ///
 /// ```sql

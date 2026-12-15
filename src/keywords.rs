@@ -1226,6 +1226,7 @@ define_keywords!(
     VIRTUAL,
     VOLATILE,
     VOLUME,
+    WAIT,
     WAITFOR,
     WAREHOUSE,
     WAREHOUSES,

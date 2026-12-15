@@ -8520,6 +8520,14 @@ impl<'a> Parser<'a> {
             return self.parse_drop_secret(temporary, persistent);
         } else if self.parse_keyword(Keyword::TRIGGER) {
             return self.parse_drop_trigger().map(Into::into);
+        } else if dialect_of!(self is MySqlDialect | GenericDialect)
+            && self.peek_keyword(Keyword::EVENT)
+            && !self.peek_keywords(&[Keyword::EVENT, Keyword::TRIGGER])
+        {
+            self.expect_keyword_is(Keyword::EVENT)?;
+            let if_exists = self.parse_keywords(&[Keyword::IF, Keyword::EXISTS]);
+            let name = self.parse_object_name(false)?;
+            return Ok(DropEvent { if_exists, name }.into());
         } else if self.parse_keyword(Keyword::EXTENSION) {
             return self.parse_drop_extension();
         } else if self.parse_keyword(Keyword::OPERATOR) {

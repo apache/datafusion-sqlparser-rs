@@ -28,13 +28,13 @@ use sqlparser::test_utils::{expr_from_projection, only};
 #[test]
 fn test_method_overrides() {
     derive_dialect!(EnhancedGenericDialect, GenericDialect, overrides = {
-        supports_order_by_all = true,
+        supports_bang_not_operator = true,
         supports_triple_quoted_string = true,
     });
     let dialect = EnhancedGenericDialect::new();
 
     // Overridden methods
-    assert!(dialect.supports_order_by_all());
+    assert!(dialect.supports_bang_not_operator());
     assert!(dialect.supports_triple_quoted_string());
 
     // Non-overridden retains base behavior
@@ -42,15 +42,12 @@ fn test_method_overrides() {
 
     // Parsing works with the overrides
     let statements = Parser::new(&dialect)
-        .try_with_sql("SELECT '''value''' FROM t ORDER BY ALL")
+        .try_with_sql("SELECT !a, '''value''' FROM t")
         .unwrap()
         .parse_statements()
         .unwrap();
     assert_eq!(statements.len(), 1);
-    assert_eq!(
-        statements[0].to_string(),
-        "SELECT '''value''' FROM t ORDER BY ALL"
-    );
+    assert_eq!(statements[0].to_string(), "SELECT !a, '''value''' FROM t");
 }
 
 #[test]
@@ -60,12 +57,12 @@ fn test_preserve_type_id() {
         PreservedTypeDialect,
         GenericDialect,
         preserve_type_id = true,
-        overrides = { supports_order_by_all = true }
+        overrides = { supports_bang_not_operator = true }
     );
     let dialect = PreservedTypeDialect::new();
     let d: &dyn Dialect = &dialect;
 
-    assert!(dialect.supports_order_by_all());
+    assert!(dialect.supports_bang_not_operator());
     assert!(d.is::<GenericDialect>());
 }
 

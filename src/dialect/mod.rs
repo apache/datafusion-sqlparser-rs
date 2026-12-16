@@ -78,12 +78,12 @@ pub use self::teradata::TeradataDialect;
 ///
 /// // Override boolean methods (supports_*, allow_*, etc.)
 /// derive_dialect!(CustomDialect, GenericDialect, overrides = {
-///     supports_order_by_all = true,
+///     supports_bang_not_operator = true,
 ///     supports_nested_comments = true,
 /// });
 ///
 /// let dialect = CustomDialect::new();
-/// assert!(dialect.supports_order_by_all());
+/// assert!(dialect.supports_bang_not_operator());
 /// assert!(dialect.supports_nested_comments());
 /// ```
 ///
@@ -139,14 +139,14 @@ pub use self::teradata::TeradataDialect;
 /// derive_dialect!(EnhancedGenericDialect, GenericDialect,
 ///     preserve_type_id = true,
 ///     overrides = {
-///         supports_order_by_all = true,
+///         supports_bang_not_operator = true,
 ///         supports_nested_comments = true,
 ///     }
 /// );
 /// let d: &dyn Dialect = &EnhancedGenericDialect::new();
 /// assert!(d.is::<GenericDialect>());  // still recognized as a GenericDialect
 /// assert!(d.supports_nested_comments());
-/// assert!(d.supports_order_by_all());
+/// assert!(d.supports_bang_not_operator());
 /// ```
 #[cfg(feature = "derive-dialect")]
 pub use sqlparser_derive::derive_dialect;
@@ -2674,7 +2674,7 @@ mod tests {
         derive_dialect!(EnhancedGenericDialect, GenericDialect,
             preserve_type_id = true,
             overrides = {
-                supports_order_by_all = true,
+                supports_bang_not_operator = true,
                 supports_nested_comments = true,
                 supports_triple_quoted_string = true,
                 ordered_bind_placeholder_style = Some(BindPlaceholderStyle::DollarNumbered),
@@ -2682,7 +2682,7 @@ mod tests {
         );
         let dialect = EnhancedGenericDialect::new();
 
-        assert!(dialect.supports_order_by_all());
+        assert!(dialect.supports_bang_not_operator());
         assert!(dialect.supports_nested_comments());
         assert!(dialect.supports_triple_quoted_string());
         assert_eq!(

@@ -31,3 +31,7 @@ criterion = "0.8"
 [[bench]]
 name = "sqlparser_bench"
 harness = false
+
+[[bench]]
+name = "corpus"
+harness = false

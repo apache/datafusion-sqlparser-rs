@@ -1,0 +1,1 @@
+SELECT CAST(x AS Variant(UInt64, String))

@@ -24164,14 +24164,19 @@ fn parse_variant_data_type() {
     dialects.one_statement_parses_to("SELECT CAST(x AS variant)", "SELECT CAST(x AS VARIANT)");
     dialects.verified_stmt("SELECT variant FROM t");
 
-    assert_eq!(
-        dialects
-            .parse_sql_statements("CREATE TABLE t (v VARIANT(10))")
-            .unwrap_err(),
-        ParserError::ParserError(
-            "Expected: ',' or ')' after column definition, found: (".to_string()
-        )
-    );
+    match dialects.verified_expr("CAST(x AS Variant(UInt64, String))") {
+        Expr::Cast { data_type, .. } => assert_eq!(
+            data_type,
+            DataType::Custom(
+                ObjectName::from(vec![Ident::new("Variant")]),
+                vec![
+                    TypeModifier::Identifier(Ident::new("UInt64")),
+                    TypeModifier::Identifier(Ident::new("String")),
+                ]
+            )
+        ),
+        expr => panic!("expected CAST, got {expr:?}"),
+    }
 }
 
 #[test]

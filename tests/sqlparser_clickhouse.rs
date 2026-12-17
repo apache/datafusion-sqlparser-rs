@@ -2486,3 +2486,10 @@ fn parse_unterminated_dollar_tag_spans() {
         ]
     );
 }
+
+#[test]
+fn parse_variant_type() {
+    clickhouse().verified_stmt("CREATE TABLE t (c Variant(UInt64, String)) ENGINE = Memory");
+    clickhouse().verified_stmt("CREATE TABLE t (c Array(Variant(UInt64, String))) ENGINE = Memory");
+    clickhouse().verified_stmt("SELECT CAST(x AS Variant(UInt64, String))");
+}

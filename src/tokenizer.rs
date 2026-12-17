@@ -52,7 +52,15 @@ use crate::keywords::{Keyword, ALL_KEYWORDS, ALL_KEYWORDS_INDEX};
 pub(crate) const OPERATOR_CHARS: &str = "+-*/<>=~!@%#^&|";
 
 /// SQL Token enumeration
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum Token {
@@ -465,7 +473,15 @@ fn keyword_lookup(word: &str, quote_style: Option<char>) -> Keyword {
 }
 
 /// A keyword (like SELECT) or an optionally quoted SQL identifier
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Word {
@@ -499,7 +515,15 @@ impl Word {
 }
 
 /// Represents whitespace in the input: spaces, newlines, tabs and comments.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum Whitespace {
@@ -741,7 +765,15 @@ pub type TokenWithLocation = TokenWithSpan;
 /// // same token but different locations are not equal
 /// assert_ne!(tok1, tok2);
 /// ```
-#[derive(Debug, Clone, Hash, Ord, PartialOrd, Eq, PartialEq)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    Hash,
+    waistline::Ord,
+    waistline::PartialOrd,
+    Eq,
+    waistline::PartialEq,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// A `Token` together with its `Span` (location in the source).
@@ -793,7 +825,7 @@ impl fmt::Display for TokenWithSpan {
 }
 
 /// An error reported by the tokenizer, with a human-readable `message` and a `location`.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(waistline::Debug, waistline::PartialEq, Eq)]
 pub struct TokenizerError {
     /// A descriptive error message.
     pub message: String,

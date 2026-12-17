@@ -5372,3 +5372,24 @@ fn test_index_constraint_multiple_index_options() {
         ParserError::ParserError("Expected: a data type name, found: 'lookup'".to_string())
     );
 }
+
+#[test]
+fn parse_drop_event() {
+    // https://dev.mysql.com/doc/refman/8.4/en/drop-event.html
+    match mysql_and_generic().verified_stmt("DROP EVENT IF EXISTS purge_old") {
+        Statement::DropEvent(DropEvent { if_exists, name }) => {
+            assert!(if_exists);
+            assert_eq!(name.to_string(), "purge_old");
+        }
+        other => panic!("expected DROP EVENT, got {other:?}"),
+    }
+    mysql_and_generic().verified_stmt("DROP EVENT db.e1");
+
+    // The event name is required.
+    mysql_and_generic()
+        .parse_sql_statements("DROP EVENT")
+        .unwrap_err();
+    mysql_and_generic()
+        .parse_sql_statements("DROP EVENT IF EXISTS")
+        .unwrap_err();
+}

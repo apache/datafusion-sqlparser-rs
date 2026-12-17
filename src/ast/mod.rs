@@ -82,8 +82,8 @@ pub use self::ddl::{
     CreatePolicy, CreatePolicyCommand, CreatePolicyType, CreateRule, CreateRuleAction,
     CreateRuleDoKind, CreateRuleEvent, CreateTable, CreateTextSearch, CreateTrigger,
     CreateUserMapping, CreateView, Deduplicate, DeferrableInitial, DetachPartitionMode, DistStyle,
-    DropBehavior, DropExtension, DropFunction, DropOperator, DropOperatorClass, DropOperatorFamily,
-    DropOperatorSignature, DropPolicy, DropRule, DropTrigger, ForValues,
+    DropBehavior, DropEvent, DropExtension, DropFunction, DropOperator, DropOperatorClass,
+    DropOperatorFamily, DropOperatorSignature, DropPolicy, DropRule, DropTrigger, ForValues,
     ForeignDataWrapperRoutineClause, FunctionReturnType, GeneratedAs, GeneratedExpressionMode,
     IdentityParameters, IdentityProperty, IdentityPropertyFormatKind, IdentityPropertyKind,
     IdentityPropertyOrder, IndexColumn, IndexOption, IndexType, KeyOrIndexDisplay, Msck,
@@ -4729,6 +4729,8 @@ pub enum Statement {
     CreateFunction(CreateFunction),
     /// CREATE TRIGGER statement. See struct [CreateTrigger] for details.
     CreateTrigger(CreateTrigger),
+    /// MySQL `DROP EVENT` statement. See struct [DropEvent] for details.
+    DropEvent(DropEvent),
     /// DROP TRIGGER statement. See struct [DropTrigger] for details.
     DropTrigger(DropTrigger),
     /// ```sql
@@ -5754,6 +5756,7 @@ impl fmt::Display for Statement {
             Statement::CreateFunction(create_function) => create_function.fmt(f),
             Statement::CreateDomain(create_domain) => create_domain.fmt(f),
             Statement::CreateTrigger(create_trigger) => create_trigger.fmt(f),
+            Statement::DropEvent(drop_event) => drop_event.fmt(f),
             Statement::DropTrigger(drop_trigger) => drop_trigger.fmt(f),
             Statement::CreateProcedure {
                 name,
@@ -13097,6 +13100,12 @@ impl From<CreateFunction> for Statement {
 impl From<CreateTrigger> for Statement {
     fn from(c: CreateTrigger) -> Self {
         Self::CreateTrigger(c)
+    }
+}
+
+impl From<DropEvent> for Statement {
+    fn from(d: DropEvent) -> Self {
+        Self::DropEvent(d)
     }
 }
 

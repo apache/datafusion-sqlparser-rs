@@ -1,0 +1,1 @@
+CREATE TABLE t (c Variant(UInt64, String, Array(Variant(UInt64, Int32)))) ENGINE = Memory

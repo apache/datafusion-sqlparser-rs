@@ -225,7 +225,15 @@ fn format_begin_atomic(f: &mut fmt::Formatter, statements: &[Statement]) -> fmt:
 }
 
 /// A item `T` enclosed in a pair of parentheses
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Parens<T> {
@@ -264,7 +272,7 @@ impl<T> DerefMut for Parens<T> {
 }
 
 /// An identifier, decomposed into its value or character data and the quote style.
-#[derive(Debug, Clone)]
+#[derive(waistline::Debug, waistline::Clone)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Ident {
     /// The value of the identifier without quotes.
@@ -435,7 +443,15 @@ impl VisitMut for Ident {
 }
 
 /// A name of a table, view, custom type, etc., possibly multi-part, i.e. db.schema.obj
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ObjectName(pub Vec<ObjectNamePart>);
@@ -459,7 +475,15 @@ impl fmt::Display for ObjectName {
 }
 
 /// A single part of an ObjectName
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum ObjectNamePart {
@@ -492,7 +516,15 @@ impl fmt::Display for ObjectNamePart {
 /// constructs identifiers.
 ///
 /// - [Snowflake](https://docs.snowflake.com/en/sql-reference/identifier-literal)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ObjectNamePartFunction {
@@ -511,7 +543,15 @@ impl fmt::Display for ObjectNamePartFunction {
 
 /// Represents an Array Expression, either
 /// `ARRAY[..]`, or `[..]`
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Array {
@@ -541,7 +581,15 @@ impl fmt::Display for Array {
 /// The parser does not validate the `<value>`, nor does it ensure
 /// that the `<leading_field>` units >= the units in `<last_field>`,
 /// so the user will have to reject intervals like `HOUR TO YEAR`.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Interval {
@@ -603,7 +651,15 @@ impl fmt::Display for Interval {
 /// A field definition within a struct
 ///
 /// [BigQuery]: https://cloud.google.com/bigquery/docs/reference/standard-sql/data-types#struct_type
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct StructField {
@@ -634,7 +690,15 @@ impl fmt::Display for StructField {
 /// A field definition within a union
 ///
 /// [DuckDB]: https://duckdb.org/docs/sql/data_types/union.html
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct UnionField {
@@ -653,7 +717,15 @@ impl fmt::Display for UnionField {
 /// A dictionary field within a dictionary.
 ///
 /// [DuckDB]: https://duckdb.org/docs/sql/data_types/struct#creating-structs
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct DictionaryField {
@@ -670,7 +742,15 @@ impl fmt::Display for DictionaryField {
 }
 
 /// Represents a Map expression.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Map {
@@ -687,7 +767,15 @@ impl Display for Map {
 /// A map field within a map.
 ///
 /// [DuckDB]: https://duckdb.org/docs/sql/data_types/map.html#creating-maps
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct MapEntry {
@@ -705,7 +793,15 @@ impl fmt::Display for MapEntry {
 
 /// Options for `CAST` / `TRY_CAST`
 /// BigQuery: <https://cloud.google.com/bigquery/docs/reference/standard-sql/format-elements#formatting_syntax>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum CastFormat {
@@ -716,7 +812,15 @@ pub enum CastFormat {
 }
 
 /// An element of a JSON path.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum JsonPathElem {
@@ -751,7 +855,15 @@ pub enum JsonPathElem {
 ///
 /// See <https://docs.snowflake.com/en/user-guide/querying-semistructured>.
 /// See <https://docs.databricks.com/en/sql/language-manual/sql-ref-json-path-expression.html>.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct JsonPath {
@@ -936,7 +1048,15 @@ pub enum ExtractSyntax {
 ///
 /// Other dialects either support `CEIL/FLOOR( <expr> [, <scale>])` format or just
 /// `CEIL/FLOOR(<expr>)`.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum CeilFloorKind {
@@ -948,7 +1068,15 @@ pub enum CeilFloorKind {
 
 /// A WHEN clause in a CASE expression containing both
 /// the condition and its corresponding result
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct CaseWhen {
@@ -970,7 +1098,15 @@ impl fmt::Display for CaseWhen {
 }
 
 /// The right-hand side of an `IN` predicate, see [`Expr::In`].
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum InTarget {
@@ -1026,7 +1162,15 @@ impl fmt::Display for InTarget {
 /// of the expression (not bitwise comparison). This means that `Expr` instances
 /// that are semantically equivalent but have different spans (locations in the
 /// source tree) will compare as equal.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(
     feature = "visitor",
@@ -1546,7 +1690,15 @@ impl Expr {
 }
 
 /// The contents inside the `[` and `]` in a subscript expression.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum Subscript {
@@ -1615,7 +1767,15 @@ impl fmt::Display for Subscript {
 
 /// An element of a [`Expr::CompoundFieldAccess`].
 /// It can be an expression or a subscript.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum AccessExpr {
@@ -1640,7 +1800,15 @@ impl fmt::Display for AccessExpr {
 }
 
 /// A lambda function.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct LambdaFunction {
@@ -1671,7 +1839,15 @@ impl fmt::Display for LambdaFunction {
 }
 
 /// A parameter to a lambda function, optionally with a data type.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct LambdaFunctionParameter {
@@ -1732,7 +1908,15 @@ pub enum LambdaSyntax {
 ///
 /// assert_eq!(one.into_iter().chain(many).collect::<Vec<_>>(), vec!["a", "a", "b"] );
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum OneOrManyWithParens<T> {
@@ -1769,12 +1953,12 @@ impl<'a, T> IntoIterator for &'a OneOrManyWithParens<T> {
 }
 
 /// Owned iterator implementation of `OneOrManyWithParens`
-#[derive(Debug, Clone)]
+#[derive(waistline::Debug, waistline::Clone)]
 pub struct OneOrManyWithParensIntoIter<T> {
     inner: OneOrManyWithParensIntoIterInner<T>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(waistline::Debug, waistline::Clone)]
 enum OneOrManyWithParensIntoIterInner<T> {
     One(core::iter::Once<T>),
     Many(<Vec<T> as IntoIterator>::IntoIter),
@@ -2423,7 +2607,15 @@ impl fmt::Display for Expr {
 /// - `WindowSpec(WindowSpec)`: An inline window specification, e.g.
 ///   `OVER (PARTITION BY ... ORDER BY ...)`.
 /// - `NamedWindow(Ident)`: A reference to a named window declared elsewhere.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum WindowType {
@@ -2449,7 +2641,15 @@ impl Display for WindowType {
 }
 
 /// A window specification (i.e. `OVER ([window_name] PARTITION BY .. ORDER BY .. etc.)`)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct WindowSpec {
@@ -2523,7 +2723,15 @@ impl fmt::Display for WindowSpec {
 ///
 /// Note: The parser does not validate the specified bounds; the caller should
 /// reject invalid bounds like `ROWS UNBOUNDED FOLLOWING` before execution.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct WindowFrame {
@@ -2600,7 +2808,15 @@ impl fmt::Display for NullTreatment {
 }
 
 /// Specifies [WindowFrame]'s `start_bound` and `end_bound`
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum WindowFrameBound {
@@ -2781,7 +2997,15 @@ impl fmt::Display for CommentObject {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Password specification variants used in user-related statements.
@@ -2808,7 +3032,15 @@ pub enum Password {
 ///
 /// [BigQuery](https://cloud.google.com/bigquery/docs/reference/standard-sql/procedural-language#case_search_expression)
 /// [Snowflake](https://docs.snowflake.com/en/sql-reference/snowflake-scripting/case)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct CaseStatement {
@@ -2881,7 +3113,15 @@ impl fmt::Display for CaseStatement {
 /// IF 1=1 SELECT 1 ELSE SELECT 2
 /// ```
 /// [MSSQL](https://learn.microsoft.com/en-us/sql/t-sql/language-elements/if-else-transact-sql?view=sql-server-ver16)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct IfStatement {
@@ -2933,7 +3173,15 @@ impl fmt::Display for IfStatement {
 /// ```
 ///
 /// [MsSql](https://learn.microsoft.com/en-us/sql/t-sql/language-elements/while-transact-sql)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct WhileStatement {
@@ -2973,7 +3221,15 @@ impl fmt::Display for WhileStatement {
 ///    FETCH NEXT FROM c1 INTO @var1, @var2;
 /// END
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ConditionalStatementBlock {
@@ -3022,7 +3278,15 @@ impl fmt::Display for ConditionalStatementBlock {
 }
 
 /// A list of statements in a [ConditionalStatementBlock].
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Statements used inside conditional blocks (`IF`, `WHEN`, `WHILE`).
@@ -3068,7 +3332,15 @@ impl fmt::Display for ConditionalStatements {
 ///     SELECT 2;
 /// END
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct BeginEndStatements {
@@ -3112,7 +3384,15 @@ impl fmt::Display for BeginEndStatements {
 ///
 /// [BigQuery](https://cloud.google.com/bigquery/docs/reference/standard-sql/procedural-language#raise)
 /// [Snowflake](https://docs.snowflake.com/en/sql-reference/snowflake-scripting/raise)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct RaiseStatement {
@@ -3134,7 +3414,15 @@ impl fmt::Display for RaiseStatement {
 }
 
 /// Represents the error value of a [RaiseStatement].
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum RaiseStatementValue {
@@ -3160,7 +3448,15 @@ impl fmt::Display for RaiseStatementValue {
 /// ```
 ///
 /// [MSSQL](https://learn.microsoft.com/en-us/sql/t-sql/language-elements/throw-transact-sql)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ThrowStatement {
@@ -3195,7 +3491,15 @@ impl fmt::Display for ThrowStatement {
 /// DECLARE variable_name := 42
 /// DECLARE variable_name DEFAULT 42
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum DeclareAssignment {
@@ -3327,7 +3631,15 @@ pub enum DeclareSeparator {
 /// [PostgreSQL]: https://www.postgresql.org/docs/current/sql-declare.html
 /// [Snowflake]: https://docs.snowflake.com/en/sql-reference/snowflake-scripting/declare
 /// [BigQuery]: https://cloud.google.com/bigquery/docs/reference/standard-sql/procedural-language#declare
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Declare {
@@ -3422,7 +3734,16 @@ impl fmt::Display for Declare {
 }
 
 /// Sql options of a `CREATE TABLE` statement.
-#[derive(Debug, Default, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    Default,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Options allowed within a `CREATE TABLE` statement.
@@ -3466,7 +3787,15 @@ impl fmt::Display for CreateTableOptions {
 /// ```sql
 /// [FROM] table
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum FromTable {
@@ -3489,7 +3818,15 @@ impl Display for FromTable {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Variants for the `SET` family of statements.
@@ -3687,7 +4024,15 @@ impl Display for Set {
 ///
 /// Snowflake: <https://docs.snowflake.com/en/sql-reference/snowflake-scripting/exception>
 /// BigQuery: <https://cloud.google.com/bigquery/docs/reference/standard-sql/procedural-language#beginexceptionend>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ExceptionWhen {
@@ -3720,7 +4065,15 @@ impl Display for ExceptionWhen {
 /// - Hive: `ANALYZE TABLE t [PARTITION (...)] COMPUTE STATISTICS [NOSCAN] [FOR COLUMNS [col1, ...]] [CACHE METADATA]`
 /// - PostgreSQL: `ANALYZE [VERBOSE] [t [(col1, ...)]]` See <https://www.postgresql.org/docs/current/sql-analyze.html>
 /// - General: `ANALYZE [TABLE] t`
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Analyze {
@@ -3780,7 +4133,15 @@ impl fmt::Display for Analyze {
 }
 
 /// A top-level statement (SELECT, INSERT, CREATE, etc.)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(
     feature = "visitor",
@@ -6811,7 +7172,15 @@ impl fmt::Display for Statement {
 /// The options form an unordered list, so they are stored in the order written.
 /// `AS` and `OWNED BY` are only accepted by `CREATE SEQUENCE`, not by an
 /// identity column.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum SequenceOptions {
@@ -6884,7 +7253,15 @@ impl fmt::Display for SequenceOptions {
 }
 
 /// Assignment for a `SET` statement (name [=|TO] value)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct SetAssignment {
@@ -6911,7 +7288,15 @@ impl fmt::Display for SetAssignment {
 /// Target of a `TRUNCATE TABLE` command
 ///
 /// Note this is its own struct because `visit_relation` requires an `ObjectName` (not a `Vec<ObjectName>`)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct TruncateTableTarget {
@@ -6948,7 +7333,15 @@ impl fmt::Display for TruncateTableTarget {
 /// A `LOCK` statement.
 ///
 /// See <https://www.postgresql.org/docs/current/sql-lock.html>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct Lock {
@@ -6976,7 +7369,15 @@ impl fmt::Display for Lock {
 /// Target of a `LOCK TABLE` command
 ///
 /// See <https://www.postgresql.org/docs/current/sql-lock.html>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct LockTableTarget {
@@ -7102,7 +7503,15 @@ impl Display for BeginTransactionKind {
 
 /// Can use to describe options in  create sequence or table column type identity
 /// [ MINVALUE minvalue | NO MINVALUE ] [ MAXVALUE maxvalue | NO MAXVALUE ]
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum MinMaxValue {
@@ -7114,7 +7523,15 @@ pub enum MinMaxValue {
     Some(Expr),
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 #[non_exhaustive]
@@ -7126,7 +7543,15 @@ pub enum OnInsert {
     OnConflict(OnConflict),
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Optional aliases for `INSERT` targets: row alias and optional column aliases.
@@ -7137,7 +7562,15 @@ pub struct InsertAliases {
     pub col_aliases: Option<Vec<Ident>>,
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Optional alias for an `INSERT` table; i.e. the table to be inserted into
@@ -7148,7 +7581,15 @@ pub struct TableAliasWithoutColumns {
     pub alias: Ident,
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// `ON CONFLICT` clause representation.
@@ -7158,7 +7599,15 @@ pub struct OnConflict {
     /// Action to take when a conflict occurs.
     pub action: OnConflictAction,
 }
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Target specification for an `ON CONFLICT` clause.
@@ -7178,7 +7627,15 @@ pub enum ConflictTarget {
     /// Target specified as a named constraint.
     OnConstraint(ObjectName),
 }
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Action to perform when an `ON CONFLICT` target is matched.
@@ -7189,7 +7646,15 @@ pub enum OnConflictAction {
     DoUpdate(DoUpdate),
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Details for `DO UPDATE` action of an `ON CONFLICT` clause.
@@ -7258,7 +7723,15 @@ impl fmt::Display for OnConflictAction {
 }
 
 /// Privileges granted in a GRANT statement or revoked in a REVOKE statement.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum Privileges {
@@ -7300,7 +7773,15 @@ impl fmt::Display for Privileges {
 }
 
 /// Specific direction for FETCH statement
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum FetchDirection {
@@ -7415,7 +7896,15 @@ impl fmt::Display for FetchPosition {
 }
 
 /// A privilege on a database object (table, sequence, etc.).
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum Action {
@@ -7857,7 +8346,15 @@ impl fmt::Display for ActionMonitorType {
 }
 
 /// The principal that receives the privileges
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Grantee {
@@ -7917,7 +8414,15 @@ pub enum GranteesType {
 }
 
 /// Users/roles designated in a GRANT/REVOKE
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum GranteeName {
@@ -7944,7 +8449,15 @@ impl fmt::Display for GranteeName {
 }
 
 /// Objects on which privileges are granted in a GRANT statement.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum GrantObjects {
@@ -8224,7 +8737,15 @@ impl fmt::Display for GrantObjects {
 /// A `DENY` statement
 ///
 /// [MsSql](https://learn.microsoft.com/en-us/sql/t-sql/statements/deny-transact-sql)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct DenyStatement {
@@ -8258,7 +8779,15 @@ impl fmt::Display for DenyStatement {
 }
 
 /// SQL assignment `foo = expr` as used in SQLUpdate
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Assignment {
@@ -8277,7 +8806,15 @@ impl fmt::Display for Assignment {
 /// Left-hand side of an assignment in an UPDATE statement,
 /// e.g. `foo` in `foo = 5` (ColumnName assignment) or
 /// `(a, b)` in `(a, b) = (1, 2)` (Tuple assignment).
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum AssignmentTarget {
@@ -8296,7 +8833,15 @@ impl fmt::Display for AssignmentTarget {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Expression forms allowed as a function argument.
@@ -8369,7 +8914,15 @@ impl fmt::Display for FunctionArgOperator {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Forms of function arguments (named, expression-named, or positional).
@@ -8439,7 +8992,15 @@ fn fmt_named_function_arg(
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Which cursor(s) to close.
@@ -8463,7 +9024,15 @@ impl fmt::Display for CloseCursor {
 }
 
 /// A Drop Domain statement
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct DropDomain {
@@ -8478,7 +9047,15 @@ pub struct DropDomain {
 /// A constant of form `<data_type> 'value'`.
 /// This can represent ANSI SQL `DATE`, `TIME`, and `TIMESTAMP` literals (such as `DATE '2020-01-01'`),
 /// as well as constants of other types (a non-standard PostgreSQL extension).
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct TypedString {
@@ -8523,7 +9100,15 @@ impl fmt::Display for TypedString {
 }
 
 /// A function call
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Function {
@@ -8633,7 +9218,15 @@ impl fmt::Display for Function {
 /// ```
 ///
 /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct KeepClause {
@@ -8675,7 +9268,15 @@ impl fmt::Display for KeepRank {
 }
 
 /// The arguments passed to a function call.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum FunctionArguments {
@@ -8701,7 +9302,15 @@ impl fmt::Display for FunctionArguments {
 }
 
 /// This represents everything inside the parentheses when calling a function.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct FunctionArgumentList {
@@ -8729,7 +9338,15 @@ impl fmt::Display for FunctionArgumentList {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Clauses that can appear inside a function argument list.
@@ -8808,7 +9425,15 @@ impl fmt::Display for FunctionArgumentClause {
 }
 
 /// A method call
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Method {
@@ -8982,7 +9607,15 @@ impl fmt::Display for FileFormat {
 }
 
 /// The `ON OVERFLOW` clause of a LISTAGG invocation
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum ListAggOnOverflow {
@@ -9020,7 +9653,15 @@ impl fmt::Display for ListAggOnOverflow {
 }
 
 /// The `HAVING` clause in a call to `ANY_VALUE` on BigQuery.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct HavingBound(pub HavingBoundKind, pub Expr);
@@ -9138,7 +9779,15 @@ impl fmt::Display for KillType {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Distribution style options for Hive tables.
@@ -9161,7 +9810,15 @@ pub enum HiveDistributionStyle {
     NONE,
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Row format specification for Hive tables (SERDE or DELIMITED).
@@ -9178,7 +9835,15 @@ pub enum HiveRowFormat {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Format specification for `LOAD DATA` Hive operations.
@@ -9189,7 +9854,15 @@ pub struct HiveLoadDataFormat {
     pub input_format: Expr,
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// A single row delimiter specification for Hive `ROW FORMAT`.
@@ -9285,7 +9958,15 @@ impl fmt::Display for DescribeAlias {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Hive input/output format specification used in `CREATE TABLE`.
@@ -9313,7 +9994,16 @@ pub enum HiveIOFormat {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash, Default)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+    Default,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Hive table format and storage-related options.
@@ -9328,7 +10018,15 @@ pub struct HiveFormat {
     pub location: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// A clustered index column specification.
@@ -9350,7 +10048,15 @@ impl fmt::Display for ClusteredIndex {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Clustered options used for `CREATE TABLE` clustered/indexed storage.
@@ -9394,7 +10100,15 @@ pub enum PartitionRangeDirection {
     Right,
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// SQL option syntax used in table and server definitions.
@@ -9516,7 +10230,15 @@ pub enum StorageType {
     Memory,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    Eq,
+    Hash,
+    waistline::PartialOrd,
+    waistline::Ord,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// MySql TableSpace option
@@ -9528,7 +10250,15 @@ pub struct TablespaceOption {
     pub storage: Option<StorageType>,
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// A key/value identifier pair used for secret or key-based options.
@@ -9548,7 +10278,15 @@ impl fmt::Display for SecretOption {
 /// A `CREATE SERVER` statement.
 ///
 /// [PostgreSQL Documentation](https://www.postgresql.org/docs/current/sql-createserver.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct CreateServerStatement {
@@ -9602,7 +10340,15 @@ impl fmt::Display for CreateServerStatement {
 }
 
 /// A key/value entry in a Postgres `OPTIONS ( ... )` clause.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct CreateServerOption {
@@ -9618,7 +10364,15 @@ impl fmt::Display for CreateServerOption {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Options supported by DuckDB for `ATTACH DATABASE`.
@@ -9752,7 +10506,15 @@ impl fmt::Display for TransactionModifier {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Filter forms usable in SHOW statements.
@@ -9861,7 +10623,15 @@ impl fmt::Display for crate::ast::MysqlInsertPriority {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Source for the `COPY` command: a table or a query.
@@ -9878,7 +10648,15 @@ pub enum CopySource {
     Query(Box<Query>),
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Target for the `COPY` command: STDIN, STDOUT, a file, or a program.
@@ -9915,7 +10693,15 @@ impl fmt::Display for CopyTarget {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// The inline payload of a `COPY ... FROM STDIN` statement, captured
@@ -9945,7 +10731,15 @@ pub enum OnCommit {
 /// An option in `COPY` statement.
 ///
 /// <https://www.postgresql.org/docs/14/sql-copy.html>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum CopyOption {
@@ -10000,7 +10794,15 @@ impl fmt::Display for CopyOption {
 ///
 /// [PostgreSQL](https://www.postgresql.org/docs/8.4/sql-copy.html)
 /// [Redshift](https://docs.aws.amazon.com/redshift/latest/dg/r_COPY-alphabetical-parm-list.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum CopyLegacyOption {
@@ -10206,7 +11008,15 @@ impl fmt::Display for CopyLegacyOption {
 /// ```sql
 /// SIZE \[ MB | GB \]
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct FileSize {
@@ -10251,7 +11061,15 @@ impl fmt::Display for FileSizeUnit {
 /// ```sql
 /// PARTITION BY ( column_name [, ... ] ) [ INCLUDE ]
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct UnloadPartitionBy {
@@ -10275,7 +11093,15 @@ impl fmt::Display for UnloadPartitionBy {
 /// An `IAM_ROLE` option in the AWS ecosystem
 ///
 /// [Redshift COPY](https://docs.aws.amazon.com/redshift/latest/dg/copy-parameters-authorization.html#copy-iam-role)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum IamRoleKind {
@@ -10297,7 +11123,15 @@ impl fmt::Display for IamRoleKind {
 /// A `CSV` option in `COPY` statement before PostgreSQL version 9.0.
 ///
 /// <https://www.postgresql.org/docs/8.4/sql-copy.html>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum CopyLegacyCsvOption {
@@ -10476,7 +11310,15 @@ impl fmt::Display for DropFunctionOption {
 }
 
 /// Generic function description for DROP FUNCTION and CREATE TRIGGER.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct FunctionDesc {
@@ -10497,7 +11339,15 @@ impl fmt::Display for FunctionDesc {
 }
 
 /// Function argument in CREATE OR DROP FUNCTION.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct OperateFunctionArg {
@@ -10623,7 +11473,15 @@ impl fmt::Display for FunctionSecurity {
 /// Value for a SET configuration parameter in a CREATE FUNCTION statement.
 ///
 /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-createfunction.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum FunctionSetValue {
@@ -10638,7 +11496,15 @@ pub enum FunctionSetValue {
 /// A SET configuration_parameter clause in a CREATE FUNCTION statement.
 ///
 /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-createfunction.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct FunctionDefinitionSetParam {
@@ -10746,7 +11612,15 @@ impl fmt::Display for FunctionDeterminismSpecifier {
 /// [BigQuery]: https://cloud.google.com/bigquery/docs/reference/standard-sql/data-definition-language#syntax_11
 /// [PostgreSQL]: https://www.postgresql.org/docs/15/sql-createfunction.html
 /// [MsSql]: https://learn.microsoft.com/en-us/sql/t-sql/statements/create-function-transact-sql
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum CreateFunctionBody {
@@ -10845,7 +11719,15 @@ pub enum CreateFunctionBody {
 }
 
 /// Body of a `CREATE PROCEDURE` statement.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum CreateProcedureBody {
@@ -10866,7 +11748,15 @@ pub enum CreateProcedureBody {
     BeginAtomic(BeginEndStatements),
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// `USING` clause options for `CREATE FUNCTION` (e.g., JAR, FILE, ARCHIVE).
@@ -10894,7 +11784,15 @@ impl fmt::Display for CreateFunctionUsing {
 ///
 /// See [Create Macro - DuckDB](https://duckdb.org/docs/sql/statements/create_macro)
 /// for more details
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct MacroArg {
@@ -10924,7 +11822,15 @@ impl fmt::Display for MacroArg {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Definition for a DuckDB macro: either an expression or a table-producing query.
@@ -10948,7 +11854,15 @@ impl fmt::Display for MacroDefinition {
 /// Schema possible naming variants ([1]).
 ///
 /// [1]: https://jakewheat.github.io/sql-overview/sql-2016-foundation-grammar.html#schema-definition
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum SchemaName {
@@ -11015,7 +11929,15 @@ impl fmt::Display for SearchModifier {
 }
 
 /// Represents a `LOCK TABLE` clause with optional alias and lock type.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct LockTable {
@@ -11044,7 +11966,15 @@ impl fmt::Display for LockTable {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// The type of lock used in `LOCK TABLE` statements.
@@ -11082,7 +12012,15 @@ impl fmt::Display for LockTableType {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Hive-specific `SET LOCATION` helper used in some `LOAD DATA` statements.
@@ -11103,7 +12041,15 @@ impl fmt::Display for HiveSetLocation {
 }
 
 /// MySQL `ALTER TABLE` only  [FIRST | AFTER column_name]
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// MySQL `ALTER TABLE` column position specifier: `FIRST` or `AFTER <column>`.
@@ -11170,7 +12116,15 @@ impl Display for CreateViewSecurity {
 /// [MySQL] `CREATE VIEW` additional parameters
 ///
 /// [MySQL]: https://dev.mysql.com/doc/refman/9.1/en/create-view.html
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct CreateViewParams {
@@ -11202,7 +12156,15 @@ impl Display for CreateViewParams {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Key/Value, where the value is a (optionally named) list of identifiers
@@ -11225,7 +12187,15 @@ pub struct NamedParenthesizedList {
 ///
 /// <https://docs.snowflake.com/en/sql-reference/sql/create-table>
 /// <https://docs.snowflake.com/en/user-guide/security-row-intro>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct RowAccessPolicy {
@@ -11256,7 +12226,15 @@ impl Display for RowAccessPolicy {
 /// Snowflake `[ WITH ] STORAGE LIFECYCLE POLICY <policy_name> ON ( <col_name> [ , ... ] )`
 ///
 /// <https://docs.snowflake.com/en/sql-reference/sql/create-table>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct StorageLifecyclePolicy {
@@ -11280,7 +12258,15 @@ impl Display for StorageLifecyclePolicy {
 /// Snowflake `WITH TAG ( tag_name = '<tag_value>', ...)`
 ///
 /// <https://docs.snowflake.com/en/sql-reference/sql/create-table>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Tag {
@@ -11306,7 +12292,15 @@ impl Display for Tag {
 /// Snowflake `WITH CONTACT ( purpose = contact [ , purpose = contact ...] )`
 ///
 /// <https://docs.snowflake.com/en/sql-reference/sql/create-database>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ContactEntry {
@@ -11323,7 +12317,15 @@ impl Display for ContactEntry {
 }
 
 /// Helper to indicate if a comment includes the `=` in the display form
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum CommentDef {
@@ -11356,7 +12358,15 @@ impl Display for CommentDef {
 /// let items = WrappedCollection::NoWrapping(vec!["one", "two", "three"]);
 /// assert_eq!("one, two, three", items.to_string());
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum WrappedCollection<T> {
@@ -11405,7 +12415,15 @@ where
 ///
 /// VACUUM (VERBOSE, ANALYZE ON, PARALLEL 10) my_table;
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct UtilityOption {
@@ -11428,7 +12446,15 @@ impl Display for UtilityOption {
 /// Represents the different options available for `SHOW`
 /// statements to filter the results. Example from Snowflake:
 /// <https://docs.snowflake.com/en/sql-reference/sql/show-tables>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ShowStatementOptions {
@@ -11479,7 +12505,15 @@ impl Display for ShowStatementOptions {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Where a `SHOW` filter appears relative to the main clause.
@@ -11519,7 +12553,15 @@ impl fmt::Display for ShowStatementInParentType {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Represents a `SHOW ... IN` clause with optional parent qualifier and name.
@@ -11547,7 +12589,15 @@ impl fmt::Display for ShowStatementIn {
 }
 
 /// A Show Charset statement
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ShowCharset {
@@ -11573,7 +12623,15 @@ impl fmt::Display for ShowCharset {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Options for a `SHOW OBJECTS` statement.
@@ -11618,7 +12676,15 @@ impl Display for JsonNullClause {
 /// ```sql
 /// JSON_OBJECT('a': 1 RETURNING jsonb)
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct JsonReturningClause {
@@ -11633,7 +12699,15 @@ impl Display for JsonReturningClause {
 }
 
 /// rename object definition
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct RenameTable {
@@ -11651,7 +12725,15 @@ impl fmt::Display for RenameTable {
 }
 
 /// Represents the referenced table in an `INSERT INTO` statement
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum TableObject {
@@ -11692,7 +12774,15 @@ impl fmt::Display for TableObject {
 }
 
 /// Represents a SET SESSION AUTHORIZATION statement
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct SetSessionAuthorizationParam {
@@ -11709,7 +12799,15 @@ impl fmt::Display for SetSessionAuthorizationParam {
 }
 
 /// Represents the parameter kind for SET SESSION AUTHORIZATION
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum SetSessionAuthorizationParamKind {
@@ -11729,7 +12827,15 @@ impl fmt::Display for SetSessionAuthorizationParamKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Kind of session parameter being set by `SET SESSION`.
@@ -11755,7 +12861,15 @@ impl fmt::Display for SetSessionParamKind {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Generic `SET SESSION` parameter represented as name(s) and value.
@@ -11772,7 +12886,15 @@ impl fmt::Display for SetSessionParamGeneric {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// `IDENTITY_INSERT` session parameter for a specific object.
@@ -11789,7 +12911,15 @@ impl fmt::Display for SetSessionParamIdentityInsert {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Offsets-related session parameter with keywords and a value.
@@ -11811,7 +12941,15 @@ impl fmt::Display for SetSessionParamOffsets {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Statistics-related session parameter specifying topic and value.
@@ -11937,7 +13075,15 @@ pub enum CopyIntoSnowflakeKind {
     Location,
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// `PRINT` statement for producing debug/output messages.
@@ -11977,7 +13123,15 @@ impl fmt::Display for WaitForType {
 /// MSSQL `WAITFOR` statement.
 ///
 /// See: <https://learn.microsoft.com/en-us/sql/t-sql/language-elements/waitfor-transact-sql>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct WaitForStatement {
@@ -12000,7 +13154,15 @@ impl fmt::Display for WaitForStatement {
 /// ```
 ///
 /// See <https://www.postgresql.org/docs/current/sql-do.html>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct DoStatement {
@@ -12015,7 +13177,15 @@ impl fmt::Display for DoStatement {
 }
 
 /// An item of a [`DoStatement`].
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum DoOption {
@@ -12041,7 +13211,15 @@ impl fmt::Display for DoOption {
 ///
 /// [MsSql triggers](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-trigger-transact-sql)
 /// [MsSql functions](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-function-transact-sql)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ReturnStatement {
@@ -12059,7 +13237,15 @@ impl fmt::Display for ReturnStatement {
 }
 
 /// Variants of a `RETURN` statement
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum ReturnStatementValue {
@@ -12068,7 +13254,15 @@ pub enum ReturnStatementValue {
 }
 
 /// Represents an `OPEN` statement.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct OpenStatement {
@@ -12111,7 +13305,15 @@ impl fmt::Display for NullInclusion {
 /// <value> MEMBER OF(<array>)
 /// ```
 /// [MySQL](https://dev.mysql.com/doc/refman/8.4/en/json-search-functions.html#operator_member-of)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct MemberOf {
@@ -12127,7 +13329,15 @@ impl fmt::Display for MemberOf {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Represents an `EXPORT DATA` statement.
@@ -12167,7 +13377,15 @@ impl fmt::Display for ExportData {
 /// ```
 ///
 /// [Snowflake](https://docs.snowflake.com/en/sql-reference/sql/create-user)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct CreateUser {
@@ -12216,7 +13434,15 @@ impl fmt::Display for CreateUser {
 /// Snowflake-specific statement to create a virtual warehouse.
 ///
 /// See <https://docs.snowflake.com/en/sql-reference/sql/create-warehouse>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct CreateWarehouse {
@@ -12259,7 +13485,15 @@ impl fmt::Display for CreateWarehouse {
 /// ```sql
 /// ALTER USER <role_specification> [ WITH ] option [ ... ]
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct AlterUser {
@@ -12307,7 +13541,15 @@ pub struct AlterUser {
 /// ```sql
 /// ALTER USER [ IF EXISTS ] [ <name> ] ADD DELEGATED AUTHORIZATION OF ROLE <role_name> TO SECURITY INTEGRATION <integration_name>
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct AlterUserAddRoleDelegation {
@@ -12320,7 +13562,15 @@ pub struct AlterUserAddRoleDelegation {
 /// ```sql
 /// ALTER USER [ IF EXISTS ] [ <name> ] REMOVE DELEGATED { AUTHORIZATION OF ROLE <role_name> | AUTHORIZATIONS } FROM SECURITY INTEGRATION <integration_name>
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct AlterUserRemoveRoleDelegation {
@@ -12333,7 +13583,15 @@ pub struct AlterUserRemoveRoleDelegation {
 /// ```sql
 /// ADD MFA METHOD OTP [ COUNT = number ]
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct AlterUserAddMfaMethodOtp {
@@ -12344,7 +13602,15 @@ pub struct AlterUserAddMfaMethodOtp {
 /// ```sql
 /// ALTER USER [ IF EXISTS ] [ <name> ] MODIFY MFA METHOD <mfa_method> SET COMMENT = '<string>'
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct AlterUserModifyMfaMethod {
@@ -12380,7 +13646,15 @@ impl fmt::Display for MfaMethodKind {
 /// ```sql
 /// ALTER USER [ IF EXISTS ] [ <name> ] SET { AUTHENTICATION | PASSWORD | SESSION } POLICY <policy_name>
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct AlterUserSetPolicy {
@@ -12503,7 +13777,15 @@ impl fmt::Display for AlterUser {
 /// ```sql
 /// ALTER USER <role_specification> [ WITH ] PASSWORD { 'password' | NULL }``
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct AlterUserPassword {
@@ -12531,7 +13813,15 @@ impl Display for AlterUserPassword {
 /// '''sql
 /// CREATE TABLE new LIKE old ...
 /// '''
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum CreateTableLikeKind {
@@ -12568,7 +13858,15 @@ impl fmt::Display for CreateTableLikeDefaults {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Represents the `LIKE` clause of a `CREATE TABLE` statement.
@@ -12642,7 +13940,15 @@ impl fmt::Display for InitializeKind {
 /// VACUUM [ FULL | SORT ONLY | DELETE ONLY | REINDEX | RECLUSTER ] [ \[ table_name \] [ TO threshold PERCENT ] \[ BOOST \] ]
 /// '''
 /// [Redshift](https://docs.aws.amazon.com/redshift/latest/dg/r_VACUUM_command.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct VacuumStatement {
@@ -12689,7 +13995,15 @@ impl fmt::Display for VacuumStatement {
 }
 
 /// Variants of the RESET statement
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum Reset {
@@ -12707,7 +14021,15 @@ pub enum Reset {
 /// ```sql
 /// RESET { ALL | SESSION AUTHORIZATION | <configuration_parameter> }
 /// ```
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ResetStatement {
@@ -12718,7 +14040,15 @@ pub struct ResetStatement {
 /// `REFRESH MATERIALIZED VIEW [ CONCURRENTLY ] name [ WITH [ NO ] DATA ]`
 ///
 /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-refreshmaterializedview.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct RefreshMaterializedView {
@@ -12751,7 +14081,15 @@ impl fmt::Display for RefreshMaterializedView {
 /// the corresponding statements.
 ///
 /// See [Select::optimizer_hints]
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct OptimizerHint {
@@ -12772,7 +14110,15 @@ pub struct OptimizerHint {
 }
 
 /// The commentary style of an [optimizer hint](OptimizerHint)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum OptimizerHintStyle {

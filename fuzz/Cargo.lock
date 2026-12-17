@@ -870,6 +870,7 @@ dependencies = [
  "log",
  "recursive",
  "sqlparser_derive",
+ "waistline",
 ]
 
 [[package]]
@@ -1043,6 +1044,17 @@ name = "vcpkg"
 version = "0.2.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
+
+[[package]]
+name = "waistline"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c8f4583334eaab4544e29dd05234de5db2417c53a30930cc4933a35ba67c5423"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
 
 [[package]]
 name = "wasi"

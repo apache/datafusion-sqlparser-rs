@@ -24154,6 +24154,27 @@ fn parse_quantified_comparison_with_arbitrary_operator() {
 }
 
 #[test]
+fn parse_variant_data_type() {
+    let dialects = all_dialects();
+    match dialects.verified_expr("CAST(x AS VARIANT)") {
+        Expr::Cast { data_type, .. } => assert_eq!(data_type, DataType::Variant),
+        expr => panic!("expected CAST, got {expr:?}"),
+    }
+    dialects.verified_stmt("CREATE TABLE t (v VARIANT)");
+    dialects.one_statement_parses_to("SELECT CAST(x AS variant)", "SELECT CAST(x AS VARIANT)");
+    dialects.verified_stmt("SELECT variant FROM t");
+
+    assert_eq!(
+        dialects
+            .parse_sql_statements("CREATE TABLE t (v VARIANT(10))")
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Expected: ',' or ')' after column definition, found: (".to_string()
+        )
+    );
+}
+
+#[test]
 #[cfg(feature = "recursive-protection")]
 fn nested_derived_tables_do_not_overflow_the_stack() {
     let sql = (0..6).fold("SELECT a FROM t".to_owned(), |inner, _| {

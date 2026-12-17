@@ -444,6 +444,13 @@ pub enum DataType {
     JSON,
     /// Binary JSON type.
     JSONB,
+    /// Semi-structured `VARIANT` type in [Snowflake], [Databricks], [Spark] and [DuckDB].
+    ///
+    /// [Snowflake]: https://docs.snowflake.com/en/sql-reference/data-types-semistructured#variant
+    /// [Databricks]: https://docs.databricks.com/aws/en/sql/language-manual/data-types/variant-type
+    /// [Spark]: https://spark.apache.org/docs/latest/sql-ref-datatypes.html
+    /// [DuckDB]: https://duckdb.org/docs/current/sql/data_types/variant
+    Variant,
     /// Regclass used in [PostgreSQL] serial.
     ///
     /// [PostgreSQL]: https://www.postgresql.org/docs/current/datatype.html
@@ -772,6 +779,7 @@ impl fmt::Display for DataType {
             }
             DataType::JSON => write!(f, "JSON"),
             DataType::JSONB => write!(f, "JSONB"),
+            DataType::Variant => write!(f, "VARIANT"),
             DataType::Regclass => write!(f, "REGCLASS"),
             DataType::Text => write!(f, "TEXT"),
             DataType::TinyText => write!(f, "TINYTEXT"),

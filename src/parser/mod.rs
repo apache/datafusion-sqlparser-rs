@@ -965,9 +965,15 @@ impl<'a> Parser<'a> {
 
         self.expect_keyword_is(Keyword::ON)?;
         let token = self.next_token();
+        let mut arguments = None;
         let mut parent_name = None;
 
         let (object_type, object_name) = match token.token {
+            Token::Word(w) if w.keyword == Keyword::AGGREGATE => {
+                let AggregateSignature { name, args } = self.parse_alter_aggregate_signature()?;
+                arguments = Some(CommentArguments::Aggregate(args));
+                (CommentObject::Aggregate, name)
+            }
             Token::Word(w) if w.keyword == Keyword::COLLATION => {
                 (CommentObject::Collation, self.parse_object_name(false)?)
             }
@@ -1003,7 +1009,9 @@ impl<'a> Parser<'a> {
                 (CommentObject::ForeignTable, self.parse_object_name(false)?)
             }
             Token::Word(w) if w.keyword == Keyword::FUNCTION => {
-                (CommentObject::Function, self.parse_object_name(false)?)
+                let FunctionDesc { name, args } = self.parse_function_desc()?;
+                arguments = args.map(CommentArguments::Function);
+                (CommentObject::Function, name)
             }
             Token::Word(w) if w.keyword == Keyword::INDEX => {
                 (CommentObject::Index, self.parse_object_name(false)?)
@@ -1015,11 +1023,28 @@ impl<'a> Parser<'a> {
                     self.parse_object_name(false)?,
                 )
             }
+            Token::Word(w) if w.keyword == Keyword::POLICY => {
+                let (name, table_name) = self.parse_comment_table_member()?;
+                parent_name = Some(table_name);
+                (CommentObject::Policy, name)
+            }
             Token::Word(w) if w.keyword == Keyword::PROCEDURE => {
-                (CommentObject::Procedure, self.parse_object_name(false)?)
+                let FunctionDesc { name, args } = self.parse_function_desc()?;
+                arguments = args.map(CommentArguments::Function);
+                (CommentObject::Procedure, name)
             }
             Token::Word(w) if w.keyword == Keyword::ROLE => {
                 (CommentObject::Role, self.parse_object_name(false)?)
+            }
+            Token::Word(w) if w.keyword == Keyword::ROUTINE => {
+                let FunctionDesc { name, args } = self.parse_function_desc()?;
+                arguments = args.map(CommentArguments::Function);
+                (CommentObject::Routine, name)
+            }
+            Token::Word(w) if w.keyword == Keyword::RULE => {
+                let (name, table_name) = self.parse_comment_table_member()?;
+                parent_name = Some(table_name);
+                (CommentObject::Rule, name)
             }
             Token::Word(w) if w.keyword == Keyword::SCHEMA => {
                 (CommentObject::Schema, self.parse_object_name(false)?)
@@ -1029,6 +1054,11 @@ impl<'a> Parser<'a> {
             }
             Token::Word(w) if w.keyword == Keyword::TABLE => {
                 (CommentObject::Table, self.parse_object_name(false)?)
+            }
+            Token::Word(w) if w.keyword == Keyword::TRIGGER => {
+                let (name, table_name) = self.parse_comment_table_member()?;
+                parent_name = Some(table_name);
+                (CommentObject::Trigger, name)
             }
             Token::Word(w) if w.keyword == Keyword::TYPE => {
                 (CommentObject::Type, self.parse_object_name(false)?)
@@ -1051,10 +1081,18 @@ impl<'a> Parser<'a> {
         Ok(Statement::Comment {
             object_type,
             object_name,
+            arguments,
             parent_name,
             comment,
             if_exists,
         })
+    }
+
+    /// Parses `name ON table` after `COMMENT ON TRIGGER`, `POLICY` or `RULE`.
+    fn parse_comment_table_member(&mut self) -> Result<(ObjectName, ObjectName), ParserError> {
+        let name = ObjectName::from(vec![self.parse_identifier()?]);
+        self.expect_keyword_is(Keyword::ON)?;
+        Ok((name, self.parse_object_name(false)?))
     }
 
     /// Parse `FLUSH` statement.

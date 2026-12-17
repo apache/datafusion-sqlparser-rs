@@ -390,7 +390,8 @@ pub fn table(name: impl Into<String>) -> TableFactor {
         with_ordinality: false,
         json_path: None,
         sample: None,
-        index_hints: vec![],
+        index_directives: vec![],
+        inheritance: None,
     }
 }
 
@@ -405,7 +406,8 @@ pub fn table_from_name(name: ObjectName) -> TableFactor {
         with_ordinality: false,
         json_path: None,
         sample: None,
-        index_hints: vec![],
+        index_directives: vec![],
+        inheritance: None,
     }
 }
 
@@ -424,7 +426,8 @@ pub fn table_with_alias(
         with_ordinality: false,
         json_path: None,
         sample: None,
-        index_hints: vec![],
+        index_directives: vec![],
+        inheritance: None,
     }
 }
 
@@ -453,6 +456,7 @@ pub fn call(function: &str, args: impl IntoIterator<Item = Expr>) -> Expr {
         null_treatment: None,
         over: None,
         within_group: vec![],
+        keep: None,
     })
 }
 

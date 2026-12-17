@@ -1,5 +1,7 @@
 # Extensible SQL Lexer and Parser for Rust Agents Guidelines
 
+This project follows the [DataFusion AI Policy](https://datafusion.apache.org/contributor-guide/ai-policy.html).
+
 ## General Agent Workflow
 1. You will write unit tests to ensure your code change is working as expected.
 2. You will run the commands in the Pre Commit Checks section below to ensure your change is ready for a pull request.
@@ -21,6 +23,7 @@
 - Cover both positive and negative cases: valid input parses and round-trips, invalid input fails with the expected error.
 - Cover every dialect the syntax is relevant to, e.g. via `all_dialects_where(...)`.
 - When adding new syntax, run the fuzzer to check for panics (see `docs/fuzzing.md`).
+- When fixing a bug, add one seed file to `fuzz/fuzz_seeds/`, as small as still triggers the original path. Name it `<dialect>_<issue>_<topic>.sql`. For a fix with no issue, use the PR number.
 - When testing a multi-line SQL statement, use a raw string literal, i.e. `r#"..."#` to preserve formatting.
 - The parser builds an abstract syntax tree (AST) from the SQL statement and has functionality to display the tree as SQL. Use the following template for simple unit tests where you expect the SQL created from the AST to be the same as the input SQL:
 ```rust
@@ -56,5 +59,7 @@ cargo clippy --all-targets --all-features -- -D warnings
 8. Disclose AI assistance in the description.
 
 ## Code Review Guidelines
-1. An agent SHALL NOT do or post reviews, review comments, or replies to review comments.
-2. Address reviewer feedback on your open PRs before opening new ones.
+1. An agent SHALL NOT post reviews, review comments, or replies until a human reviewer has read and verified them and approved posting.
+2. The human reviewer is responsible for every point in the review and must be able to defend it.
+3. Disclose AI assistance in the review.
+4. Address reviewer feedback on your open PRs before opening new ones.

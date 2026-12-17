@@ -28,25 +28,26 @@ use sqlparser::test_utils::{expr_from_projection, only};
 #[test]
 fn test_method_overrides() {
     derive_dialect!(EnhancedGenericDialect, GenericDialect, overrides = {
-        supports_order_by_all = true,
+        supports_bang_not_operator = true,
         supports_triple_quoted_string = true,
     });
     let dialect = EnhancedGenericDialect::new();
 
     // Overridden methods
-    assert!(dialect.supports_order_by_all());
+    assert!(dialect.supports_bang_not_operator());
     assert!(dialect.supports_triple_quoted_string());
 
     // Non-overridden retains base behavior
     assert!(!dialect.supports_factorial_operator());
 
     // Parsing works with the overrides
-    let result = Parser::new(&dialect)
-        .try_with_sql("SELECT '''value''' FROM t ORDER BY ALL")
+    let statements = Parser::new(&dialect)
+        .try_with_sql("SELECT !a, '''value''' FROM t")
         .unwrap()
-        .parse_statements();
-
-    assert!(result.is_ok());
+        .parse_statements()
+        .unwrap();
+    assert_eq!(statements.len(), 1);
+    assert_eq!(statements[0].to_string(), "SELECT !a, '''value''' FROM t");
 }
 
 #[test]
@@ -56,12 +57,12 @@ fn test_preserve_type_id() {
         PreservedTypeDialect,
         GenericDialect,
         preserve_type_id = true,
-        overrides = { supports_order_by_all = true }
+        overrides = { supports_bang_not_operator = true }
     );
     let dialect = PreservedTypeDialect::new();
     let d: &dyn Dialect = &dialect;
 
-    assert!(dialect.supports_order_by_all());
+    assert!(dialect.supports_bang_not_operator());
     assert!(d.is::<GenericDialect>());
 }
 
@@ -189,4 +190,30 @@ fn test_lambda_keyword_syntax_with_json_arrow_operator() {
         panic!("expected `->` to stay a binary operator");
     };
     assert_eq!(&BinaryOperator::Arrow, op);
+}
+
+#[test]
+fn test_literal_leading_char_expression_override() {
+    derive_dialect!(LiteralExpressionDialect, GenericDialect, overrides = {
+        is_identifier_start = '_' == ch || ch.is_ascii_alphabetic(),
+    });
+    let dialect = LiteralExpressionDialect::new();
+
+    assert!(dialect.is_identifier_start('_'));
+    assert!(dialect.is_identifier_start('a'));
+    assert!(!dialect.is_identifier_start('1'));
+}
+
+#[test]
+fn test_literal_leading_bool_expression_override() {
+    derive_dialect!(LiteralExpressionDialect, GenericDialect, overrides = {
+        ordered_bind_placeholder_style =
+            true.then_some(sqlparser::dialect::BindPlaceholderStyle::DollarNumbered),
+    });
+    let dialect = LiteralExpressionDialect::new();
+
+    assert_eq!(
+        dialect.ordered_bind_placeholder_style(),
+        Some(sqlparser::dialect::BindPlaceholderStyle::DollarNumbered)
+    );
 }

@@ -93,7 +93,8 @@ pub use self::ddl::{
     SqliteTableOptions, TagsColumnOption, TextSearchObjectType, TriggerObjectKind, Truncate,
     UserDefinedTypeCompositeAttributeDef, UserDefinedTypeInternalLength,
     UserDefinedTypeRangeOption, UserDefinedTypeRepresentation, UserDefinedTypeSqlDefinitionOption,
-    UserDefinedTypeStorage, UserMappingUser, ViewColumnDef, VirtualTableModuleArgument, WithData,
+    UserDefinedTypeStorage, UserMappingUser, ViewCheckOption, ViewColumnDef,
+    VirtualTableModuleArgument, WithData,
 };
 pub use self::dml::{
     Delete, Insert, InsertOverriding, Merge, MergeAction, MergeClause, MergeClauseKind,
@@ -855,6 +856,37 @@ impl fmt::Display for IsNotNullSyntax {
     }
 }
 
+/// The operator of an [`Expr::Like`] pattern match.
+///
+/// Oracle's `LIKEC`, `LIKE2` and `LIKE4` take the same operands as `LIKE`
+/// but count characters differently.
+///
+/// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Pattern-matching-Conditions.html)
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum LikeKind {
+    /// `LIKE`, using characters as defined by the input character set
+    Like,
+    /// `LIKEC`, using Unicode complete characters
+    LikeC,
+    /// `LIKE2`, using UCS2 code points
+    Like2,
+    /// `LIKE4`, using UCS4 code points
+    Like4,
+}
+
+impl fmt::Display for LikeKind {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            LikeKind::Like => f.write_str("LIKE"),
+            LikeKind::LikeC => f.write_str("LIKEC"),
+            LikeKind::Like2 => f.write_str("LIKE2"),
+            LikeKind::Like4 => f.write_str("LIKE4"),
+        }
+    }
+}
+
 /// `MATCH` type for constraint references
 ///
 /// See: <https://www.postgresql.org/docs/current/sql-createtable.html#SQL-CREATETABLE-PARMS-REFERENCES>
@@ -1129,6 +1161,8 @@ pub enum Expr {
         /// Snowflake supports the ANY keyword to match against a list of patterns
         /// <https://docs.snowflake.com/en/sql-reference/functions/like_any>
         any: bool,
+        /// The operator: `LIKE`, or Oracle's `LIKEC`, `LIKE2` or `LIKE4`.
+        kind: LikeKind,
         /// Expression to match.
         expr: Box<Expr>,
         /// Pattern expression.
@@ -1930,10 +1964,11 @@ impl fmt::Display for Expr {
                 pattern,
                 escape_char,
                 any,
+                kind,
             } => match escape_char {
                 Some(ch) => write!(
                     f,
-                    "{} {}LIKE {}{} ESCAPE {}",
+                    "{} {}{kind} {}{} ESCAPE {}",
                     expr,
                     if *negated { "NOT " } else { "" },
                     if *any { "ANY " } else { "" },
@@ -1942,7 +1977,7 @@ impl fmt::Display for Expr {
                 ),
                 _ => write!(
                     f,
-                    "{} {}LIKE {}{}",
+                    "{} {}{kind} {}{}",
                     expr,
                     if *negated { "NOT " } else { "" },
                     if *any { "ANY " } else { "" },
@@ -8524,6 +8559,15 @@ pub struct Function {
     /// <aggregate_function>(expression) WITHIN GROUP (ORDER BY key [ASC | DESC], ...)
     /// ```
     pub within_group: Vec<OrderByExpr>,
+    /// The `KEEP (DENSE_RANK FIRST | LAST ORDER BY ...)` clause of an aggregate function.
+    ///
+    /// Example:
+    /// ```plaintext
+    /// MAX(salary) KEEP (DENSE_RANK LAST ORDER BY hire_date)
+    /// ```
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html)
+    pub keep: Option<Box<KeepClause>>,
     /// e.g. `x > 5` in `COUNT(x) FILTER (WHERE x > 5)`
     pub filter: Option<Box<Expr>>,
     /// Indicates how `NULL`s should be handled in the calculation.
@@ -8555,6 +8599,10 @@ impl fmt::Display for Function {
             )?;
         }
 
+        if let Some(keep) = &self.keep {
+            write!(f, " {keep}")?;
+        }
+
         if let Some(filter_cond) = &self.filter {
             write!(f, " FILTER (WHERE {filter_cond})")?;
         }
@@ -8573,6 +8621,56 @@ impl fmt::Display for Function {
         }
 
         Ok(())
+    }
+}
+
+/// The `KEEP` clause of an aggregate function, which restricts the aggregate to
+/// the rows that rank first or last by the given ordering.
+///
+/// Syntax:
+/// ```plaintext
+/// KEEP (DENSE_RANK { FIRST | LAST } ORDER BY expr [, ...])
+/// ```
+///
+/// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html)
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct KeepClause {
+    /// Whether the rows ranked `FIRST` or `LAST` are kept.
+    pub rank: KeepRank,
+    /// The ordering used to rank the rows.
+    pub order_by: Vec<OrderByExpr>,
+}
+
+impl fmt::Display for KeepClause {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "KEEP (DENSE_RANK {} ORDER BY {})",
+            self.rank,
+            display_comma_separated(&self.order_by)
+        )
+    }
+}
+
+/// Which rows a [KeepClause] keeps.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum KeepRank {
+    /// `DENSE_RANK FIRST`
+    First,
+    /// `DENSE_RANK LAST`
+    Last,
+}
+
+impl fmt::Display for KeepRank {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            KeepRank::First => "FIRST",
+            KeepRank::Last => "LAST",
+        })
     }
 }
 
@@ -9545,12 +9643,14 @@ impl fmt::Display for AttachDuckDBDatabaseOption {
 #[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
-/// Mode for transactions: access mode or isolation level.
+/// Mode for transactions: access mode, isolation level or deferrability.
 pub enum TransactionMode {
     /// Access mode for a transaction (e.g. `READ ONLY` / `READ WRITE`).
     AccessMode(TransactionAccessMode),
     /// Isolation level for a transaction (e.g. `SERIALIZABLE`).
     IsolationLevel(TransactionIsolationLevel),
+    /// PostgreSQL transaction deferrability for [`START TRANSACTION`](https://www.postgresql.org/docs/17/sql-start-transaction.html) and [`SET TRANSACTION`](https://www.postgresql.org/docs/17/sql-set-transaction.html), with `true` for `DEFERRABLE` and `false` for `NOT DEFERRABLE`.
+    Deferrable(bool),
 }
 
 impl fmt::Display for TransactionMode {
@@ -9559,6 +9659,11 @@ impl fmt::Display for TransactionMode {
         match self {
             AccessMode(access_mode) => write!(f, "{access_mode}"),
             IsolationLevel(iso_level) => write!(f, "ISOLATION LEVEL {iso_level}"),
+            Deferrable(deferrable) => f.write_str(if *deferrable {
+                "DEFERRABLE"
+            } else {
+                "NOT DEFERRABLE"
+            }),
         }
     }
 }

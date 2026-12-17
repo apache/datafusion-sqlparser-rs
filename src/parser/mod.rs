@@ -14477,7 +14477,15 @@ impl<'a> Parser<'a> {
                 }
                 Keyword::JSON => Ok(DataType::JSON),
                 Keyword::JSONB => Ok(DataType::JSONB),
-                Keyword::VARIANT => Ok(DataType::Variant),
+                Keyword::VARIANT => {
+                    if self.consume_token(&Token::LParen) {
+                        let members = self.parse_comma_separated(Parser::parse_data_type)?;
+                        self.expect_token(&Token::RParen)?;
+                        Ok(DataType::Variant(members))
+                    } else {
+                        Ok(DataType::Variant(vec![]))
+                    }
+                }
                 Keyword::REGCLASS => Ok(DataType::Regclass),
                 Keyword::STRING => Ok(DataType::String(self.parse_optional_precision()?)),
                 Keyword::FIXEDSTRING => {

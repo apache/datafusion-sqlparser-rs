@@ -24157,7 +24157,7 @@ fn parse_quantified_comparison_with_arbitrary_operator() {
 fn parse_variant_data_type() {
     let dialects = all_dialects();
     match dialects.verified_expr("CAST(x AS VARIANT)") {
-        Expr::Cast { data_type, .. } => assert_eq!(data_type, DataType::Variant),
+        Expr::Cast { data_type, .. } => assert_eq!(data_type, DataType::Variant(vec![])),
         expr => panic!("expected CAST, got {expr:?}"),
     }
     dialects.verified_stmt("CREATE TABLE t (v VARIANT)");
@@ -24168,9 +24168,7 @@ fn parse_variant_data_type() {
         dialects
             .parse_sql_statements("CREATE TABLE t (v VARIANT(10))")
             .unwrap_err(),
-        ParserError::ParserError(
-            "Expected: ',' or ')' after column definition, found: (".to_string()
-        )
+        ParserError::ParserError("Expected: a data type name, found: 10".to_string())
     );
 }
 

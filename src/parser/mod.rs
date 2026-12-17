@@ -14477,7 +14477,7 @@ impl<'a> Parser<'a> {
                 }
                 Keyword::JSON => Ok(DataType::JSON),
                 Keyword::JSONB => Ok(DataType::JSONB),
-                // ClickHouse `Variant(T1, T2, ...)` stays a custom type.
+                // ClickHouse `Variant(T1, T2, ...)` is parsed as a custom type.
                 Keyword::VARIANT if self.peek_token_ref().token != Token::LParen => {
                     Ok(DataType::Variant)
                 }

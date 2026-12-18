@@ -65,7 +65,15 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_having_before_group_by(&self) -> bool {
+        true
+    }
+
     fn supports_group_by_with_modifier(&self) -> bool {
+        true
+    }
+
+    fn supports_order_by_all(&self) -> bool {
         true
     }
 
@@ -78,6 +86,10 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_order_siblings_by(&self) -> bool {
+        true
+    }
+
+    fn supports_for_update_wait(&self) -> bool {
         true
     }
 
@@ -130,6 +142,10 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_create_view_comment_syntax(&self) -> bool {
+        true
+    }
+
+    fn supports_create_view_check_option(&self) -> bool {
         true
     }
 
@@ -206,6 +222,10 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_tilde_like_match_operator(&self) -> bool {
+        true
+    }
+
+    fn supports_like_character_variants(&self) -> bool {
         true
     }
 
@@ -394,6 +414,10 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_add_column_if_not_exists(&self) -> bool {
+        true
+    }
+
+    fn supports_create_table_as_column_names(&self) -> bool {
         true
     }
 

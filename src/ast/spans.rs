@@ -1711,6 +1711,7 @@ impl Spanned for Expr {
                 pattern,
                 escape_char: _,
                 any: _,
+                kind: _,
             } => expr.span().union(&pattern.span()),
             Expr::ILike {
                 negated: _,

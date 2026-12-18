@@ -1885,6 +1885,7 @@ fn parse_create_table_with_valid_options() {
                             over: None,
                             within_group: vec![],
                             keep: None,
+                            match_recognize_semantics: None,
                         },
                     ),
                 },

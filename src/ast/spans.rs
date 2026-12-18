@@ -249,11 +249,12 @@ impl Spanned for Values {
             alias,
         } = self;
 
-        union_spans(
-            rows.iter()
-                .map(Spanned::span)
-                .chain(alias.iter().map(Spanned::span)),
-        )
+        let rows = match &rows[..] {
+            [] => Span::empty(),
+            [f] => f.span(),
+            [f, .., l] => f.span().union(&l.span()),
+        };
+        union_spans(core::iter::once(rows).chain(alias.iter().map(Spanned::span)))
     }
 }
 

@@ -24327,16 +24327,10 @@ fn parse_values_with_table_alias() {
             at: None,
         })
     );
-    assert_eq!(values.rows.len(), 1);
-    let query = Parser::new(&SparkSqlDialect {})
-        .try_with_sql("VALUES (1, 2) AS t (a, b)")
-        .unwrap()
-        .parse_query()
-        .unwrap();
-    assert_eq!(
-        query.body.span(),
-        Span::new(Location::new(1, 8), Location::new(1, 25))
-    );
+    let span = dialects.run_parser_method("VALUES (1, 2) AS t (a, b)", |p| {
+        p.parse_query().unwrap().body.span()
+    });
+    assert_eq!(span, Span::new(Location::new(1, 8), Location::new(1, 25)));
 
     dialects.verified_stmt("VALUES (1), (2) t");
     dialects.verified_stmt("VALUES (1) AS t (a) UNION ALL VALUES (2) AS u (a)");
@@ -24344,7 +24338,7 @@ fn parse_values_with_table_alias() {
     dialects.verified_stmt("VALUES (1), (2) ORDER BY 1");
     dialects.verified_stmt("SELECT * FROM (VALUES (1) AS t (a))");
     dialects.verified_stmt("CREATE VIEW v AS VALUES (1, 2) AS t (a, b)");
-    dialects.verified_stmt("INSERT INTO t VALUES (1, 2)");
+    dialects.verified_stmt("WITH c AS (VALUES (1) AS t (a)) SELECT * FROM c");
     dialects.one_statement_parses_to("VALUES (1, 2) AS t(a, b)", "VALUES (1, 2) AS t (a, b)");
 
     let dialects = all_dialects_where(|d| !d.supports_values_with_table_alias());

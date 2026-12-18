@@ -158,6 +158,8 @@ pub enum Token {
     Colon,
     /// DoubleColon `::` (used for casting in PostgreSQL)
     DoubleColon,
+    /// QuestionDoubleColon `?::` (shorthand for `TRY_CAST` in Databricks)
+    QuestionDoubleColon,
     /// Assignment `:=` (used for keyword argument in DuckDB macros and some functions, and for variable declarations in DuckDB and Snowflake)
     Assignment,
     /// SemiColon `;` used as separator for COPY and payload
@@ -346,6 +348,7 @@ impl fmt::Display for Token {
             Token::Period => f.write_str("."),
             Token::Colon => f.write_str(":"),
             Token::DoubleColon => f.write_str("::"),
+            Token::QuestionDoubleColon => f.write_str("?::"),
             Token::Assignment => f.write_str(":="),
             Token::SemiColon => f.write_str(";"),
             Token::Backslash => f.write_str("\\"),
@@ -1728,7 +1731,10 @@ impl<'a> Tokenizer<'a> {
                         }
                     }
 
-                    let long = if chars.peek() == Some(&'L') {
+                    // Dialects that take `L` through the hook above have already handled it.
+                    let long = if chars.peek() == Some(&'L')
+                        && !self.dialect.is_numeric_literal_suffix("1", "L")
+                    {
                         chars.next();
                         true
                     } else {
@@ -1990,6 +1996,9 @@ impl<'a> Tokenizer<'a> {
                     chars.next(); // consume the '^'
                     match chars.peek() {
                         Some('@') => self.consume_and_return(chars, Token::CaretAt),
+                        Some('=') if self.dialect.supports_caret_not_equal() => {
+                            self.consume_and_return(chars, Token::Neq)
+                        }
                         _ => Ok(Some(Token::Caret)),
                     }
                 }
@@ -2095,6 +2104,11 @@ impl<'a> Tokenizer<'a> {
                         }
                         _ => Ok(Some(Token::AtSign)),
                     }
+                }
+                '?' if chars.peekable.clone().take(3).eq("?::".chars()) => {
+                    chars.next();
+                    chars.next();
+                    self.consume_and_return(chars, Token::QuestionDoubleColon)
                 }
                 // Postgres uses ? for jsonb operators, not prepared statements
                 '?' if self.dialect.supports_geometric_types() => {
@@ -2260,13 +2274,18 @@ impl<'a> Tokenizer<'a> {
 
                 let mut temp = String::new();
                 let end_delimiter = format!("${value}$");
+                let mut lookahead = State {
+                    peekable: chars.peekable.clone(),
+                    line: chars.line,
+                    col: chars.col,
+                };
 
                 loop {
-                    match chars.next() {
+                    match lookahead.next() {
                         Some(ch) => {
                             temp.push(ch);
 
-                            if temp.ends_with(&end_delimiter) {
+                            if ch == '$' && temp.ends_with(&end_delimiter) {
                                 if let Some(temp) = temp.strip_suffix(&end_delimiter) {
                                     s.push_str(temp);
                                 }
@@ -2281,13 +2300,19 @@ impl<'a> Tokenizer<'a> {
                                 break;
                             }
 
+                            if self.dialect.supports_unterminated_dollar_tag_as_word() {
+                                let word = self.tokenize_word(end_delimiter, chars);
+                                return Ok(Token::make_word(&word, None));
+                            }
+
                             return self.tokenizer_error(
-                                chars.location(),
+                                lookahead.location(),
                                 "Unterminated dollar-quoted, expected $",
                             );
                         }
                     }
                 }
+                *chars = lookahead;
             } else {
                 return Ok(Token::Placeholder(format!("${value}")));
             }

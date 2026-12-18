@@ -22,7 +22,7 @@
 
 use sqlparser::ast::{
     ClusteredBy, CommentDef, CreateFunction, CreateFunctionBody, CreateFunctionUsing, CreateTable,
-    Expr, Ident, ObjectName, OrderByExpr, OrderByOptions, OrderBySort, SelectItem, Set, Statement,
+    Expr, Ident, ObjectName, OrderByExpr, OrderByOptions, OrderBySort, Set, Statement,
     UnaryOperator, Use, Value,
 };
 use sqlparser::dialect::{AnsiDialect, GenericDialect, HiveDialect};
@@ -522,13 +522,30 @@ fn hive_and_generic() -> TestedDialects {
 #[test]
 fn parse_numeric_literal_suffixes() {
     #[cfg(not(feature = "bigdecimal"))]
-    hive().verified_stmt("SELECT 10Y, 10S, 1.5D, 1.5BD, 1e5d");
-
-    // Hive has no `F` suffix, so `1.5F` is a column name.
+    for n in ["10Y", "10S", "1.5D", "1.5BD", "1e5d"] {
+        assert_eq!(hive().verified_expr(n), Expr::value(number(n)));
+    }
+    // A `BigDecimal` can't hold the suffix.
+    #[cfg(feature = "bigdecimal")]
     assert_eq!(
-        hive().verified_only_select("SELECT 1.5F").projection,
-        vec![SelectItem::UnnamedExpr(Expr::Identifier(Ident::new(
-            "1.5F"
-        )))]
+        hive().parse_sql_statements("SELECT 10Y").unwrap_err(),
+        ParserError::ParserError(
+            "Could not parse '10Y' as bigdecimal::BigDecimal: invalid digit found in string"
+                .to_string()
+        )
     );
+
+    assert_eq!(
+        hive().verified_expr("1L"),
+        Expr::value(Value::Number("1".parse().unwrap(), true))
+    );
+
+    // `L`, `S` and `Y` only follow an integer, and Hive has no `F` suffix. The
+    // numeric prefix handling reads each of these as one word.
+    for word in ["1.5S", "1.5F", "1La", "1Dx"] {
+        assert_eq!(
+            hive().verified_expr(word),
+            Expr::Identifier(Ident::new(word))
+        );
+    }
 }

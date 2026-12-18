@@ -187,6 +187,7 @@ const TYPE_FUNC_NAME_KEYWORDS: &[Keyword] = &[
     Keyword::ILIKE,
     Keyword::INNER,
     Keyword::IS,
+    Keyword::ISNULL,
     Keyword::JOIN,
     Keyword::LEFT,
     Keyword::LIKE,
@@ -208,6 +209,7 @@ pub struct PostgreSqlDialect {}
 const PERIOD_PREC: u8 = 200;
 const DOUBLE_COLON_PREC: u8 = 140;
 const BRACKET_PREC: u8 = 130;
+const UNARY_PLUS_MINUS_PREC: u8 = 125;
 const COLLATE_PREC: u8 = 120;
 const AT_TZ_PREC: u8 = 110;
 const CARET_PREC: u8 = 100;
@@ -387,6 +389,7 @@ impl Dialect for PostgreSqlDialect {
             Precedence::UnaryNot => NOT_PREC,
             Precedence::And => AND_PREC,
             Precedence::Or => OR_PREC,
+            Precedence::UnaryPlusMinus => UNARY_PLUS_MINUS_PREC,
         }
     }
 
@@ -432,12 +435,21 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    /// see <https://www.postgresql.org/docs/current/sql-expressions.html#SYNTAX-WINDOW-FUNCTIONS>
+    fn supports_window_frame_exclusion(&self) -> bool {
+        true
+    }
+
     /// see <https://www.postgresql.org/docs/13/functions-math.html>
     fn supports_factorial_operator(&self) -> bool {
         true
     }
 
     fn supports_bitwise_shift_operators(&self) -> bool {
+        true
+    }
+
+    fn supports_arbitrary_operator_in_quantified_comparison(&self) -> bool {
         true
     }
 
@@ -451,6 +463,11 @@ impl Dialect for PostgreSqlDialect {
 
     /// see <https://www.postgresql.org/docs/current/sql-comment.html>
     fn supports_comment_on(&self) -> bool {
+        true
+    }
+
+    /// See <https://www.postgresql.org/docs/current/sql-createtableas.html>
+    fn supports_create_table_as_column_names(&self) -> bool {
         true
     }
 
@@ -550,6 +567,12 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    /// Postgres supports `ISNULL` as an alias for `IS NULL`
+    /// See: <https://www.postgresql.org/docs/current/functions-comparison.html>
+    fn supports_isnull_operator(&self) -> bool {
+        true
+    }
+
     /// [Postgres] supports optional field and precision options for `INTERVAL` data type.
     ///
     /// [Postgres]: https://www.postgresql.org/docs/17/datatype-datetime.html
@@ -635,6 +658,11 @@ impl Dialect for PostgreSqlDialect {
 
     /// See <https://www.postgresql.org/docs/current/sql-createforeigntable.html>
     fn supports_column_generic_options(&self) -> bool {
+        true
+    }
+
+    /// See <https://www.postgresql.org/docs/current/sql-createview.html>
+    fn supports_create_view_check_option(&self) -> bool {
         true
     }
 }

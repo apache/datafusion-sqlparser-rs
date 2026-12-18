@@ -64,10 +64,11 @@ pub use self::dcl::{
     SetConfigValue, Use,
 };
 pub use self::ddl::{
-    AggregateModifyKind, Alignment, AlterCollation, AlterCollationOperation, AlterColumnOperation,
-    AlterConnectorOwner, AlterFunction, AlterFunctionAction, AlterFunctionKind,
-    AlterFunctionOperation, AlterGenericOption, AlterIndexOperation, AlterOperator,
-    AlterOperatorClass, AlterOperatorClassOperation, AlterOperatorFamily,
+    AggregateArgs, AggregateModifyKind, AggregateSignature, Alignment, AlterCollation,
+    AlterCollationOperation, AlterColumnOperation, AlterConnectorOwner, AlterExtension,
+    AlterExtensionMember, AlterExtensionOperation, AlterFunction, AlterFunctionAction,
+    AlterFunctionOperation, AlterFunctionSignature, AlterGenericOption, AlterIndexOperation,
+    AlterOperator, AlterOperatorClass, AlterOperatorClassOperation, AlterOperatorFamily,
     AlterOperatorFamilyOperation, AlterOperatorOperation, AlterPolicy, AlterPolicyOperation,
     AlterSchema, AlterSchemaOperation, AlterTable, AlterTableAlgorithm, AlterTableLock,
     AlterTableOperation, AlterTableType, AlterTextSearch, AlterTextSearchOperation,
@@ -92,7 +93,8 @@ pub use self::ddl::{
     SqliteTableOptions, TagsColumnOption, TextSearchObjectType, TriggerObjectKind, Truncate,
     UserDefinedTypeCompositeAttributeDef, UserDefinedTypeInternalLength,
     UserDefinedTypeRangeOption, UserDefinedTypeRepresentation, UserDefinedTypeSqlDefinitionOption,
-    UserDefinedTypeStorage, UserMappingUser, ViewColumnDef, WithData,
+    UserDefinedTypeStorage, UserMappingUser, ViewCheckOption, ViewColumnDef,
+    VirtualTableModuleArgument, WithData,
 };
 pub use self::dml::{
     Delete, Insert, InsertOverriding, Merge, MergeAction, MergeClause, MergeClauseKind,
@@ -802,8 +804,87 @@ pub enum CastKind {
     ///
     /// See <https://cloud.google.com/bigquery/docs/reference/standard-sql/functions-and-operators#safe_casting>.
     SafeCast,
-    /// `<expr> :: <datatype>`
+    /// `<expr>::<datatype>`, shorthand for `CAST(<expr> AS <datatype>)`.
     DoubleColon,
+    /// `<expr>?::<datatype>`, shorthand for `TRY_CAST(<expr> AS <datatype>)`.
+    QuestionDoubleColon,
+}
+
+/// The spelling of an [`Expr::IsNull`] test.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum IsNullSyntax {
+    /// `<expr> IS NULL`
+    IsNull,
+    /// `<expr> ISNULL`
+    SingleKeyword,
+}
+
+impl fmt::Display for IsNullSyntax {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            IsNullSyntax::IsNull => f.write_str("IS NULL"),
+            IsNullSyntax::SingleKeyword => f.write_str("ISNULL"),
+        }
+    }
+}
+
+/// The spelling of an [`Expr::IsNotNull`] test.
+///
+/// In SQLite `IS NOT` is a binary operator, so `a NOT NULL + 1` means
+/// `(a NOT NULL) + 1` while `a IS NOT NULL + 1` means `a IS NOT (NULL + 1)`.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum IsNotNullSyntax {
+    /// `<expr> IS NOT NULL`
+    IsNotNull,
+    /// `<expr> NOT NULL`
+    NotNull,
+    /// `<expr> NOTNULL`
+    SingleKeyword,
+}
+
+impl fmt::Display for IsNotNullSyntax {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            IsNotNullSyntax::IsNotNull => f.write_str("IS NOT NULL"),
+            IsNotNullSyntax::NotNull => f.write_str("NOT NULL"),
+            IsNotNullSyntax::SingleKeyword => f.write_str("NOTNULL"),
+        }
+    }
+}
+
+/// The operator of an [`Expr::Like`] pattern match.
+///
+/// Oracle's `LIKEC`, `LIKE2` and `LIKE4` take the same operands as `LIKE`
+/// but count characters differently.
+///
+/// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Pattern-matching-Conditions.html)
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum LikeKind {
+    /// `LIKE`, using characters as defined by the input character set
+    Like,
+    /// `LIKEC`, using Unicode complete characters
+    LikeC,
+    /// `LIKE2`, using UCS2 code points
+    Like2,
+    /// `LIKE4`, using UCS4 code points
+    Like4,
+}
+
+impl fmt::Display for LikeKind {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            LikeKind::Like => f.write_str("LIKE"),
+            LikeKind::LikeC => f.write_str("LIKEC"),
+            LikeKind::Like2 => f.write_str("LIKE2"),
+            LikeKind::Like4 => f.write_str("LIKE4"),
+        }
+    }
 }
 
 /// `MATCH` type for constraint references
@@ -1001,9 +1082,19 @@ pub enum Expr {
     /// `IS NOT TRUE` operator
     IsNotTrue(Box<Expr>),
     /// `IS NULL` operator
-    IsNull(Box<Expr>),
+    IsNull {
+        /// The tested expression.
+        expr: Box<Expr>,
+        /// How the test was written.
+        syntax: IsNullSyntax,
+    },
     /// `IS NOT NULL` operator
-    IsNotNull(Box<Expr>),
+    IsNotNull {
+        /// The tested expression.
+        expr: Box<Expr>,
+        /// How the test was written.
+        syntax: IsNotNullSyntax,
+    },
     /// `IS UNKNOWN` operator
     IsUnknown(Box<Expr>),
     /// `IS NOT UNKNOWN` operator
@@ -1070,6 +1161,8 @@ pub enum Expr {
         /// Snowflake supports the ANY keyword to match against a list of patterns
         /// <https://docs.snowflake.com/en/sql-reference/functions/like_any>
         any: bool,
+        /// The operator: `LIKE`, or Oracle's `LIKEC`, `LIKE2` or `LIKE4`.
+        kind: LikeKind,
         /// Expression to match.
         expr: Box<Expr>,
         /// Pattern expression.
@@ -1113,7 +1206,7 @@ pub enum Expr {
         /// true for REGEXP, false for RLIKE (no difference in semantics)
         regexp: bool,
     },
-    /// `ANY` operation e.g. `foo > ANY(bar)`, comparison operator is one of `[=, >, <, =>, =<, !=]`
+    /// `ANY` operation e.g. `foo > ANY(bar)`
     /// <https://docs.snowflake.com/en/sql-reference/operators-subquery#all-any>
     AnyOp {
         /// Left operand.
@@ -1125,7 +1218,7 @@ pub enum Expr {
         /// ANY and SOME are synonymous: <https://docs.cloudera.com/cdw-runtime/cloud/using-hiveql/topics/hive_comparison_predicates.html>
         is_some: bool,
     },
-    /// `ALL` operation e.g. `foo > ALL(bar)`, comparison operator is one of `[=, >, <, =>, =<, !=]`
+    /// `ALL` operation e.g. `foo > ALL(bar)`
     /// <https://docs.snowflake.com/en/sql-reference/operators-subquery#all-any>
     AllOp {
         /// Left operand.
@@ -1815,8 +1908,8 @@ impl fmt::Display for Expr {
             Expr::IsNotTrue(ast) => write!(f, "{ast} IS NOT TRUE"),
             Expr::IsFalse(ast) => write!(f, "{ast} IS FALSE"),
             Expr::IsNotFalse(ast) => write!(f, "{ast} IS NOT FALSE"),
-            Expr::IsNull(ast) => write!(f, "{ast} IS NULL"),
-            Expr::IsNotNull(ast) => write!(f, "{ast} IS NOT NULL"),
+            Expr::IsNull { expr, syntax } => write!(f, "{expr} {syntax}"),
+            Expr::IsNotNull { expr, syntax } => write!(f, "{expr} {syntax}"),
             Expr::IsUnknown(ast) => write!(f, "{ast} IS UNKNOWN"),
             Expr::IsNotUnknown(ast) => write!(f, "{ast} IS NOT UNKNOWN"),
             Expr::IsJson {
@@ -1871,10 +1964,11 @@ impl fmt::Display for Expr {
                 pattern,
                 escape_char,
                 any,
+                kind,
             } => match escape_char {
                 Some(ch) => write!(
                     f,
-                    "{} {}LIKE {}{} ESCAPE {}",
+                    "{} {}{kind} {}{} ESCAPE {}",
                     expr,
                     if *negated { "NOT " } else { "" },
                     if *any { "ANY " } else { "" },
@@ -1883,7 +1977,7 @@ impl fmt::Display for Expr {
                 ),
                 _ => write!(
                     f,
-                    "{} {}LIKE {}{}",
+                    "{} {}{kind} {}{}",
                     expr,
                     if *negated { "NOT " } else { "" },
                     if *any { "ANY " } else { "" },
@@ -1902,7 +1996,7 @@ impl fmt::Display for Expr {
                     "{} {}ILIKE {}{} ESCAPE {}",
                     expr,
                     if *negated { "NOT " } else { "" },
-                    if *any { "ANY" } else { "" },
+                    if *any { "ANY " } else { "" },
                     pattern,
                     ch
                 ),
@@ -2085,6 +2179,9 @@ impl fmt::Display for Expr {
                 }
                 CastKind::DoubleColon => {
                     write!(f, "{expr}::{data_type}")
+                }
+                CastKind::QuestionDoubleColon => {
+                    write!(f, "{expr}?::{data_type}")
                 }
             },
             Expr::Extract {
@@ -2413,6 +2510,9 @@ impl fmt::Display for WindowSpec {
             } else {
                 write!(f, "{} {}", window_frame.units, window_frame.start_bound)?;
             }
+            if let Some(exclusion) = &window_frame.exclusion {
+                write!(f, " {exclusion}")?;
+            }
         }
         Ok(())
     }
@@ -2435,7 +2535,8 @@ pub struct WindowFrame {
     /// indicates the shorthand form (e.g. `ROWS 1 PRECEDING`), which must
     /// behave the same as `end_bound = WindowFrameBound::CurrentRow`.
     pub end_bound: Option<WindowFrameBound>,
-    // TBD: EXCLUDE
+    /// The optional exclusion clause for the window frame.
+    pub exclusion: Option<WindowFrameExclusion>,
 }
 
 impl Default for WindowFrame {
@@ -2447,6 +2548,7 @@ impl Default for WindowFrame {
             units: WindowFrameUnits::Range,
             start_bound: WindowFrameBound::Preceding(None),
             end_bound: None,
+            exclusion: None,
         }
     }
 }
@@ -2522,6 +2624,36 @@ impl fmt::Display for WindowFrameBound {
     }
 }
 
+/// Specifies rows to exclude from a window frame.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum WindowFrameExclusion {
+    /// `EXCLUDE CURRENT ROW`
+    CurrentRow,
+    /// `EXCLUDE GROUP`
+    Group,
+    /// `EXCLUDE TIES`
+    Ties,
+    /// `EXCLUDE NO OTHERS`
+    NoOthers,
+}
+
+impl fmt::Display for WindowFrameExclusion {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "EXCLUDE {}",
+            match self {
+                WindowFrameExclusion::CurrentRow => "CURRENT ROW",
+                WindowFrameExclusion::Group => "GROUP",
+                WindowFrameExclusion::Ties => "TIES",
+                WindowFrameExclusion::NoOthers => "NO OTHERS",
+            }
+        )
+    }
+}
+
 #[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
@@ -2586,10 +2718,14 @@ pub enum CommentObject {
     Collation,
     /// A table column.
     Column,
+    /// A table constraint, `CONSTRAINT name ON table`.
+    Constraint,
     /// A database.
     Database,
     /// A domain.
     Domain,
+    /// A domain constraint, `CONSTRAINT name ON DOMAIN domain`.
+    DomainConstraint,
     /// An extension.
     Extension,
     /// A foreign table.
@@ -2623,6 +2759,9 @@ impl fmt::Display for CommentObject {
         match self {
             CommentObject::Collation => f.write_str("COLLATION"),
             CommentObject::Column => f.write_str("COLUMN"),
+            CommentObject::Constraint | CommentObject::DomainConstraint => {
+                f.write_str("CONSTRAINT")
+            }
             CommentObject::Database => f.write_str("DATABASE"),
             CommentObject::Domain => f.write_str("DOMAIN"),
             CommentObject::Extension => f.write_str("EXTENSION"),
@@ -3816,7 +3955,7 @@ pub enum Statement {
         /// Module name used by the virtual table.
         module_name: Ident,
         /// Arguments passed to the module.
-        module_args: Vec<Ident>,
+        module_args: Vec<VirtualTableModuleArgument>,
     },
     /// ```sql
     /// `CREATE INDEX`
@@ -3942,6 +4081,11 @@ pub enum Statement {
     /// ```
     /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-altercollation.html)
     AlterCollation(AlterCollation),
+    /// ```sql
+    /// ALTER EXTENSION
+    /// ```
+    /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-alterextension.html)
+    AlterExtension(AlterExtension),
     /// ```sql
     /// ALTER OPERATOR
     /// ```
@@ -4445,6 +4589,8 @@ pub enum Statement {
         object_type: CommentObject,
         /// Name of the object the comment applies to.
         object_name: ObjectName,
+        /// Table or domain owning the object, for `CONSTRAINT name ON [DOMAIN] parent`.
+        parent_name: Option<ObjectName>,
         /// Optional comment text (None to remove comment).
         comment: Option<String>,
         /// An optional `IF EXISTS` clause. (Non-standard.)
@@ -5633,6 +5779,13 @@ impl fmt::Display for Statement {
 
                 match body {
                     CreateProcedureBody::As(body) => write!(f, " AS {body}"),
+                    CreateProcedureBody::AsString { body, link_symbol } => {
+                        write!(f, " AS {body}")?;
+                        if let Some(link_symbol) = link_symbol {
+                            write!(f, ", {link_symbol}")?;
+                        }
+                        Ok(())
+                    }
                     CreateProcedureBody::BeginAtomic(BeginEndStatements { statements, .. }) => {
                         format_begin_atomic(f, statements)
                     }
@@ -5785,6 +5938,7 @@ impl fmt::Display for Statement {
                 write!(f, "ALTER TYPE {name} {operation}")
             }
             Statement::AlterCollation(alter_collation) => write!(f, "{alter_collation}"),
+            Statement::AlterExtension(alter_extension) => write!(f, "{alter_extension}"),
             Statement::AlterOperator(alter_operator) => write!(f, "{alter_operator}"),
             Statement::AlterOperatorFamily(alter_operator_family) => {
                 write!(f, "{alter_operator_family}")
@@ -5872,13 +6026,14 @@ impl fmt::Display for Statement {
             Statement::DropFunction(drop_function) => write!(f, "{drop_function}"),
             Statement::DropDomain(DropDomain {
                 if_exists,
-                name,
+                names,
                 drop_behavior,
             }) => {
                 write!(
                     f,
-                    "DROP DOMAIN{} {name}",
+                    "DROP DOMAIN{} {}",
                     if *if_exists { " IF EXISTS" } else { "" },
+                    display_comma_separated(names),
                 )?;
                 if let Some(op) = drop_behavior {
                     write!(f, " {op}")?;
@@ -6277,6 +6432,7 @@ impl fmt::Display for Statement {
             Statement::Comment {
                 object_type,
                 object_name,
+                parent_name,
                 comment,
                 if_exists,
             } => {
@@ -6284,7 +6440,16 @@ impl fmt::Display for Statement {
                 if *if_exists {
                     write!(f, "IF EXISTS ")?
                 };
-                write!(f, "ON {object_type} {object_name} IS ")?;
+                write!(f, "ON {object_type} {object_name} ")?;
+                if let Some(parent_name) = parent_name {
+                    let domain = if *object_type == CommentObject::DomainConstraint {
+                        "DOMAIN "
+                    } else {
+                        ""
+                    };
+                    write!(f, "ON {domain}{parent_name} ")?;
+                }
+                write!(f, "IS ")?;
                 if let Some(c) = comment {
                     write!(f, "'{c}'")
                 } else {
@@ -7101,6 +7266,8 @@ pub enum Privileges {
     All {
         /// Optional keyword from the spec, ignored in practice
         with_privileges_keyword: bool,
+        /// Optional list of columns, as in PostgreSQL `GRANT ALL (col) ON t`.
+        columns: Option<Vec<Ident>>,
     },
     /// Specific privileges (e.g. `SELECT`, `INSERT`)
     Actions(Vec<Action>),
@@ -7111,15 +7278,18 @@ impl fmt::Display for Privileges {
         match self {
             Privileges::All {
                 with_privileges_keyword,
+                columns,
             } => {
+                use crate::ast::ddl::display_option;
                 write!(
                     f,
-                    "ALL{}",
+                    "ALL{}{}",
                     if *with_privileges_keyword {
                         " PRIVILEGES"
                     } else {
                         ""
-                    }
+                    },
+                    display_option(" (", ")", &columns.as_deref().map(display_comma_separated))
                 )
             }
             Privileges::Actions(actions) => {
@@ -8299,8 +8469,8 @@ impl fmt::Display for CloseCursor {
 pub struct DropDomain {
     /// Whether to drop the domain if it exists
     pub if_exists: bool,
-    /// The name of the domain to drop
-    pub name: ObjectName,
+    /// The names of the domains to drop
+    pub names: Vec<ObjectName>,
     /// The behavior to apply when dropping the domain
     pub drop_behavior: Option<DropBehavior>,
 }
@@ -8389,6 +8559,15 @@ pub struct Function {
     /// <aggregate_function>(expression) WITHIN GROUP (ORDER BY key [ASC | DESC], ...)
     /// ```
     pub within_group: Vec<OrderByExpr>,
+    /// The `KEEP (DENSE_RANK FIRST | LAST ORDER BY ...)` clause of an aggregate function.
+    ///
+    /// Example:
+    /// ```plaintext
+    /// MAX(salary) KEEP (DENSE_RANK LAST ORDER BY hire_date)
+    /// ```
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html)
+    pub keep: Option<Box<KeepClause>>,
     /// e.g. `x > 5` in `COUNT(x) FILTER (WHERE x > 5)`
     pub filter: Option<Box<Expr>>,
     /// Indicates how `NULL`s should be handled in the calculation.
@@ -8420,6 +8599,10 @@ impl fmt::Display for Function {
             )?;
         }
 
+        if let Some(keep) = &self.keep {
+            write!(f, " {keep}")?;
+        }
+
         if let Some(filter_cond) = &self.filter {
             write!(f, " FILTER (WHERE {filter_cond})")?;
         }
@@ -8438,6 +8621,56 @@ impl fmt::Display for Function {
         }
 
         Ok(())
+    }
+}
+
+/// The `KEEP` clause of an aggregate function, which restricts the aggregate to
+/// the rows that rank first or last by the given ordering.
+///
+/// Syntax:
+/// ```plaintext
+/// KEEP (DENSE_RANK { FIRST | LAST } ORDER BY expr [, ...])
+/// ```
+///
+/// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html)
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct KeepClause {
+    /// Whether the rows ranked `FIRST` or `LAST` are kept.
+    pub rank: KeepRank,
+    /// The ordering used to rank the rows.
+    pub order_by: Vec<OrderByExpr>,
+}
+
+impl fmt::Display for KeepClause {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "KEEP (DENSE_RANK {} ORDER BY {})",
+            self.rank,
+            display_comma_separated(&self.order_by)
+        )
+    }
+}
+
+/// Which rows a [KeepClause] keeps.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum KeepRank {
+    /// `DENSE_RANK FIRST`
+    First,
+    /// `DENSE_RANK LAST`
+    Last,
+}
+
+impl fmt::Display for KeepRank {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            KeepRank::First => "FIRST",
+            KeepRank::Last => "LAST",
+        })
     }
 }
 
@@ -9410,12 +9643,14 @@ impl fmt::Display for AttachDuckDBDatabaseOption {
 #[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
-/// Mode for transactions: access mode or isolation level.
+/// Mode for transactions: access mode, isolation level or deferrability.
 pub enum TransactionMode {
     /// Access mode for a transaction (e.g. `READ ONLY` / `READ WRITE`).
     AccessMode(TransactionAccessMode),
     /// Isolation level for a transaction (e.g. `SERIALIZABLE`).
     IsolationLevel(TransactionIsolationLevel),
+    /// PostgreSQL transaction deferrability for [`START TRANSACTION`](https://www.postgresql.org/docs/17/sql-start-transaction.html) and [`SET TRANSACTION`](https://www.postgresql.org/docs/17/sql-set-transaction.html), with `true` for `DEFERRABLE` and `false` for `NOT DEFERRABLE`.
+    Deferrable(bool),
 }
 
 impl fmt::Display for TransactionMode {
@@ -9424,6 +9659,11 @@ impl fmt::Display for TransactionMode {
         match self {
             AccessMode(access_mode) => write!(f, "{access_mode}"),
             IsolationLevel(iso_level) => write!(f, "ISOLATION LEVEL {iso_level}"),
+            Deferrable(deferrable) => f.write_str(if *deferrable {
+                "DEFERRABLE"
+            } else {
+                "NOT DEFERRABLE"
+            }),
         }
     }
 }
@@ -10611,6 +10851,15 @@ pub enum CreateFunctionBody {
 pub enum CreateProcedureBody {
     /// Statements after `AS`.
     As(ConditionalStatements),
+    /// A definition string after `AS`, e.g. `AS $$ body $$` or `AS 'obj_file', 'link_symbol'`.
+    ///
+    /// [PostgreSQL]: https://www.postgresql.org/docs/current/sql-createprocedure.html
+    AsString {
+        /// The definition.
+        body: Expr,
+        /// The symbol to link when the definition names a shared library file.
+        link_symbol: Option<Expr>,
+    },
     /// SQL-standard body enclosed by `BEGIN ATOMIC` and `END`.
     ///
     /// [PostgreSQL]: https://www.postgresql.org/docs/current/sql-createprocedure.html
@@ -12764,6 +13013,12 @@ impl From<AlterType> for Statement {
 impl From<AlterCollation> for Statement {
     fn from(a: AlterCollation) -> Self {
         Self::AlterCollation(a)
+    }
+}
+
+impl From<AlterExtension> for Statement {
+    fn from(a: AlterExtension) -> Self {
+        Self::AlterExtension(a)
     }
 }
 

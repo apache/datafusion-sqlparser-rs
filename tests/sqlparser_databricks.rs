@@ -89,7 +89,10 @@ fn test_databricks_exists() {
                         name: Ident::new("x"),
                         data_type: None
                     }),
-                    body: Box::new(Expr::IsNull(Box::new(Expr::Identifier(Ident::new("x"))))),
+                    body: Box::new(Expr::IsNull {
+                        expr: Box::new(Expr::Identifier(Ident::new("x"))),
+                        syntax: IsNullSyntax::IsNull,
+                    }),
                     syntax: LambdaSyntax::Arrow,
                 })
             ]
@@ -801,19 +804,29 @@ fn parse_databricks_collated_data_types() {
 #[test]
 fn parse_numeric_literal_suffixes() {
     #[cfg(not(feature = "bigdecimal"))]
-    databricks().verified_stmt("SELECT +1Y, 10S, 1.5F, 1.5D, 1.5BD");
+    for n in ["1Y", "10S", "1.5F", "1.5D", "1.5BD", "1e5d"] {
+        assert_eq!(databricks().verified_expr(n), Expr::value(number(n)));
+    }
+    // A `BigDecimal` can't hold the suffix.
+    #[cfg(feature = "bigdecimal")]
+    assert_eq!(
+        databricks().parse_sql_statements("SELECT 10Y").unwrap_err(),
+        ParserError::ParserError(
+            "Could not parse '10Y' as bigdecimal::BigDecimal: invalid digit found in string"
+                .to_string()
+        )
+    );
 
-    assert_eq!(
-        databricks().verified_expr("1L"),
-        Expr::value(Value::Number("1".parse().unwrap(), true))
-    );
-    assert_eq!(
-        databricks()
-            .verified_only_select("SELECT 1La, 1Dx")
-            .projection,
-        vec![
-            SelectItem::UnnamedExpr(Expr::Identifier(Ident::new("1La"))),
-            SelectItem::UnnamedExpr(Expr::Identifier(Ident::new("1Dx"))),
-        ]
-    );
+    let long = Expr::value(Value::Number("1".parse().unwrap(), true));
+    assert_eq!(databricks().verified_expr("1L"), long);
+    databricks().one_statement_parses_to("SELECT 1l", "SELECT 1L");
+
+    // `L`, `S` and `Y` only follow an integer, and a suffix ends the word.
+    for word in ["1La", "1Dx", "1.5L", "1.5S", "1.5Y"] {
+        assert_eq!(
+            databricks().verified_expr(word),
+            Expr::Identifier(Ident::new(word))
+        );
+    }
+    databricks().one_statement_parses_to("SELECT 1e5L", "SELECT 1e5 AS L");
 }

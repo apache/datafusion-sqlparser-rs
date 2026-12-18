@@ -400,9 +400,29 @@ fn parse_numeric_literal_suffixes() {
     );
 
     spark().one_statement_parses_to("SELECT 10l", "SELECT 10L");
-    // `L`, `S` and `Y` only follow an integer, and a suffix ends the word.
+    // `L`, `S` and `Y` only follow an integer, and a suffix ends the word. Like
+    // `1Dx`, these are read as a number and an alias because the dialect has no
+    // numeric prefix.
     spark().one_statement_parses_to(
-        "SELECT 1.5S, 1.5Y, 1Dx, 1B, 1BDx",
-        "SELECT 1.5 AS S, 1.5 AS Y, 1 AS Dx, 1 AS B, 1 AS BDx",
+        "SELECT 1.5L, 1e5L, 1La, 1.5S, 1.5Y, 1Dx, 1B, 1BDx",
+        "SELECT 1.5 AS L, 1e5 AS L, 1 AS La, 1.5 AS S, 1.5 AS Y, 1 AS Dx, 1 AS B, 1 AS BDx",
+    );
+}
+
+#[test]
+fn parse_string_literal_backslash_escape() {
+    let Statement::Query(query) =
+        spark().one_statement_parses_to(r"SELECT 'a\tb\nc\'d\\e\%f\_g'", "")
+    else {
+        unreachable!()
+    };
+    let SetExpr::Select(select) = *query.body else {
+        unreachable!()
+    };
+    assert_eq!(
+        expr_from_projection(only(&select.projection)),
+        &Expr::Value(
+            Value::SingleQuotedString("a\tb\nc'd\\e\\%f\\_g".to_string()).with_empty_span()
+        )
     );
 }

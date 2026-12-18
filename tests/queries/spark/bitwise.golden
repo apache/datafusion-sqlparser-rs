@@ -1,0 +1,192 @@
+-- !query
+select bit_count(null)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(true)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(false)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(cast(1 as tinyint))
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(cast(2 as tinyint))
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(cast(3 as tinyint))
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(1S)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(2S)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(3S)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(1)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(2)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(3)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(1L)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(2L)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(3L)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(-1L)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(9223372036854775807L)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count(-9223372036854775808L)
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count("bit count")
+-- !outcome ACCEPTED
+
+-- !query
+select bit_count('a')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW bitwise_test AS SELECT * FROM VALUES
+  (1, 1, 1, 1L),
+  (2, 3, 4, null),
+  (7, 7, 7, 3L) AS bitwise_test(b1, b2, b3, b4)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT BIT_XOR(b3) AS n1 FROM bitwise_test where 1 = 0
+-- !outcome ACCEPTED
+
+-- !query
+SELECT BIT_XOR(b4) AS n1 FROM bitwise_test where b4 is null
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+ BIT_XOR(cast(b1 as tinyint))  AS a4,
+ BIT_XOR(cast(b2 as smallint))  AS b5,
+ BIT_XOR(b3)  AS c2,
+ BIT_XOR(b4)  AS d2,
+ BIT_XOR(distinct b4) AS e2
+FROM bitwise_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bit_xor(b3) FROM bitwise_test GROUP BY b1 & 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT b1, bit_xor(b2) FROM bitwise_test GROUP BY b1 HAVING bit_and(b2) < 7
+-- !outcome ACCEPTED
+
+-- !query
+SELECT b1, b2, bit_xor(b2) OVER (PARTITION BY b1 ORDER BY b2) FROM bitwise_test
+-- !outcome ACCEPTED
+
+-- !query
+select getbit(11L, 3), getbit(11L, 2), getbit(11L, 1), getbit(11L, 0)
+-- !outcome ACCEPTED
+
+-- !query
+select getbit(11L, 2 + 1), getbit(11L, 3 - 1), getbit(10L + 1, 1 * 1), getbit(cast(11L / 1 AS long), 1 - 1)
+-- !outcome ACCEPTED
+
+-- !query
+select getbit(11L, 63)
+-- !outcome ACCEPTED
+
+-- !query
+select getbit(11L, -1)
+-- !outcome ACCEPTED
+
+-- !query
+select getbit(11L, 64)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 20181117 >> 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 20181117 << 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 20181117 >>> 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 20181117 > > 2
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT 20181117 < < 2
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT 20181117 > >> 2
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT 20181117 <<< 2
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT 20181117 >>>> 2
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+select cast(null as array<array<int>>), 20181117 >> 2
+-- !outcome ACCEPTED
+
+-- !query
+select cast(null as array<array<int>>), 20181117 >>> 2
+-- !outcome ACCEPTED
+
+-- !query
+select cast(null as map<int, array<int>>), 20181117 >> 2
+-- !outcome ACCEPTED
+
+-- !query
+select 1 << 1 + 2 as plus_over_shift
+-- !outcome ACCEPTED
+
+-- !query
+select 2 >> 1 << 1 as left_to_right
+-- !outcome ACCEPTED
+
+-- !query
+select 1 & 2 >> 1 as shift_over_ampersand
+-- !outcome ACCEPTED

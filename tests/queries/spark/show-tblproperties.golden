@@ -1,0 +1,52 @@
+-- !query
+CREATE TABLE tbl (a INT, b STRING, c INT) USING parquet
+TBLPROPERTIES('p1'='v1', 'p2'='v2', password = 'password')
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TBLPROPERTIES tbl
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TBLPROPERTIES tbl("p1")
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TBLPROPERTIES tbl("p3")
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE tbl
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW view TBLPROPERTIES('p1'='v1', 'p2'='v2') AS SELECT 1 AS c1
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TBLPROPERTIES view
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TBLPROPERTIES view("p1")
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TBLPROPERTIES view("p3")
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW view
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW tv AS SELECT 1 AS c1
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TBLPROPERTIES tv
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW tv
+-- !outcome ACCEPTED

@@ -1,0 +1,579 @@
+-- !query
+CREATE TEMPORARY VIEW t AS SELECT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0)) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as string) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00.0' as timestamp) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast(2 as tinyint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast(2 as smallint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast(2 as int) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast(2 as bigint) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast(2 as float) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast(2 as double) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast(2 as decimal(10, 0)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast(2 as string) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast('2' as binary) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast(2 as boolean) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-12 09:30:00' as date) FROM t UNION SELECT cast('2017-12-11 09:30:00' as date) FROM t
+-- !outcome ACCEPTED

@@ -1,0 +1,107 @@
+-- !query
+CREATE DATABASE showdb
+-- !outcome ACCEPTED
+
+-- !query
+USE showdb
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE show_t1(a String, b Int, c String, d String) USING parquet PARTITIONED BY (c, d)
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE show_t1 ADD PARTITION (c='Us', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE show_t2(b String, d Int) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW show_t3(e int) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE GLOBAL TEMP VIEW show_t4 AS SELECT 1 as col1
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLES
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLES IN showdb
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLES 'show_t*'
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLES LIKE 'show_t1*|show_t2*'
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLES IN showdb 'show_t*'
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLES IN showdb LIKE 'show_t*'
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLE EXTENDED LIKE 'show_t*'
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLE EXTENDED
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SHOW TABLE EXTENDED LIKE 'show_t1' PARTITION(c='Us', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLE EXTENDED PARTITION(c='Us', d=1)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SHOW TABLE EXTENDED LIKE 'show_t*' PARTITION(c='Us', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLE EXTENDED LIKE 'show_t1' PARTITION(c='Us')
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLE EXTENDED LIKE 'show_t1' PARTITION(a='Us', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLE EXTENDED LIKE 'show_t1' PARTITION(c='Ch', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE show_t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE show_t2
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW  show_t3
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW  global_temp.show_t4
+-- !outcome ACCEPTED
+
+-- !query
+USE default
+-- !outcome ACCEPTED
+
+-- !query
+DROP DATABASE showdb
+-- !outcome ACCEPTED

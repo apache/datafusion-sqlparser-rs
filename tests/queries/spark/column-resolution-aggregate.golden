@@ -1,0 +1,43 @@
+-- !query
+CREATE TEMPORARY VIEW v1 AS VALUES (1, 1, 1), (2, 2, 1) AS t(a, b, k)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW v2 AS VALUES (1, 1, 1), (2, 2, 1) AS t(x, y, all)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT max(a) AS b, b FROM v1 GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a FROM v1 WHERE (12, 13) IN (SELECT max(x + 10) AS a, a + 1 FROM v2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a AS k FROM v1 GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT x FROM v2 GROUP BY all
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a AS all, b FROM v1 GROUP BY all
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k AS lca, lca + 1 AS col FROM v1 GROUP BY k, col
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k AS lca, lca + 1 AS col FROM v1 GROUP BY all
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k AS lca, lca + 1 AS col FROM v1 GROUP BY lca
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v2 WHERE EXISTS (SELECT a, b FROM v1 GROUP BY all)
+-- !outcome ACCEPTED

@@ -1,0 +1,321 @@
+-- !query
+DROP VIEW IF EXISTS t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS t2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW t1 AS VALUES (0, 1), (1, 2) t(c1, c2)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW t2 AS VALUES (0, 1), (1, 2), (1, 3) t(partition_col, input)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM udtf(1, 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM udtf(-1, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM udtf(0, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM udtf(0, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a, b FROM udtf(1, 2) t(a, b)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM t1, LATERAL udtf(c1, c2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM t1 LEFT JOIN LATERAL udtf(c1, c2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM udtf(1, 2) t(c1, c2), LATERAL udtf(c1, c2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM udtf(cast(rand(0) AS int) + 1, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFCountSumLast(TABLE(t2) WITH SINGLE PARTITION)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFCountSumLast(TABLE(t2) PARTITION BY partition_col ORDER BY input)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFCountSumLast(TABLE(t2) PARTITION BY partition_col ORDER BY input DESC)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+    VALUES (0), (1) AS t(col)
+    JOIN LATERAL
+    UDTFCountSumLast(TABLE(t2) PARTITION BY partition_col ORDER BY input DESC)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFWithSinglePartition(0, TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFWithSinglePartition(1, TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFWithSinglePartition(0, TABLE(t2) WITH SINGLE PARTITION)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFWithSinglePartition(0, TABLE(t2) PARTITION BY partition_col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+    VALUES (0), (1) AS t(col)
+    JOIN LATERAL
+    UDTFWithSinglePartition(0, TABLE(t2) PARTITION BY partition_col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFPartitionByOrderBy(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFPartitionByOrderBy(TABLE(t2) WITH SINGLE PARTITION)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFPartitionByOrderBy(TABLE(t2) PARTITION BY partition_col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+    VALUES (0), (1) AS t(col)
+    JOIN LATERAL
+    UDTFPartitionByOrderBy(TABLE(t2) PARTITION BY partition_col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFPartitionByOrderByComplexExpr(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFPartitionByOrderBySelectExpr(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFPartitionByOrderBySelectComplexExpr(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFPartitionByOrderBySelectExprOnlyPartitionColumn(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidSelectExprParseError(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidSelectExprStringValue(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidComplexSelectExprMissingAlias(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidOrderByAscKeyword(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidOrderByStringList(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidPartitionByAndWithSinglePartition(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidPartitionByAndWithSinglePartition(TABLE(t2) WITH SINGLE PARTITION)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidPartitionByAndWithSinglePartition(TABLE(t2) PARTITION BY partition_col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+    VALUES (0), (1) AS t(col)
+    JOIN LATERAL
+    UDTFInvalidPartitionByAndWithSinglePartition(TABLE(t2) PARTITION BY partition_col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidOrderByWithoutPartitionBy(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidOrderByWithoutPartitionBy(TABLE(t2) WITH SINGLE PARTITION)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidOrderByWithoutPartitionBy(TABLE(t2) PARTITION BY partition_col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+    VALUES (0), (1) AS t(col)
+    JOIN LATERAL
+    UDTFInvalidOrderByWithoutPartitionBy(TABLE(t2) PARTITION BY partition_col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidEvalReturnsNoneToNonNullableColumnScalarType(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidEvalReturnsNoneToNonNullableColumnArrayType(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidEvalReturnsNoneToNonNullableColumnArrayElementType(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidEvalReturnsNoneToNonNullableColumnStructType(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidEvalReturnsNoneToNonNullableColumnMapType(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidTerminateReturnsNoneToNonNullableColumnScalarType(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidTerminateReturnsNoneToNonNullableColumnArrayType(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidTerminateReturnsNoneToNonNullableColumnArrayElementType(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidTerminateReturnsNoneToNonNullableColumnStructType(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidTerminateReturnsNoneToNonNullableColumnMapType(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFForwardStateFromAnalyzeWithKwargs()
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFForwardStateFromAnalyzeWithKwargs(1, 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFForwardStateFromAnalyzeWithKwargs(invalid => 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFForwardStateFromAnalyzeWithKwargs(argument => 1, argument => 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidAnalyzeMethodWithSinglePartitionNoInputTable(argument => 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidAnalyzeMethodWithPartitionByNoInputTable(argument => 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidAnalyzeMethodReturnsNonStructTypeSchema(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidAnalyzeMethodWithPartitionByListOfStrings(argument => TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidForwardStateFromAnalyzeTooManyInitArgs(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM InvalidNotForwardStateFromAnalyzeTooManyInitArgs(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFWithSinglePartition(1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFWithSinglePartition(1, 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFWithSinglePartition(1, invalid_arg_name => 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFWithSinglePartition(1, initial_count => 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFWithSinglePartition(initial_count => 1, initial_count => 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFInvalidPartitionByOrderByParseError(TABLE(t2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM UDTFPartitionByIndexingBug(
+    TABLE(
+        SELECT
+            5 AS unused_col,
+            'hi' AS partition_col,
+            1.0 AS double_col
+
+        UNION ALL
+
+        SELECT
+            4 AS unused_col,
+            'hi' AS partition_col,
+            1.0 AS double_col
+    )
+)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+    InvalidEvalReturnsNoneToNonNullableColumnScalarType(TABLE(SELECT 1 AS X), unresolved_column)
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW t2
+-- !outcome ACCEPTED

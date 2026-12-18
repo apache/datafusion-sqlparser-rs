@@ -1,0 +1,39 @@
+-- !query
+CREATE TABLE t1(col1 INT, col2 STRING)
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE all = 1
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE a = 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col1, SUM(col2) FROM t1 GROUP BY ALL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col1, SUM(col2) FROM t1 GROUP BY ALL ORDER BY ALL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col1, col2 FROM t1 ORDER BY ALL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col1 AS a, SUM(col2) FROM t1 GROUP BY a
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMP VARIABLE a
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMP VARIABLE all
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t1
+-- !outcome ACCEPTED

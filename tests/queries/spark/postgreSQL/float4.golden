@@ -1,0 +1,175 @@
+-- !query
+CREATE TABLE FLOAT4_TBL (f1  float) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT4_TBL VALUES (float('    0.0'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT4_TBL VALUES (float('1004.30   '))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT4_TBL VALUES (float('     -34.84    '))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT4_TBL VALUES (float('1.2345678901234e+20'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT4_TBL VALUES (float('1.2345678901234e-20'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float('NaN')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float('nan')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float('   NAN  ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float('infinity')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float('          -INFINiTY   ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float('N A N')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float('NaN x')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float(' INFINITY    x')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float('Infinity') + 100.0
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float('Infinity') / float('Infinity')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float('nan') / float('nan')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT float(decimal('nan'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, * FROM FLOAT4_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS four, f.* FROM FLOAT4_TBL f WHERE f.f1 <> '1004.3'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS one, f.* FROM FLOAT4_TBL f WHERE f.f1 = '1004.3'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.* FROM FLOAT4_TBL f WHERE '1004.3' > f.f1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.* FROM FLOAT4_TBL f WHERE  f.f1 < '1004.3'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS four, f.* FROM FLOAT4_TBL f WHERE '1004.3' >= f.f1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS four, f.* FROM FLOAT4_TBL f WHERE  f.f1 <= '1004.3'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.f1, f.f1 * '-10' AS x FROM FLOAT4_TBL f
+   WHERE f.f1 > '0.0'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.f1, f.f1 + '-10' AS x FROM FLOAT4_TBL f
+   WHERE f.f1 > '0.0'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.f1, f.f1 / '-10' AS x FROM FLOAT4_TBL f
+   WHERE f.f1 > '0.0'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.f1, f.f1 - '-10' AS x FROM FLOAT4_TBL f
+   WHERE f.f1 > '0.0'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, * FROM FLOAT4_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT smallint(float('32767.4'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT smallint(float('32767.6'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT smallint(float('-32768.4'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT smallint(float('-32768.6'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT int(float('2147483520'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT int(float('2147483647'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT int(float('-2147483648.5'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT int(float('-2147483900'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bigint(float('9223369837831520256'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bigint(float('9223372036854775807'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bigint(float('-9223372036854775808.5'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bigint(float('-9223380000000000000'))
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE FLOAT4_TBL
+-- !outcome ACCEPTED

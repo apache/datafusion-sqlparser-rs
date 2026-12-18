@@ -881,3 +881,43 @@ fn parse_caret_not_equal() {
         ))
     );
 }
+
+#[test]
+fn parse_number_with_negative_scale() {
+    use sqlparser::dialect::GenericDialect;
+
+    oracle().one_statement_parses_to(
+        "SELECT CAST(42 AS NUMBER(5,-1)) FROM dual",
+        "SELECT CAST(42 AS NUMBER(5, -1)) FROM dual",
+    );
+    oracle().verified_stmt("CREATE TABLE t (n NUMBER(10, -2), p NUMBER(5, 2))");
+
+    for sql in [
+        "CREATE TABLE t (n NUMBER(,5, -1))",
+        "CREATE TABLE t (n other_type(5, -1))",
+        "CREATE TABLE t (n s.NUMBER(5, -1))",
+        r#"CREATE TABLE t (n "NUMBER"(5, -1))"#,
+    ] {
+        assert_eq!(
+            oracle().parse_sql_statements(sql),
+            Err(ParserError::ParserError(
+                "Expected: type modifiers, found: -".into()
+            ))
+        );
+    }
+
+    assert_eq!(
+        oracle().parse_sql_statements("CREATE TABLE t (n NUMBER(5, -1L))"),
+        Err(ParserError::ParserError(
+            "Expected: an integer scale, found: 1L".into()
+        ))
+    );
+
+    assert_eq!(
+        TestedDialects::new(vec![Box::new(GenericDialect)])
+            .parse_sql_statements("CREATE TABLE t (n NUMBER(5, -1))"),
+        Err(ParserError::ParserError(
+            "Expected: type modifiers, found: -".into()
+        ))
+    );
+}

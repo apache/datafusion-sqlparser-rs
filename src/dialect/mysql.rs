@@ -38,6 +38,10 @@ const RESERVED_FOR_TABLE_ALIAS_MYSQL: &[Keyword] = &[
 pub struct MySqlDialect {}
 
 impl Dialect for MySqlDialect {
+    fn supports_binary_column_attribute(&self) -> bool {
+        true
+    }
+
     /// Only select-list aliases may use string quoting, see
     /// <https://dev.mysql.com/doc/refman/8.4/en/problems-with-alias.html>
     fn supports_string_literal_table_alias(&self, _explicit: bool) -> bool {

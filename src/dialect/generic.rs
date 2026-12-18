@@ -109,6 +109,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_nth_value_from_first_last(&self) -> bool {
+        true
+    }
+
     fn supports_dictionary_syntax(&self) -> bool {
         true
     }

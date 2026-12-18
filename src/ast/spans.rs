@@ -1938,6 +1938,7 @@ impl Spanned for Function {
             args,
             filter,
             null_treatment: _, // enum
+            nth_value_from: _, // enum
             over: _,           // todo
             within_group,
             keep,

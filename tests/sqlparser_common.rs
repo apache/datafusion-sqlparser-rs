@@ -1451,6 +1451,7 @@ fn parse_select_count_wildcard() {
             over: None,
             within_group: vec![],
             keep: None,
+            nth_value_from: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -1476,6 +1477,7 @@ fn parse_select_count_distinct() {
             null_treatment: None,
             within_group: vec![],
             keep: None,
+            nth_value_from: None,
             filter: None,
             over: None
         }),
@@ -3648,6 +3650,7 @@ fn parse_select_having() {
                 over: None,
                 within_group: vec![],
                 keep: None,
+                nth_value_from: None,
             })),
             op: BinaryOperator::Gt,
             right: Box::new(Expr::value(number("1"))),
@@ -3726,6 +3729,7 @@ fn parse_select_qualify() {
                 })),
                 within_group: vec![],
                 keep: None,
+                nth_value_from: None,
             })),
             op: BinaryOperator::Eq,
             right: Box::new(Expr::value(number("1"))),
@@ -4175,6 +4179,7 @@ fn parse_listagg() {
                 },
             ],
             keep: None,
+            nth_value_from: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -4347,6 +4352,47 @@ fn parse_window_function_null_treatment_arg() {
             .parse_sql_statements(sql)
             .unwrap_err(),
         ParserError::ParserError("Expected: ), found: IGNORE".to_string())
+    );
+}
+
+#[test]
+fn parse_nth_value_from_first_last() {
+    let dialects = all_dialects_where(|d| d.supports_nth_value_from_first_last());
+    let nth_value = |sql: &str| -> (Function, Vec<TableWithJoins>) {
+        let select = dialects.verified_only_select(sql);
+        let SelectItem::UnnamedExpr(Expr::Function(function)) = &select.projection[0] else {
+            panic!("expected a function call, got {:?}", select.projection[0]);
+        };
+        (function.clone(), select.from)
+    };
+
+    let (function, from) = nth_value("SELECT NTH_VALUE(x, 2) FROM LAST OVER (ORDER BY y) FROM t");
+    assert_eq!(function.nth_value_from, Some(NthValueFrom::Last));
+    assert_eq!(function.null_treatment, None);
+    assert_eq!(from.len(), 1);
+
+    // FROM FIRST followed by a null treatment and a window frame
+    let (function, from) = nth_value(
+        "SELECT NTH_VALUE(phone, 1 + 1) FROM FIRST IGNORE NULLS OVER (ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) FROM customers",
+    );
+    assert_eq!(function.nth_value_from, Some(NthValueFrom::First));
+    assert_eq!(function.null_treatment, Some(NullTreatment::IgnoreNulls));
+    assert_eq!(from.len(), 1);
+
+    // Without a following OVER or null treatment, FIRST and LAST are table names
+    for sql in [
+        "SELECT NTH_VALUE(x, 2) FROM first",
+        "SELECT NTH_VALUE(x, 2) OVER (ORDER BY y) FROM last",
+    ] {
+        let (function, from) = nth_value(sql);
+        assert_eq!(function.nth_value_from, None);
+        assert_eq!(from.len(), 1);
+    }
+
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_nth_value_from_first_last())
+            .parse_sql_statements("SELECT NTH_VALUE(x, 2) FROM LAST OVER (ORDER BY y) FROM t"),
+        Err(ParserError::ParserError("Expected: ), found: y".into()))
     );
 }
 
@@ -6712,6 +6758,7 @@ fn parse_named_argument_function() {
             over: None,
             within_group: vec![],
             keep: None,
+            nth_value_from: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6753,6 +6800,7 @@ fn parse_named_argument_function_with_eq_operator() {
             over: None,
             within_group: vec![],
             keep: None,
+            nth_value_from: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6826,6 +6874,7 @@ fn parse_window_functions() {
             })),
             within_group: vec![],
             keep: None,
+            nth_value_from: None,
         }),
         expr_from_projection(&select.projection[0])
     );
@@ -6967,6 +7016,7 @@ fn test_parse_named_window() {
                     })),
                     within_group: vec![],
                     keep: None,
+                    nth_value_from: None,
                 }),
                 alias: Ident {
                     value: "min1".to_string(),
@@ -7003,6 +7053,7 @@ fn test_parse_named_window() {
                     })),
                     within_group: vec![],
                     keep: None,
+                    nth_value_from: None,
                 }),
                 alias: Ident {
                     value: "max1".to_string(),
@@ -12170,6 +12221,7 @@ fn parse_time_functions() {
             over: None,
             within_group: vec![],
             keep: None,
+            nth_value_from: None,
         };
         assert_eq!(
             &Expr::Function(select_localtime_func_call_ast.clone()),
@@ -13961,6 +14013,7 @@ fn parse_call() {
             over: None,
             within_group: vec![],
             keep: None,
+            nth_value_from: None,
         })
     );
 }
@@ -14481,6 +14534,7 @@ fn parse_map_access_expr() {
                     over: None,
                     within_group: vec![],
                     keep: None,
+                    nth_value_from: None,
                     uses_odbc_syntax: false,
                 }),
             }),
@@ -14824,6 +14878,7 @@ fn test_selective_aggregation() {
                 over: None,
                 within_group: vec![],
                 keep: None,
+                nth_value_from: None,
                 null_treatment: None
             })),
             SelectItem::ExprWithAlias {
@@ -14852,6 +14907,7 @@ fn test_selective_aggregation() {
                     over: None,
                     within_group: vec![],
                     keep: None,
+                    nth_value_from: None,
                 }),
                 alias: Ident::new("agg2")
             },
@@ -17764,6 +17820,7 @@ fn parse_composite_access_expr() {
                 over: None,
                 within_group: vec![],
                 keep: None,
+                nth_value_from: None,
             })),
             access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("b")))]
         }
@@ -17789,6 +17846,7 @@ fn parse_composite_access_expr() {
                 over: None,
                 within_group: vec![],
                 keep: None,
+                nth_value_from: None,
             })),
             access_chain: vec![
                 AccessExpr::Dot(Expr::Identifier(Ident::new("b"))),
@@ -17816,6 +17874,7 @@ fn parse_composite_access_expr() {
             over: None,
             within_group: vec![],
             keep: None,
+            nth_value_from: None,
         })),
         access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("b")))],
     };
@@ -23055,6 +23114,7 @@ fn parse_delimited_identifiers() {
             over: None,
             within_group: vec![],
             keep: None,
+            nth_value_from: None,
         }),
         expr_from_projection(&select.projection[1]),
     );

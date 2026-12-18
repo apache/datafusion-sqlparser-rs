@@ -11586,7 +11586,8 @@ fn parse_merge() {
                                         Ident::new("stg"),
                                         Ident::new("C")
                                     ]),
-                                ])]
+                                ])],
+                                values_token: AttachedToken::empty(),
                             }),
                             insert_predicate: None,
                         }),

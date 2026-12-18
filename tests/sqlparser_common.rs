@@ -23858,6 +23858,12 @@ fn parse_trailing_end_keyword_is_not_silently_dropped() {
 }
 
 #[test]
+fn parse_number_without_suffix() {
+    all_dialects_where(|d| !d.supports_numeric_prefix() && !d.is_numeric_literal_suffix("1", "D"))
+        .one_statement_parses_to("SELECT 1D", "SELECT 1 AS D");
+}
+
+#[test]
 fn parse_national_character_string_types() {
     let dialects = all_dialects();
     for data_type in [

@@ -16693,7 +16693,11 @@ impl<'a> Parser<'a> {
             SetExpr::Query(subquery)
         } else if self.parse_keyword(Keyword::VALUES) {
             let is_mysql = dialect_of!(self is MySqlDialect);
-            SetExpr::Values(self.parse_values(is_mysql, false)?)
+            let mut values = self.parse_values(is_mysql, false)?;
+            if self.dialect.supports_values_with_table_alias() {
+                values.alias = self.maybe_parse_table_alias()?;
+            }
+            SetExpr::Values(values)
         } else if self.dialect.supports_singular_value_keyword()
             && self.parse_keyword(Keyword::VALUE)
         {
@@ -21702,6 +21706,7 @@ impl<'a> Parser<'a> {
             explicit_row,
             rows,
             value_keyword,
+            alias: None,
         })
     }
 

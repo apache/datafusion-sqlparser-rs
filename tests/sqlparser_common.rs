@@ -11573,6 +11573,7 @@ fn parse_merge() {
                             kind: MergeInsertKind::Values(Values {
                                 value_keyword: false,
                                 explicit_row: false,
+                                alias: None,
                                 rows: vec![Parens::with_empty_span(vec![
                                     Expr::CompoundIdentifier(vec![
                                         Ident::new("stg"),
@@ -24305,4 +24306,46 @@ fn parse_create_table_as_column_names() {
             "{sql}"
         );
     }
+}
+
+#[test]
+fn parse_values_with_table_alias() {
+    let dialects = all_dialects_where(|d| d.supports_values_with_table_alias());
+    let query = dialects.verified_query("VALUES (1, 2) AS t (a, b)");
+    let SetExpr::Values(values) = *query.body else {
+        panic!("expected VALUES, got {:?}", query.body);
+    };
+    assert_eq!(
+        values.alias,
+        Some(TableAlias {
+            explicit: true,
+            name: Ident::new("t"),
+            columns: vec![
+                TableAliasColumnDef::from_name("a"),
+                TableAliasColumnDef::from_name("b"),
+            ],
+            at: None,
+        })
+    );
+    let span = dialects.run_parser_method("VALUES (1, 2) AS t (a, b)", |p| {
+        p.parse_query().unwrap().body.span()
+    });
+    assert_eq!(span, Span::new(Location::new(1, 8), Location::new(1, 25)));
+
+    dialects.verified_stmt("VALUES (1), (2) t");
+    dialects.verified_stmt("VALUES (1) AS t (a) UNION ALL VALUES (2) AS u (a)");
+    dialects.verified_stmt("VALUES (1), (2) AS t (a) ORDER BY a LIMIT 1");
+    dialects.verified_stmt("VALUES (1), (2) ORDER BY 1");
+    dialects.verified_stmt("SELECT * FROM (VALUES (1) AS t (a))");
+    dialects.verified_stmt("CREATE VIEW v AS VALUES (1, 2) AS t (a, b)");
+    dialects.verified_stmt("WITH c AS (VALUES (1) AS t (a)) SELECT * FROM c");
+    dialects.one_statement_parses_to("VALUES (1, 2) AS t(a, b)", "VALUES (1, 2) AS t (a, b)");
+
+    let dialects = all_dialects_where(|d| !d.supports_values_with_table_alias());
+    assert_eq!(
+        dialects
+            .parse_sql_statements("VALUES (1, 2) AS t(a, b)")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: AS".to_string())
+    );
 }

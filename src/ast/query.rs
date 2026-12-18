@@ -3804,6 +3804,10 @@ pub struct Values {
     pub value_keyword: bool,
     /// The list of rows, each row is a list of expressions.
     pub rows: Vec<Parens<Vec<Expr>>>,
+    /// The table alias of `VALUES` as a whole query, as in `VALUES (1, 2) AS t(a, b)`.
+    ///
+    /// See [`Dialect::supports_values_with_table_alias`](crate::dialect::Dialect::supports_values_with_table_alias).
+    pub alias: Option<TableAlias>,
 }
 
 impl fmt::Display for Values {
@@ -3819,6 +3823,9 @@ impl fmt::Display for Values {
             delim = ",";
             SpaceOrNewline.fmt(f)?;
             Indent(format_args!("{prefix}({})", display_comma_separated(row))).fmt(f)?;
+        }
+        if let Some(alias) = &self.alias {
+            write!(f, " {alias}")?;
         }
         Ok(())
     }

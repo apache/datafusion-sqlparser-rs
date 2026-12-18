@@ -122,6 +122,10 @@ impl Dialect for SparkSqlDialect {
         true
     }
 
+    fn supports_values_with_table_alias(&self) -> bool {
+        true
+    }
+
     fn require_interval_qualifier(&self) -> bool {
         true
     }

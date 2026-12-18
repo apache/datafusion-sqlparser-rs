@@ -1,0 +1,15 @@
+-- !query
+select percentile_cont(0.5) within group (order by b) from aggtest
+-- !outcome ACCEPTED
+
+-- !query
+select percentile_cont(0.5) within group (order by b), sum(b) from aggtest
+-- !outcome ACCEPTED
+
+-- !query
+select percentile_cont(0.5) within group (order by thousand) from tenk1
+-- !outcome ACCEPTED
+
+-- !query
+select percentile_disc(0.5) within group (order by thousand) from tenk1
+-- !outcome ACCEPTED

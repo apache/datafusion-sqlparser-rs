@@ -1,0 +1,159 @@
+-- !query
+CREATE TEMPORARY VIEW t AS SELECT 1
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as tinyint) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as smallint) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as int) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as bigint) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as float) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as double) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as decimal(10, 0)) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2017-12-11' as string) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2017-12-11 09:30:00' as string) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast('1' as binary) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as boolean) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2017-12-11 09:30:00.0' as timestamp) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2017-12-11 09:30:00' as date) + interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast(1 as tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast(1 as smallint)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast(1 as int)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast(1 as bigint)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast(1 as float)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast(1 as double)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast(1 as decimal(10, 0))
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast('2017-12-11' as string)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast('2017-12-11 09:30:00' as string)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast('1' as binary)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast(1 as boolean)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast('2017-12-11 09:30:00.0' as timestamp)
+-- !outcome ACCEPTED
+
+-- !query
+select interval 2 day + cast('2017-12-11 09:30:00' as date)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as tinyint) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as smallint) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as int) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as bigint) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as float) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as double) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as decimal(10, 0)) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2017-12-11' as string) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2017-12-11 09:30:00' as string) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast('1' as binary) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1 as boolean) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2017-12-11 09:30:00.0' as timestamp) - interval 2 day
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2017-12-11 09:30:00' as date) - interval 2 day
+-- !outcome ACCEPTED

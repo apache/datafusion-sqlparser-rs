@@ -1,0 +1,410 @@
+-- !query
+SELECT 1 AS one
+-- !outcome ACCEPTED
+
+-- !query
+SELECT true AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT false AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('t') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('   f           ') AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('true') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('test') AS error
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('false') AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('foo') AS error
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('y') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('yes') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('yeah') AS error
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('n') AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('no') AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('nay') AS error
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('on') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('off') AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('of') AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('o') AS error
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('on_') AS error
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('off_') AS error
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('1') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('11') AS error
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('0') AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('000') AS error
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('') AS error
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('t') or boolean('f') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('t') and boolean('f') AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT not boolean('f') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('t') = boolean('f') AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('t') <> boolean('f') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('t') > boolean('f') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('t') >= boolean('f') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('f') < boolean('t') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean('f') <= boolean('t') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean(string('TrUe')) AS true, boolean(string('fAlse')) AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean(string('    true   ')) AS true,
+       boolean(string('     FALSE')) AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT string(boolean(true)) AS true, string(boolean(false)) AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean(string('  tru e ')) AS invalid
+-- !outcome ACCEPTED
+
+-- !query
+SELECT boolean(string('')) AS invalid
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE BOOLTBL1 (f1 boolean) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL1 VALUES (cast('t' as boolean))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL1 VALUES (cast('True' as boolean))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL1 VALUES (cast('true' as boolean))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS t_3, BOOLTBL1.* FROM BOOLTBL1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS t_3, BOOLTBL1.*
+   FROM BOOLTBL1
+   WHERE f1 = boolean('true')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS t_3, BOOLTBL1.*
+   FROM BOOLTBL1
+   WHERE f1 <> boolean('false')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS zero, BOOLTBL1.*
+   FROM BOOLTBL1
+   WHERE booleq(boolean('false'), f1)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL1 VALUES (boolean('f'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS f_1, BOOLTBL1.*
+   FROM BOOLTBL1
+   WHERE f1 = boolean('false')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE BOOLTBL2 (f1 boolean) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL2 VALUES (boolean('f'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL2 VALUES (boolean('false'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL2 VALUES (boolean('False'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL2 VALUES (boolean('FALSE'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL2
+   VALUES (boolean('XXX'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS f_4, BOOLTBL2.* FROM BOOLTBL2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS tf_12, BOOLTBL1.*, BOOLTBL2.*
+   FROM BOOLTBL1, BOOLTBL2
+   WHERE BOOLTBL2.f1 <> BOOLTBL1.f1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS tf_12, BOOLTBL1.*, BOOLTBL2.*
+   FROM BOOLTBL1, BOOLTBL2
+   WHERE boolne(BOOLTBL2.f1,BOOLTBL1.f1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS ff_4, BOOLTBL1.*, BOOLTBL2.*
+   FROM BOOLTBL1, BOOLTBL2
+   WHERE BOOLTBL2.f1 = BOOLTBL1.f1 and BOOLTBL1.f1 = boolean('false')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS tf_12_ff_4, BOOLTBL1.*, BOOLTBL2.*
+   FROM BOOLTBL1, BOOLTBL2
+   WHERE BOOLTBL2.f1 = BOOLTBL1.f1 or BOOLTBL1.f1 = boolean('true')
+   ORDER BY BOOLTBL1.f1, BOOLTBL2.f1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS True, f1
+   FROM BOOLTBL1
+   WHERE f1 IS TRUE
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `Not False`, f1
+   FROM BOOLTBL1
+   WHERE f1 IS NOT FALSE
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `False`, f1
+   FROM BOOLTBL1
+   WHERE f1 IS FALSE
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `Not True`, f1
+   FROM BOOLTBL1
+   WHERE f1 IS NOT TRUE
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `True`, f1
+   FROM BOOLTBL2
+   WHERE f1 IS TRUE
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `Not False`, f1
+   FROM BOOLTBL2
+   WHERE f1 IS NOT FALSE
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `False`, f1
+   FROM BOOLTBL2
+   WHERE f1 IS FALSE
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `Not True`, f1
+   FROM BOOLTBL2
+   WHERE f1 IS NOT TRUE
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE BOOLTBL3 (d string, b boolean, o int) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL3 VALUES ('true', true, 1)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL3 VALUES ('false', false, 2)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO BOOLTBL3 VALUES ('null', null, 3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+    d,
+    b IS TRUE AS istrue,
+    b IS NOT TRUE AS isnottrue,
+    b IS FALSE AS isfalse,
+    b IS NOT FALSE AS isnotfalse,
+    b IS UNKNOWN AS isunknown,
+    b IS NOT UNKNOWN AS isnotunknown
+FROM booltbl3 ORDER BY o
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE booltbl4(isfalse boolean, istrue boolean, isnul boolean) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO booltbl4 VALUES (false, true, null)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT istrue AND isnul AND istrue FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT istrue AND istrue AND isnul FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT isnul AND istrue AND istrue FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT isfalse AND isnul AND istrue FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT istrue AND isfalse AND isnul FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT isnul AND istrue AND isfalse FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT isfalse OR isnul OR isfalse FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT isfalse OR isfalse OR isnul FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT isnul OR isfalse OR isfalse FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT isfalse OR isnul OR istrue FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT istrue OR isfalse OR isnul FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT isnul OR istrue OR isfalse FROM booltbl4
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE  BOOLTBL1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE  BOOLTBL2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE  BOOLTBL3
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE  BOOLTBL4
+-- !outcome ACCEPTED

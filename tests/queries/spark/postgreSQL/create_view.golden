@@ -1,0 +1,852 @@
+-- !query
+CREATE TABLE emp (
+  name string,
+  age int,
+  salary int,
+  manager string
+) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW toyemp AS
+   SELECT name, age, /* location ,*/ 12*salary AS annualsal
+   FROM emp
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW toyemp
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE emp
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE view_base_table (key int /* PRIMARY KEY */, data varchar(20)) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW key_dependent_view AS
+   SELECT * FROM view_base_table GROUP BY key
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW key_dependent_view_no_cols AS
+   SELECT FROM view_base_table GROUP BY key HAVING length(data) > 0
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE viewtest_tbl (a int, b int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO viewtest_tbl VALUES (5, 10), (10, 15), (15, 20), (20, 25)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW viewtest AS
+	SELECT * FROM viewtest_tbl
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW viewtest AS
+	SELECT * FROM viewtest_tbl WHERE a > 10
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM viewtest
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW viewtest AS
+	SELECT a, b FROM viewtest_tbl WHERE a > 5 ORDER BY b DESC
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM viewtest
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW viewtest AS
+	SELECT a FROM viewtest_tbl WHERE a <> 20
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW viewtest AS
+	SELECT 1, * FROM viewtest_tbl
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW viewtest AS
+	SELECT a, decimal(b) FROM viewtest_tbl
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW viewtest AS
+	SELECT a, b, 0 AS c FROM viewtest_tbl
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW viewtest
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE viewtest_tbl
+-- !outcome ACCEPTED
+
+-- !query
+CREATE SCHEMA temp_view_test
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE temp_view_test.base_table (a int, id int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE temp_view_test.base_table2 (a int, id int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+USE temp_view_test
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW temp_table AS SELECT * FROM VALUES
+  (1, 1) as temp_table(a, id)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v1 AS SELECT * FROM base_table
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED v1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v1_temp AS SELECT * FROM temp_table
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMP VIEW v2_temp AS SELECT * FROM base_table
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED v2_temp
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW temp_view_test.v2 AS SELECT * FROM base_table
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED temp_view_test.v2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW temp_view_test.v3_temp AS SELECT * FROM temp_table
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v3 AS
+    SELECT t1.a AS t1_a, t2.a AS t2_a
+    FROM base_table t1, base_table2 t2
+    WHERE t1.id = t2.id
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED v3
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v4_temp AS
+    SELECT t1.a AS t1_a, t2.a AS t2_a
+    FROM base_table t1, temp_table t2
+    WHERE t1.id = t2.id
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v5_temp AS
+    SELECT t1.a AS t1_a, t2.a AS t2_a, t3.a AS t3_a
+    FROM base_table t1, base_table2 t2, temp_table t3
+    WHERE t1.id = t2.id and t2.id = t3.id
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v4 AS SELECT * FROM base_table WHERE id IN (SELECT id FROM base_table2)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED v4
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v5 AS SELECT t1.id, t2.a FROM base_table t1, (SELECT * FROM base_table2) t2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED v5
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v6 AS SELECT * FROM base_table WHERE EXISTS (SELECT 1 FROM base_table2)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED v6
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v7 AS SELECT * FROM base_table WHERE NOT EXISTS (SELECT 1 FROM base_table2)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED v7
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v8 AS SELECT * FROM base_table WHERE EXISTS (SELECT 1)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED v8
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v6_temp AS SELECT * FROM base_table WHERE id IN (SELECT id FROM temp_table)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v7_temp AS SELECT t1.id, t2.a FROM base_table t1, (SELECT * FROM temp_table) t2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v8_temp AS SELECT * FROM base_table WHERE EXISTS (SELECT 1 FROM temp_table)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v9_temp AS SELECT * FROM base_table WHERE NOT EXISTS (SELECT 1 FROM temp_table)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v10_temp AS SELECT * FROM v7_temp
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v11_temp AS SELECT t1.id, t2.a FROM base_table t1, v10_temp t2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v12_temp AS SELECT true FROM v11_temp
+-- !outcome ACCEPTED
+
+-- !query
+CREATE SCHEMA testviewschm2
+-- !outcome ACCEPTED
+
+-- !query
+USE testviewschm2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t1 (num int, name string) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t2 (num2 int, value string) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMP VIEW tt AS SELECT * FROM VALUES
+  (1, 'a') AS tt(num2, value)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW nontemp1 AS SELECT * FROM t1 CROSS JOIN t2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED nontemp1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW temporal1 AS SELECT * FROM t1 CROSS JOIN tt
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW nontemp2 AS SELECT * FROM t1 INNER JOIN t2 ON t1.num = t2.num2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED nontemp2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW temporal2 AS SELECT * FROM t1 INNER JOIN tt ON t1.num = tt.num2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW nontemp3 AS SELECT * FROM t1 LEFT JOIN t2 ON t1.num = t2.num2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED nontemp3
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW temporal3 AS SELECT * FROM t1 LEFT JOIN tt ON t1.num = tt.num2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW nontemp4 AS SELECT * FROM t1 LEFT JOIN t2 ON t1.num = t2.num2 AND t2.value = 'xxx'
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED nontemp4
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW temporal4 AS SELECT * FROM t1 LEFT JOIN tt ON t1.num = tt.num2 AND tt.value = 'xxx'
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW temporal5 AS SELECT * FROM t1 WHERE num IN (SELECT num FROM t1 WHERE EXISTS (SELECT 1 FROM tt))
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tbl1 ( a int, b int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tbl2 (c int, d int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tbl3 (e int, f int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tbl4 (g int, h int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tmptbl (i int, j int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO tmptbl VALUES (1, 1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE   VIEW  pubview AS SELECT * FROM tbl1 WHERE tbl1.a
+BETWEEN (SELECT d FROM tbl2 WHERE c = 1) AND (SELECT e FROM tbl3 WHERE f = 2)
+AND EXISTS (SELECT g FROM tbl4 LEFT JOIN tbl3 ON tbl4.h = tbl3.f)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED pubview
+-- !outcome ACCEPTED
+
+-- !query
+CREATE   VIEW  mytempview AS SELECT * FROM tbl1 WHERE tbl1.a
+BETWEEN (SELECT d FROM tbl2 WHERE c = 1) AND (SELECT e FROM tbl3 WHERE f = 2)
+AND EXISTS (SELECT g FROM tbl4 LEFT JOIN tbl3 ON tbl4.h = tbl3.f)
+AND NOT EXISTS (SELECT g FROM tbl4 LEFT JOIN tmptbl ON tbl4.h = tmptbl.j)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED mytempview
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW tt1 AS
+  SELECT * FROM (
+    VALUES
+       ('abc', '0123456789', 42, 'abcd'),
+       ('0123456789', 'abc', 42.12, 'abc')
+  ) vv(a,b,c,d)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM tt1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT string(a) FROM tt1
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW tt1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tt1 (f1 int, f2 int, f3 string) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tx1 (x1 int, x2 int, x3 string) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE temp_view_test.tt1 (y1 int, f2 int, f3 string) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW aliased_view_1 AS
+  select * from tt1
+    where exists (select 1 from tx1 where tt1.f1 = tx1.x1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW aliased_view_2 AS
+  select * from tt1 a1
+    where exists (select 1 from tx1 where a1.f1 = tx1.x1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW aliased_view_3 AS
+  select * from tt1
+    where exists (select 1 from tx1 a2 where tt1.f1 = a2.x1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW aliased_view_4 AS
+  select * from temp_view_test.tt1
+    where exists (select 1 from tt1 where temp_view_test.tt1.y1 = tt1.f1)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_1
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_3
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_4
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE tx1 RENAME TO a1
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_1
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_3
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_4
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE tt1 RENAME TO a2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_1
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_3
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_4
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE a1 RENAME TO tt1
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_1
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_3
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE aliased_view_4
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE a2 RENAME TO tx1
+-- !outcome ACCEPTED
+
+-- !query
+create view view_of_joins as
+select * from
+  (select * from (tbl1 cross join tbl2) same) ss,
+  (tbl3 cross join tbl4) same
+-- !outcome ACCEPTED
+
+-- !query
+create table tt2 (a int, b int, c int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create table tt3 (ax bigint, b short, c decimal) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create table tt4 (ay int, b int, q int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create view v1 as select * from tt2 natural join tt3
+-- !outcome ACCEPTED
+
+-- !query
+create view v1a as select * from (tt2 natural join tt3) j
+-- !outcome ACCEPTED
+
+-- !query
+create view v2 as select * from tt2 join tt3 using (b,c) join tt4 using (b)
+-- !outcome ACCEPTED
+
+-- !query
+create view v2a as select * from (tt2 join tt3 using (b,c) join tt4 using (b)) j
+-- !outcome ACCEPTED
+
+-- !query
+create view v3 as select * from tt2 join tt3 using (b,c) full join tt4 using (b)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v1
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v1a
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v2a
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v3
+-- !outcome ACCEPTED
+
+-- !query
+alter table tt2 add column d int
+-- !outcome ACCEPTED
+
+-- !query
+alter table tt2 add column e int
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v1
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v1a
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v2a
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v3
+-- !outcome ACCEPTED
+
+-- !query
+drop table tt3
+-- !outcome ACCEPTED
+
+-- !query
+create table tt3 (ax bigint, b short, d decimal) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+alter table tt3 add column c int
+-- !outcome ACCEPTED
+
+-- !query
+alter table tt3 add column e int
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v1
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v1a
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v2a
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v3
+-- !outcome ACCEPTED
+
+-- !query
+create table tt5 (a int, b int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create table tt6 (c int, d int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create view vv1 as select * from (tt5 cross join tt6) j(aa,bb,cc,dd)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv1
+-- !outcome ACCEPTED
+
+-- !query
+alter table tt5 add column c int
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv1
+-- !outcome ACCEPTED
+
+-- !query
+alter table tt5 add column cc int
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv1
+-- !outcome ACCEPTED
+
+-- !query
+create table tt7 (x int, /* xx int, */ y int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create table tt8 (x int, z int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create view vv2 as
+select * from (values(1,2,3,4,5)) v(a,b,c,d,e)
+union all
+select * from tt7 full join tt8 using (x), tt8 tt8x
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv2
+-- !outcome ACCEPTED
+
+-- !query
+create view vv3 as
+select * from (values(1,2,3,4,5,6)) v(a,b,c,x,e,f)
+union all
+select * from
+  tt7 full join tt8 using (x),
+  tt7 tt7x full join tt8 tt8x using (x)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv3
+-- !outcome ACCEPTED
+
+-- !query
+create view vv4 as
+select * from (values(1,2,3,4,5,6,7)) v(a,b,c,x,e,f,g)
+union all
+select * from
+  tt7 full join tt8 using (x),
+  tt7 tt7x full join tt8 tt8x using (x) full join tt8 tt8y using (x)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv4
+-- !outcome ACCEPTED
+
+-- !query
+alter table tt7 add column zz int
+-- !outcome ACCEPTED
+
+-- !query
+alter table tt7 add column z int
+-- !outcome ACCEPTED
+
+-- !query
+alter table tt8 add column z2 int
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv2
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv3
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv4
+-- !outcome ACCEPTED
+
+-- !query
+create table tt7a (x date, /* xx int, */ y int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create table tt8a (x timestamp, z int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create view vv2a as
+select * from (values(now(),2,3,now(),5)) v(a,b,c,d,e)
+union all
+select * from tt7a left join tt8a using (x), tt8a tt8ax
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv4
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv2a
+-- !outcome ACCEPTED
+
+-- !query
+create table tt9 (x int, xx int, y int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create table tt10 (x int, z int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create view vv5 as select x,y,z from tt9 join tt10 using(x)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv5
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv5
+-- !outcome ACCEPTED
+
+-- !query
+create table tt11 (x int, y int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create table tt12 (x int, z int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create table tt13 (z int, q int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create view vv6 as select x,y,z,q from
+  (tt11 join tt12 using(x)) join tt13 using(z)
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv6
+-- !outcome ACCEPTED
+
+-- !query
+alter table tt11 add column z int
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE vv6
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE int8_tbl (q1 int, q2 int) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+create view tt18v as
+  select * from int8_tbl xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxy
+  union all
+  select * from int8_tbl xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxz
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE tt18v
+-- !outcome ACCEPTED
+
+-- !query
+create view tt21v as
+select * from tt5 natural inner join tt6
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE tt21v
+-- !outcome ACCEPTED
+
+-- !query
+create view tt22v as
+select * from tt5 natural left join tt6
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE tt22v
+-- !outcome ACCEPTED
+
+-- !query
+create view tt23v (col_a, col_b) as
+select q1 as other_name1, q2 as other_name2 from int8_tbl
+union
+select 42, 43
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE tt23v
+-- !outcome ACCEPTED
+
+-- !query
+DROP SCHEMA temp_view_test CASCADE
+-- !outcome ACCEPTED
+
+-- !query
+DROP SCHEMA testviewschm2 CASCADE
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW temp_table
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW tt
+-- !outcome ACCEPTED

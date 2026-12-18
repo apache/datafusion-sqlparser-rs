@@ -1,0 +1,307 @@
+-- !query
+select -100
+-- !outcome ACCEPTED
+
+-- !query
+select +230
+-- !outcome ACCEPTED
+
+-- !query
+select -5.2
+-- !outcome ACCEPTED
+
+-- !query
+select +6.8e0
+-- !outcome ACCEPTED
+
+-- !query
+select -key, +key from testdata where key = 2
+-- !outcome ACCEPTED
+
+-- !query
+select -(key + 1), - key + 1, +(key + 5) from testdata where key = 1
+-- !outcome ACCEPTED
+
+-- !query
+select -max(key), +max(key) from testdata
+-- !outcome ACCEPTED
+
+-- !query
+select - (-10)
+-- !outcome ACCEPTED
+
+-- !query
+select + (-key) from testdata where key = 32
+-- !outcome ACCEPTED
+
+-- !query
+select - (+max(key)) from testdata
+-- !outcome ACCEPTED
+
+-- !query
+select - - 3
+-- !outcome ACCEPTED
+
+-- !query
+select - + 20
+-- !outcome ACCEPTED
+
+-- !query
+select + + 100
+-- !outcome ACCEPTED
+
+-- !query
+select - - max(key) from testdata
+-- !outcome ACCEPTED
+
+-- !query
+select + - key from testdata where key = 33
+-- !outcome ACCEPTED
+
+-- !query
+select 5 / 2
+-- !outcome ACCEPTED
+
+-- !query
+select 5 / 0
+-- !outcome ACCEPTED
+
+-- !query
+select 5 / null
+-- !outcome ACCEPTED
+
+-- !query
+select null / 5
+-- !outcome ACCEPTED
+
+-- !query
+select 5 div 2
+-- !outcome ACCEPTED
+
+-- !query
+select 5 div 0
+-- !outcome ACCEPTED
+
+-- !query
+select 5 div null
+-- !outcome ACCEPTED
+
+-- !query
+select null div 5
+-- !outcome ACCEPTED
+
+-- !query
+select cast(51 as decimal(10, 0)) div cast(2 as decimal(2, 0))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(5 as decimal(1, 0)) div cast(0 as decimal(2, 0))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(5 as decimal(1, 0)) div cast(null as decimal(2, 0))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(null as decimal(1, 0)) div cast(5 as decimal(2, 0))
+-- !outcome ACCEPTED
+
+-- !query
+select 1 + 2
+-- !outcome ACCEPTED
+
+-- !query
+select 1 - 2
+-- !outcome ACCEPTED
+
+-- !query
+select 2 * 5
+-- !outcome ACCEPTED
+
+-- !query
+select 5 % 3
+-- !outcome ACCEPTED
+
+-- !query
+select pmod(-7, 3)
+-- !outcome ACCEPTED
+
+-- !query
+select sec(1)
+-- !outcome ACCEPTED
+
+-- !query
+select sec(null)
+-- !outcome ACCEPTED
+
+-- !query
+select sec(0)
+-- !outcome ACCEPTED
+
+-- !query
+select sec(-1)
+-- !outcome ACCEPTED
+
+-- !query
+select csc(1)
+-- !outcome ACCEPTED
+
+-- !query
+select csc(null)
+-- !outcome ACCEPTED
+
+-- !query
+select csc(0)
+-- !outcome ACCEPTED
+
+-- !query
+select csc(-1)
+-- !outcome ACCEPTED
+
+-- !query
+select cot(1)
+-- !outcome ACCEPTED
+
+-- !query
+select cot(null)
+-- !outcome ACCEPTED
+
+-- !query
+select cot(0)
+-- !outcome ACCEPTED
+
+-- !query
+select cot(-1)
+-- !outcome ACCEPTED
+
+-- !query
+select ceiling(0)
+-- !outcome ACCEPTED
+
+-- !query
+select ceiling(1)
+-- !outcome ACCEPTED
+
+-- !query
+select ceil(1234567890123456)
+-- !outcome ACCEPTED
+
+-- !query
+select ceiling(1234567890123456)
+-- !outcome ACCEPTED
+
+-- !query
+select ceil(0.01)
+-- !outcome ACCEPTED
+
+-- !query
+select ceiling(-0.10)
+-- !outcome ACCEPTED
+
+-- !query
+select floor(0)
+-- !outcome ACCEPTED
+
+-- !query
+select floor(1)
+-- !outcome ACCEPTED
+
+-- !query
+select floor(1234567890123456)
+-- !outcome ACCEPTED
+
+-- !query
+select floor(0.01)
+-- !outcome ACCEPTED
+
+-- !query
+select floor(-0.10)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 > 0.00001
+-- !outcome ACCEPTED
+
+-- !query
+select mod(7, 2), mod(7, 0), mod(0, 2), mod(7, null), mod(null, 2), mod(null, null)
+-- !outcome ACCEPTED
+
+-- !query
+select BIT_LENGTH('abc')
+-- !outcome ACCEPTED
+
+-- !query
+select CHAR_LENGTH('abc')
+-- !outcome ACCEPTED
+
+-- !query
+select CHARACTER_LENGTH('abc')
+-- !outcome ACCEPTED
+
+-- !query
+select OCTET_LENGTH('abc')
+-- !outcome ACCEPTED
+
+-- !query
+select abs(-3.13), abs('-2.19')
+-- !outcome ACCEPTED
+
+-- !query
+select positive('-1.11'), positive(-1.11), negative('-1.11'), negative(-1.11)
+-- !outcome ACCEPTED
+
+-- !query
+select pmod(-7, 2), pmod(0, 2), pmod(7, 0), pmod(7, null), pmod(null, 2), pmod(null, null)
+-- !outcome ACCEPTED
+
+-- !query
+select pmod(cast(3.13 as decimal), cast(0 as decimal)), pmod(cast(2 as smallint), cast(0 as smallint))
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(5.35, 0.024, 10.06, 5)
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(5.35, 0.024, 10.06, 3 + 2)
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket('5.35', '0.024', '10.06', '5')
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(5.35, 0.024, 10.06, 2.5)
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(5.35, 0.024, 10.06, 0.5)
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(null, 0.024, 10.06, 5)
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(5.35, null, 10.06, 5)
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(5.35, 0.024, null, -5)
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(5.35, 0.024, 10.06, null)
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(5.35, 0.024, 10.06, -5)
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(5.35, 0.024, 10.06, 9223372036854775807L)
+-- !outcome ACCEPTED
+
+-- !query
+select width_bucket(5.35, 0.024, 10.06, 9223372036854775807L - 1)
+-- !outcome ACCEPTED

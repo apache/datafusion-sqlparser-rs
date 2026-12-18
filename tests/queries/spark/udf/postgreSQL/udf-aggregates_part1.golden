@@ -1,0 +1,241 @@
+-- !query
+SELECT avg(udf(four)) AS avg_1 FROM onek
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(avg(a)) AS avg_32 FROM aggtest WHERE a < 100
+-- !outcome ACCEPTED
+
+-- !query
+select CAST(avg(udf(b)) AS Decimal(10,3)) AS avg_107_943 FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT sum(udf(four)) AS sum_1500 FROM onek
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(sum(a)) AS sum_198 FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(udf(sum(b))) AS avg_431_773 FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(max(four)) AS max_3 FROM onek
+-- !outcome ACCEPTED
+
+-- !query
+SELECT max(udf(a)) AS max_100 FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(udf(max(aggtest.b))) AS max_324_78 FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT stddev_pop(udf(b)) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(stddev_samp(b)) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var_pop(udf(b)) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(var_samp(b)) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(stddev_pop(CAST(b AS Decimal(38,0)))) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT stddev_samp(CAST(udf(b) AS Decimal(38,0))) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(var_pop(CAST(b AS Decimal(38,0)))) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var_samp(udf(CAST(b AS Decimal(38,0)))) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(var_pop(1.0)), var_samp(udf(2.0))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT stddev_pop(udf(CAST(3.0 AS Decimal(38,0)))), stddev_samp(CAST(udf(4.0) AS Decimal(38,0)))
+-- !outcome ACCEPTED
+
+-- !query
+select sum(udf(CAST(null AS int))) from range(1,4)
+-- !outcome ACCEPTED
+
+-- !query
+select sum(udf(CAST(null AS long))) from range(1,4)
+-- !outcome ACCEPTED
+
+-- !query
+select sum(udf(CAST(null AS Decimal(38,0)))) from range(1,4)
+-- !outcome ACCEPTED
+
+-- !query
+select sum(udf(CAST(null AS DOUBLE))) from range(1,4)
+-- !outcome ACCEPTED
+
+-- !query
+select avg(udf(CAST(null AS int))) from range(1,4)
+-- !outcome ACCEPTED
+
+-- !query
+select avg(udf(CAST(null AS long))) from range(1,4)
+-- !outcome ACCEPTED
+
+-- !query
+select avg(udf(CAST(null AS Decimal(38,0)))) from range(1,4)
+-- !outcome ACCEPTED
+
+-- !query
+select avg(udf(CAST(null AS DOUBLE))) from range(1,4)
+-- !outcome ACCEPTED
+
+-- !query
+select sum(CAST(udf('NaN') AS DOUBLE)) from range(1,4)
+-- !outcome ACCEPTED
+
+-- !query
+select avg(CAST(udf('NaN') AS DOUBLE)) from range(1,4)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT avg(CAST(udf(x) AS DOUBLE)), var_pop(CAST(udf(x) AS DOUBLE))
+FROM (VALUES ('Infinity'), ('1')) v(x)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT avg(CAST(udf(x) AS DOUBLE)), var_pop(CAST(udf(x) AS DOUBLE))
+FROM (VALUES ('Infinity'), ('Infinity')) v(x)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT avg(CAST(udf(x) AS DOUBLE)), var_pop(CAST(udf(x) AS DOUBLE))
+FROM (VALUES ('-Infinity'), ('Infinity')) v(x)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT avg(udf(CAST(x AS DOUBLE))), udf(var_pop(CAST(x AS DOUBLE)))
+FROM (VALUES (100000003), (100000004), (100000006), (100000007)) v(x)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT avg(udf(CAST(x AS DOUBLE))), udf(var_pop(CAST(x AS DOUBLE)))
+FROM (VALUES (7000000000005), (7000000000007)) v(x)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_count(b, a) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_sxx(b, a) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_syy(b, a) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_sxy(b, a) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_avgx(b, a), regr_avgy(b, a) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_r2(b, a) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_slope(b, a), regr_intercept(b, a) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(covar_pop(b, udf(a))), covar_samp(udf(b), a) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+SELECT corr(b, udf(a)) FROM aggtest
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW regr_test AS SELECT * FROM VALUES (10,150),(20,250),(30,350),(80,540),(100,200) AS regr_test (x, y)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(*), sum(x), regr_sxx(y,x), sum(y),regr_syy(y,x), regr_sxy(y,x)
+FROM regr_test WHERE x IN (10,20,30,80)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(*), sum(x), regr_sxx(y,x), sum(y),regr_syy(y,x), regr_sxy(y,x)
+FROM regr_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(*), sum(x), regr_sxx(y,x), sum(y),regr_syy(y,x), regr_sxy(y,x)
+FROM regr_test WHERE x IN (10,20,30)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(*), sum(x), regr_sxx(y,x), sum(y),regr_syy(y,x), regr_sxy(y,x)
+FROM regr_test WHERE x IN (80,100)
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW regr_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(udf(four)) AS cnt_1000 FROM onek
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(count(DISTINCT four)) AS cnt_4 FROM onek
+-- !outcome ACCEPTED
+
+-- !query
+select ten, udf(count(*)), sum(udf(four)) from onek
+group by ten order by ten
+-- !outcome ACCEPTED
+
+-- !query
+select ten, count(udf(four)), udf(sum(DISTINCT four)) from onek
+group by ten order by ten
+-- !outcome ACCEPTED
+
+-- !query
+select ten, udf(sum(distinct four)) from onek a
+group by ten
+having exists (select 1 from onek b where udf(sum(distinct a.four)) = b.four)
+-- !outcome ACCEPTED
+
+-- !query
+select ten, sum(distinct four) from onek a
+group by ten
+having exists (select 1 from onek b
+               where sum(distinct a.four + b.four) = udf(b.four))
+-- !outcome ACCEPTED
+
+-- !query
+select
+  (select udf(max((select i.unique2 from tenk1 i where i.unique1 = o.unique1))))
+from tenk1 o
+-- !outcome ACCEPTED

@@ -1,0 +1,151 @@
+-- !query
+CREATE DATABASE mydb1
+-- !outcome ACCEPTED
+
+-- !query
+USE mydb1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t1 USING parquet AS SELECT 1 AS i1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE DATABASE mydb2
+-- !outcome ACCEPTED
+
+-- !query
+USE mydb2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t1 USING parquet AS SELECT 20 AS i1
+-- !outcome ACCEPTED
+
+-- !query
+SET spark.sql.crossJoin.enabled = true
+-- !outcome ACCEPTED
+
+-- !query
+USE mydb1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT i1 FROM t1, mydb1.t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT t1.i1 FROM t1, mydb1.t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mydb1.t1.i1 FROM t1, mydb1.t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT i1 FROM t1, mydb2.t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT t1.i1 FROM t1, mydb2.t1
+-- !outcome ACCEPTED
+
+-- !query
+USE mydb2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT i1 FROM t1, mydb1.t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT t1.i1 FROM t1, mydb1.t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT i1 FROM t1, mydb2.t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT t1.i1 FROM t1, mydb2.t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT db1.t1.i1 FROM t1, mydb2.t1
+-- !outcome ACCEPTED
+
+-- !query
+SET spark.sql.crossJoin.enabled = false
+-- !outcome ACCEPTED
+
+-- !query
+USE mydb1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mydb1.t1 FROM t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT t1.x.y.* FROM t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT t1 FROM mydb1.t1
+-- !outcome ACCEPTED
+
+-- !query
+USE mydb2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mydb1.t1.i1 FROM t1
+-- !outcome ACCEPTED
+
+-- !query
+USE mydb1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v1 AS SELECT * FROM t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t1 USING parquet AS SELECT 1 AS i2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v1
+-- !outcome ACCEPTED
+
+-- !query
+USE mydb2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMP VIEW v2 AS SELECT * FROM t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t1 USING parquet AS SELECT 1 AS i2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v2
+-- !outcome ACCEPTED
+
+-- !query
+DROP DATABASE mydb1 CASCADE
+-- !outcome ACCEPTED
+
+-- !query
+DROP DATABASE mydb2 CASCADE
+-- !outcome ACCEPTED

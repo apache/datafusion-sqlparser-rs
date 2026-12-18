@@ -1,0 +1,67 @@
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW view1 AS SELECT 2 AS i1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT view1.* FROM view1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM view1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT view1.i1 FROM view1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT i1 FROM view1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a.i1 FROM view1 AS a
+-- !outcome ACCEPTED
+
+-- !query
+SELECT i1 FROM view1 AS a
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW view1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE GLOBAL TEMPORARY VIEW view1 as SELECT 1 as i1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM global_temp.view1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT global_temp.view1.* FROM global_temp.view1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT i1 FROM global_temp.view1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT global_temp.view1.i1 FROM global_temp.view1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT view1.i1 FROM global_temp.view1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a.i1 FROM global_temp.view1 AS a
+-- !outcome ACCEPTED
+
+-- !query
+SELECT i1 FROM global_temp.view1 AS a
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW global_temp.view1
+-- !outcome ACCEPTED

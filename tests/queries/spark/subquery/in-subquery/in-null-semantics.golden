@@ -1,0 +1,135 @@
+-- !query
+create temp view v (c) as values (1), (null)
+-- !outcome ACCEPTED
+
+-- !query
+create temp view v_empty (e) as select 1 where false
+-- !outcome ACCEPTED
+
+-- !query
+create table t(c int) using json
+-- !outcome ACCEPTED
+
+-- !query
+insert into t values (1), (null)
+-- !outcome ACCEPTED
+
+-- !query
+create table t2(d int) using json
+-- !outcome ACCEPTED
+
+-- !query
+insert into t2 values (2)
+-- !outcome ACCEPTED
+
+-- !query
+create table t_empty(e int) using json
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.legacy.nullInEmptyListBehavior = false
+-- !outcome ACCEPTED
+
+-- !query
+select c, c in (select e from t_empty) from t
+-- !outcome ACCEPTED
+
+-- !query
+select c, c in (select e from v_empty) from v
+-- !outcome ACCEPTED
+
+-- !query
+select c, c not in (select e from t_empty) from t
+-- !outcome ACCEPTED
+
+-- !query
+select c, c not in (select e from v_empty) from v
+-- !outcome ACCEPTED
+
+-- !query
+select null in (select e from t_empty)
+-- !outcome ACCEPTED
+
+-- !query
+select null in (select e from v_empty)
+-- !outcome ACCEPTED
+
+-- !query
+select null not in (select e from t_empty)
+-- !outcome ACCEPTED
+
+-- !query
+select null not in (select e from v_empty)
+-- !outcome ACCEPTED
+
+-- !query
+select * from t left join t2 on (t.c in (select e from t_empty)) is null
+-- !outcome ACCEPTED
+
+-- !query
+select * from t left join t2 on (t.c not in (select e from t_empty)) is null
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.optimizer.optimizeUncorrelatedInSubqueriesInJoinCondition.enabled=true
+-- !outcome ACCEPTED
+
+-- !query
+select * from t left join t2 on (t.c in (select e from t_empty)) is null
+-- !outcome ACCEPTED
+
+-- !query
+select * from t left join t2 on (t.c not in (select e from t_empty)) is null
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.legacy.nullInEmptyListBehavior = true
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.optimizer.optimizeUncorrelatedInSubqueriesInJoinCondition.enabled=false
+-- !outcome ACCEPTED
+
+-- !query
+select null in (select e from t_empty)
+-- !outcome ACCEPTED
+
+-- !query
+select null in (select e from v_empty)
+-- !outcome ACCEPTED
+
+-- !query
+select null not in (select e from t_empty)
+-- !outcome ACCEPTED
+
+-- !query
+select null not in (select e from v_empty)
+-- !outcome ACCEPTED
+
+-- !query
+select * from t left join t2 on (t.c in (select e from t_empty)) is null
+-- !outcome ACCEPTED
+
+-- !query
+select * from t left join t2 on (t.c not in (select e from t_empty)) is null
+-- !outcome ACCEPTED
+
+-- !query
+reset spark.sql.legacy.nullInEmptyListBehavior
+-- !outcome ACCEPTED
+
+-- !query
+reset spark.sql.optimizer.optimizeUncorrelatedInSubqueriesInJoinCondition.enabled
+-- !outcome ACCEPTED
+
+-- !query
+drop table t
+-- !outcome ACCEPTED
+
+-- !query
+drop table t2
+-- !outcome ACCEPTED
+
+-- !query
+drop table t_empty
+-- !outcome ACCEPTED

@@ -1,0 +1,59 @@
+-- !query
+CREATE TABLE t1(col1 STRING)
+-- !outcome ACCEPTED
+
+-- !query
+SET TIME ZONE 'Asia/Hong_Kong'
+-- !outcome ACCEPTED
+
+-- !query
+SET TIME ZONE 'GMT+1'
+-- !outcome ACCEPTED
+
+-- !query
+SET TIME ZONE INTERVAL 10 HOURS
+-- !outcome ACCEPTED
+
+-- !query
+SET TIME ZONE INTERVAL '15:40:32' HOUR TO SECOND
+-- !outcome ACCEPTED
+
+-- !query
+SET TIME ZONE LOCAL
+-- !outcome ACCEPTED
+
+-- !query
+SET TIME ZONE
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SET TIME ZONE 'invalid/zone'
+-- !outcome ACCEPTED
+
+-- !query
+SET TIME ZONE INTERVAL 3 DAYS
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SET TIME ZONE INTERVAL 24 HOURS
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SET TIME ZONE INTERVAL '19:40:32' HOUR TO SECOND
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SET TIME ZONE INTERVAL 10 HOURS 'GMT+1'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SET TIME ZONE INTERVAL 10 HOURS 1 MILLISECOND
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT NANVL(col1, NULL) FROM t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t1
+-- !outcome ACCEPTED

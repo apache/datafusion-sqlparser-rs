@@ -1,0 +1,156 @@
+-- !query
+CREATE TABLE INT2_TBL(f1 smallint) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO INT2_TBL VALUES (smallint(trim('0   ')))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO INT2_TBL VALUES (smallint(trim('  1234 ')))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO INT2_TBL VALUES (smallint(trim('    -1234')))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO INT2_TBL VALUES (smallint('32767'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO INT2_TBL VALUES (smallint('-32767'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, * FROM INT2_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS four, i.* FROM INT2_TBL i WHERE i.f1 <> smallint('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS four, i.* FROM INT2_TBL i WHERE i.f1 <> int('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS one, i.* FROM INT2_TBL i WHERE i.f1 = smallint('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS one, i.* FROM INT2_TBL i WHERE i.f1 = int('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS two, i.* FROM INT2_TBL i WHERE i.f1 < smallint('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS two, i.* FROM INT2_TBL i WHERE i.f1 < int('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, i.* FROM INT2_TBL i WHERE i.f1 <= smallint('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, i.* FROM INT2_TBL i WHERE i.f1 <= int('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS two, i.* FROM INT2_TBL i WHERE i.f1 > smallint('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS two, i.* FROM INT2_TBL i WHERE i.f1 > int('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, i.* FROM INT2_TBL i WHERE i.f1 >= smallint('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, i.* FROM INT2_TBL i WHERE i.f1 >= int('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS one, i.* FROM INT2_TBL i WHERE (i.f1 % smallint('2')) = smallint('1')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, i.* FROM INT2_TBL i WHERE (i.f1 % int('2')) = smallint('0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, i.f1, i.f1 * smallint('2') AS x FROM INT2_TBL i
+WHERE abs(f1) < 16384
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, i.f1, i.f1 * int('2') AS x FROM INT2_TBL i
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, i.f1, i.f1 + smallint('2') AS x FROM INT2_TBL i
+WHERE f1 < 32766
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, i.f1, i.f1 + int('2') AS x FROM INT2_TBL i
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, i.f1, i.f1 - smallint('2') AS x FROM INT2_TBL i
+WHERE f1 > -32767
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, i.f1, i.f1 - int('2') AS x FROM INT2_TBL i
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, i.f1, i.f1 / smallint('2') AS x FROM INT2_TBL i
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, i.f1, i.f1 / int('2') AS x FROM INT2_TBL i
+-- !outcome ACCEPTED
+
+-- !query
+SELECT string(shiftleft(smallint(-1), 15))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT string(smallint(shiftleft(smallint(-1), 15))+1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT smallint(-32768) % smallint(-1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT x, smallint(x) AS int2_value
+FROM (VALUES float(-2.5),
+             float(-1.5),
+             float(-0.5),
+             float(0.0),
+             float(0.5),
+             float(1.5),
+             float(2.5)) t(x)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT x, smallint(x) AS int2_value
+FROM (VALUES cast(-2.5 as decimal(38, 18)),
+             cast(-1.5 as decimal(38, 18)),
+             cast(-0.5 as decimal(38, 18)),
+             cast(-0.0 as decimal(38, 18)),
+             cast(0.5 as decimal(38, 18)),
+             cast(1.5 as decimal(38, 18)),
+             cast(2.5 as decimal(38, 18))) t(x)
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE INT2_TBL
+-- !outcome ACCEPTED

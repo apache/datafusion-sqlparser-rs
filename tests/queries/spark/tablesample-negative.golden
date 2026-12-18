@@ -1,0 +1,23 @@
+-- !query
+CREATE DATABASE mydb1
+-- !outcome ACCEPTED
+
+-- !query
+USE mydb1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t1 USING parquet AS SELECT 1 AS i1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mydb1.t1 FROM t1 TABLESAMPLE (-1 PERCENT)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT mydb1.t1 FROM t1 TABLESAMPLE (101 PERCENT)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+DROP DATABASE mydb1 CASCADE
+-- !outcome ACCEPTED

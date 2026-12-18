@@ -1,0 +1,414 @@
+-- !query
+create temporary view date_view as select '2011-11-11' date_str, '1' int_str
+-- !outcome ACCEPTED
+
+-- !query
+select date '2019-01-01\t'
+-- !outcome ACCEPTED
+
+-- !query
+select date '2020-01-01中文'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+select make_date(2019, 1, 1), make_date(12, 12, 12)
+-- !outcome ACCEPTED
+
+-- !query
+select make_date(2000, 13, 1)
+-- !outcome ACCEPTED
+
+-- !query
+select make_date(2000, 1, 33)
+-- !outcome ACCEPTED
+
+-- !query
+select date'015'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+select date'2021-4294967297-11'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+select current_date = current_date
+-- !outcome ACCEPTED
+
+-- !query
+select current_date() = current_date()
+-- !outcome ACCEPTED
+
+-- !query
+select curdate(1)
+-- !outcome ACCEPTED
+
+-- !query
+select DATE_FROM_UNIX_DATE(0), DATE_FROM_UNIX_DATE(1000), DATE_FROM_UNIX_DATE(null)
+-- !outcome ACCEPTED
+
+-- !query
+select UNIX_DATE(DATE('1970-01-01')), UNIX_DATE(DATE('2020-12-04')), UNIX_DATE(null)
+-- !outcome ACCEPTED
+
+-- !query
+select to_date(null), to_date('2016-12-31'), to_date('2016-12-31', 'yyyy-MM-dd')
+-- !outcome ACCEPTED
+
+-- !query
+select to_date("16", "dd")
+-- !outcome ACCEPTED
+
+-- !query
+select to_date("02-29", "MM-dd")
+-- !outcome ACCEPTED
+
+-- !query
+select dayofweek('2007-02-03'), dayofweek('2009-07-30'), dayofweek('2017-05-27'), dayofweek(null),
+  dayofweek('1582-10-15 13:10:15'), dayofweek(timestamp_ltz'1582-10-15 13:10:15'), dayofweek(timestamp_ntz'1582-10-15 13:10:15')
+-- !outcome ACCEPTED
+
+-- !query
+select weekday('2007-02-03'), weekday('2009-07-30'), weekday('2017-05-27'), weekday(null),
+  weekday('1582-10-15 13:10:15'), weekday(timestamp_ltz'1582-10-15 13:10:15'), weekday(timestamp_ntz'1582-10-15 13:10:15')
+-- !outcome ACCEPTED
+
+-- !query
+select year('1500-01-01'), year('1582-10-15 13:10:15'), year(timestamp_ltz'1582-10-15 13:10:15'), year(timestamp_ntz'1582-10-15 13:10:15')
+-- !outcome ACCEPTED
+
+-- !query
+select month('1500-01-01'), month('1582-10-15 13:10:15'), month(timestamp_ltz'1582-10-15 13:10:15'), month(timestamp_ntz'1582-10-15 13:10:15')
+-- !outcome ACCEPTED
+
+-- !query
+select dayOfYear('1500-01-01'), dayOfYear('1582-10-15 13:10:15'), dayOfYear(timestamp_ltz'1582-10-15 13:10:15'), dayOfYear(timestamp_ntz'1582-10-15 13:10:15')
+-- !outcome ACCEPTED
+
+-- !query
+select next_day("2015-07-23", "Mon")
+-- !outcome ACCEPTED
+
+-- !query
+select next_day("2015-07-23", "xx")
+-- !outcome ACCEPTED
+
+-- !query
+select next_day("2015-07-23 12:12:12", "Mon")
+-- !outcome ACCEPTED
+
+-- !query
+select next_day(timestamp_ltz"2015-07-23 12:12:12", "Mon")
+-- !outcome ACCEPTED
+
+-- !query
+select next_day(timestamp_ntz"2015-07-23 12:12:12", "Mon")
+-- !outcome ACCEPTED
+
+-- !query
+select next_day("xx", "Mon")
+-- !outcome ACCEPTED
+
+-- !query
+select next_day(null, "Mon")
+-- !outcome ACCEPTED
+
+-- !query
+select next_day(null, "xx")
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(date'2011-11-11', 1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add('2011-11-11', 1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add('2011-11-11', 1Y)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add('2011-11-11', 1S)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add('2011-11-11', 1L)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add('2011-11-11', 1.0)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add('2011-11-11', 1E1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add('2011-11-11', '1')
+-- !outcome ACCEPTED
+
+-- !query
+select date_add('2011-11-11', '1.2')
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(null, 1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(date'2011-11-11', null)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(timestamp_ltz'2011-11-11 12:12:12', 1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(timestamp_ntz'2011-11-11 12:12:12', 1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub(date'2011-11-11', 1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub('2011-11-11', 1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub('2011-11-11', 1Y)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub('2011-11-11', 1S)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub('2011-11-11', 1L)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub('2011-11-11', 1.0)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub('2011-11-11', 1E1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub(date'2011-11-11', '1')
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub(date'2011-11-11', '1.2')
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub(null, 1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub(date'2011-11-11', null)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub(timestamp_ltz'2011-11-11 12:12:12', 1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub(timestamp_ntz'2011-11-11 12:12:12', 1)
+-- !outcome ACCEPTED
+
+-- !query
+select date_add('2011-11-11', int_str) from date_view
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub('2011-11-11', int_str) from date_view
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(date_str, 1) from date_view
+-- !outcome ACCEPTED
+
+-- !query
+select date_sub(date_str, 1) from date_view
+-- !outcome ACCEPTED
+
+-- !query
+select date '2011-11-11' + 1E1
+-- !outcome ACCEPTED
+
+-- !query
+select date '2001-09-28' + 7Y
+-- !outcome ACCEPTED
+
+-- !query
+select 7S + date '2001-09-28'
+-- !outcome ACCEPTED
+
+-- !query
+select date '2001-10-01' - 7
+-- !outcome ACCEPTED
+
+-- !query
+select date '2001-10-01' - date '2001-09-28'
+-- !outcome ACCEPTED
+
+-- !query
+select date '2001-10-01' - '2001-09-28'
+-- !outcome ACCEPTED
+
+-- !query
+select '2001-10-01' - date '2001-09-28'
+-- !outcome ACCEPTED
+
+-- !query
+select date '2001-09-28' - null
+-- !outcome ACCEPTED
+
+-- !query
+select null - date '2019-10-06'
+-- !outcome ACCEPTED
+
+-- !query
+select date_str - date '2001-09-28' from date_view
+-- !outcome ACCEPTED
+
+-- !query
+select date '2001-09-28' - date_str from date_view
+-- !outcome ACCEPTED
+
+-- !query
+select date'2011-11-11' + '1'
+-- !outcome ACCEPTED
+
+-- !query
+select '1' + date'2011-11-11'
+-- !outcome ACCEPTED
+
+-- !query
+select date'2011-11-11' + null
+-- !outcome ACCEPTED
+
+-- !query
+select null + date'2011-11-11'
+-- !outcome ACCEPTED
+
+-- !query
+select date '2012-01-01' - interval '2-2' year to month,
+       date '2011-11-11' - interval '2' day,
+       date '2012-01-01' + interval '-2-2' year to month,
+       date '2011-11-11' + interval '-2' month,
+       - interval '2-2' year to month + date '2012-01-01',
+       interval '-2' day + date '2011-11-11'
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('26/October/2015', 'dd/MMMMM/yyyy')
+-- !outcome ACCEPTED
+
+-- !query
+select from_json('{"d":"26/October/2015"}', 'd Date', map('dateFormat', 'dd/MMMMM/yyyy'))
+-- !outcome ACCEPTED
+
+-- !query
+select from_csv('26/October/2015', 'd Date', map('dateFormat', 'dd/MMMMM/yyyy'))
+-- !outcome ACCEPTED
+
+-- !query
+select dateadd(MICROSECOND, 1001, timestamp'2022-02-25 01:02:03.123')
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(MILLISECOND, -1, timestamp'2022-02-25 01:02:03.456')
+-- !outcome ACCEPTED
+
+-- !query
+select dateadd(SECOND, 58, timestamp'2022-02-25 01:02:03')
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(MINUTE, -100, date'2022-02-25')
+-- !outcome ACCEPTED
+
+-- !query
+select dateadd(HOUR, -1, timestamp'2022-02-25 01:02:03')
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(DAY, 367, date'2022-02-25')
+-- !outcome ACCEPTED
+
+-- !query
+select dateadd(WEEK, -4, timestamp'2022-02-25 01:02:03')
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(MONTH, -1, timestamp'2022-02-25 01:02:03')
+-- !outcome ACCEPTED
+
+-- !query
+select dateadd(QUARTER, 5, date'2022-02-25')
+-- !outcome ACCEPTED
+
+-- !query
+select date_add(YEAR, 1, date'2022-02-25')
+-- !outcome ACCEPTED
+
+-- !query
+select dateadd('MICROSECOND', 1001, timestamp'2022-02-25 01:02:03.123')
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+select date_add('QUARTER', 5, date'2022-02-25')
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+select datediff(MICROSECOND, timestamp'2022-02-25 01:02:03.123', timestamp'2022-02-25 01:02:03.124001')
+-- !outcome ACCEPTED
+
+-- !query
+select date_diff(MILLISECOND, timestamp'2022-02-25 01:02:03.456', timestamp'2022-02-25 01:02:03.455')
+-- !outcome ACCEPTED
+
+-- !query
+select datediff(SECOND, timestamp'2022-02-25 01:02:03', timestamp'2022-02-25 01:03:01')
+-- !outcome ACCEPTED
+
+-- !query
+select date_diff(MINUTE, date'2022-02-25', timestamp'2022-02-24 22:20:00')
+-- !outcome ACCEPTED
+
+-- !query
+select datediff(HOUR, timestamp'2022-02-25 01:02:03', timestamp'2022-02-25 00:02:03')
+-- !outcome ACCEPTED
+
+-- !query
+select date_diff(DAY, date'2022-02-25', timestamp'2023-02-27 00:00:00')
+-- !outcome ACCEPTED
+
+-- !query
+select datediff(WEEK, timestamp'2022-02-25 01:02:03', timestamp'2022-01-28 01:02:03')
+-- !outcome ACCEPTED
+
+-- !query
+select date_diff(MONTH, timestamp'2022-02-25 01:02:03', timestamp'2022-01-25 01:02:03')
+-- !outcome ACCEPTED
+
+-- !query
+select datediff(QUARTER, date'2022-02-25', date'2023-05-25')
+-- !outcome ACCEPTED
+
+-- !query
+select date_diff(YEAR, date'2022-02-25', date'2023-02-25')
+-- !outcome ACCEPTED
+
+-- !query
+select date_diff('MILLISECOND', timestamp'2022-02-25 01:02:03.456', timestamp'2022-02-25 01:02:03.455')
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+select datediff('YEAR', date'2022-02-25', date'2023-02-25')
+-- !outcome OTHER_PARSE_ERROR

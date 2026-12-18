@@ -1,0 +1,135 @@
+-- !query
+select timestamp_ntz'2016-12-31 00:12:00', timestamp_ntz'2016-12-31'
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp_ntz(null), to_timestamp_ntz('2016-12-31 00:12:00'), to_timestamp_ntz('2016-12-31', 'yyyy-MM-dd')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp_ntz(to_date(null)), to_timestamp_ntz(to_date('2016-12-31'))
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp_ntz(to_timestamp_ltz(null)), to_timestamp_ntz(to_timestamp_ltz('2016-12-31 00:12:00'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ntz(2021, 07, 11, 6, 30, 45.678)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ntz(2021, 07, 11, 6, 30, 45.678, 'CET')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ntz(2021, 07, 11, 6, 30, 60.007)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ntz(make_date(2021, 07, 11), make_time(6, 30, 45.678))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ntz(NULL, TIME'00:00:00')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ntz(DATE'1970-01-01', NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ntz(timestamp_ntz'2018-11-17 13:33:33', TIME'0:0:0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ntz(DATE'2025-06-20', '0:0:0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ntz(make_date(2025, 6, 27), make_time(16, 08, 45.123456))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ntz(NULL, TIME'23:59:59.00001')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ntz(DATE'0001-01-01', NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ntz('2018-11-17 13:33:33', TIME'0:0:0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ntz(DATE'2025-06-20', 10D)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT convert_timezone('Europe/Moscow', 'America/Los_Angeles', timestamp_ntz'2022-01-01 00:00:00')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT convert_timezone('Europe/Brussels', timestamp_ntz'2022-03-23 00:00:00')
+-- !outcome ACCEPTED
+
+-- !query
+select timestampdiff(QUARTER, timestamp_ntz'2022-01-01 01:02:03', timestamp_ntz'2022-05-02 05:06:07')
+-- !outcome ACCEPTED
+
+-- !query
+select timestampdiff(HOUR, timestamp_ntz'2022-02-14 01:02:03', timestamp_ltz'2022-02-14 02:03:04')
+-- !outcome ACCEPTED
+
+-- !query
+select timestampdiff(YEAR, date'2022-02-15', timestamp_ntz'2023-02-15 10:11:12')
+-- !outcome ACCEPTED
+
+-- !query
+select timestampdiff(MILLISECOND, timestamp_ntz'2022-02-14 23:59:59.123', date'2022-02-15')
+-- !outcome ACCEPTED
+
+-- !query
+select timestamp_ntz'2022-01-01 00:00:00' = date'2022-01-01'
+-- !outcome ACCEPTED
+
+-- !query
+select timestamp_ntz'2022-01-01 00:00:00' > date'2022-01-01'
+-- !outcome ACCEPTED
+
+-- !query
+select timestamp_ntz'2022-01-01 00:00:00' < date'2022-01-01'
+-- !outcome ACCEPTED
+
+-- !query
+select timestamp_ntz'2022-01-01 00:00:00' = timestamp_ltz'2022-01-01 00:00:00'
+-- !outcome ACCEPTED
+
+-- !query
+select timestamp_ntz'2022-01-01 00:00:00' > timestamp_ltz'2022-01-01 00:00:00'
+-- !outcome ACCEPTED
+
+-- !query
+select timestamp_ntz'2022-01-01 00:00:00' < timestamp_ltz'2022-01-01 00:00:00'
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE a (a timestamp_ntz, b int) using parquet PARTITIONED BY(a)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO a PARTITION(a=timestamp_ntz'2018-11-17 13:33:33') VALUES (1)
+-- !outcome ACCEPTED
+
+-- !query
+DESC FORMATTED a
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM a
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE a
+-- !outcome ACCEPTED

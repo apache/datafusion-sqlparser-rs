@@ -1,0 +1,59 @@
+-- !query
+CREATE TABLE cte_tbl USING csv AS WITH s AS (SELECT 42 AS col) SELECT * FROM s
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM cte_tbl
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW cte_view AS WITH s AS (SELECT 42 AS col) SELECT * FROM s
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM cte_view
+-- !outcome ACCEPTED
+
+-- !query
+WITH s AS (SELECT 43 AS col)
+INSERT INTO cte_tbl SELECT * FROM S
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM cte_tbl
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO cte_tbl WITH s AS (SELECT 44 AS col) SELECT * FROM s
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM cte_tbl
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE cte_tbl2 (col INT) USING csv
+-- !outcome ACCEPTED
+
+-- !query
+WITH s AS (SELECT 45 AS col)
+FROM s
+INSERT INTO cte_tbl SELECT col
+INSERT INTO cte_tbl2 SELECT col
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM cte_tbl
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM cte_tbl2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE cte_tbl
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE cte_tbl2
+-- !outcome ACCEPTED

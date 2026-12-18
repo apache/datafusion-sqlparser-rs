@@ -1,0 +1,103 @@
+-- !query
+select typeof(null)
+-- !outcome ACCEPTED
+
+-- !query
+select typeof(true)
+-- !outcome ACCEPTED
+
+-- !query
+select typeof(1Y), typeof(1S), typeof(1), typeof(1L)
+-- !outcome ACCEPTED
+
+-- !query
+select typeof(cast(1.0 as float)), typeof(1.0D), typeof(1.2)
+-- !outcome ACCEPTED
+
+-- !query
+select typeof(date '1986-05-23'),  typeof(timestamp '1986-05-23'), typeof(interval '23 days')
+-- !outcome ACCEPTED
+
+-- !query
+select typeof(x'ABCD'), typeof('SPARK')
+-- !outcome ACCEPTED
+
+-- !query
+select typeof(array(1, 2)), typeof(map(1, 2)), typeof(named_struct('a', 1, 'b', 'spark'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT assert_true(true), assert_true(boolean(1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT assert_true(false)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT assert_true(boolean(0))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT assert_true(null)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT assert_true(boolean(null))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT assert_true(false, 'custom error message')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW tbl_misc AS SELECT * FROM (VALUES (1), (8), (2)) AS T(v)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT raise_error('error message')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT if(v > 5, raise_error('too big: ' || v), v + 1) FROM tbl_misc
+-- !outcome ACCEPTED
+
+-- !query
+SELECT raise_error('error message', Map())
+-- !outcome ACCEPTED
+
+-- !query
+SELECT raise_error('error message', 'some args')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT raise_error()
+-- !outcome ACCEPTED
+
+-- !query
+SELECT raise_error(NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT raise_error(1)
+-- !outcome ACCEPTED
+
+-- !query
+SET spark.sql.legacy.raiseErrorWithoutErrorClass=true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT assert_true(false)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT raise_error('hello')
+-- !outcome ACCEPTED
+
+-- !query
+SET spark.sql.legacy.raiseErrorWithoutErrorClass=false
+-- !outcome ACCEPTED
+
+-- !query
+SELECT assert_true(col1 <= col2) FROM VALUES ('2025-03-01', '2025-03-10')
+-- !outcome ACCEPTED

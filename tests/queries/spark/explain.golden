@@ -1,0 +1,197 @@
+-- !query
+CREATE table  explain_temp1 (key int, val int) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+CREATE table  explain_temp2 (key int, val int) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+CREATE table  explain_temp3 (key int, val int) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+CREATE table  explain_temp4 (key int, val string) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+CREATE table  explain_temp5 (key int) USING PARQUET PARTITIONED BY(val string)
+-- !outcome ACCEPTED
+
+-- !query
+SET spark.sql.codegen.wholeStage = true
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN EXTENDED
+  SELECT sum(distinct val)
+  FROM explain_temp1
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT key, max(val) 
+  FROM   explain_temp1 
+  WHERE  key > 0 
+  GROUP  BY key 
+  ORDER  BY key
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT key, max(val)
+  FROM explain_temp1
+  WHERE key > 0
+  GROUP BY key
+  HAVING max(val) > 0
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT key, val FROM explain_temp1 WHERE key > 0
+  UNION 
+  SELECT key, val FROM explain_temp1 WHERE key > 1
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT * 
+  FROM   explain_temp1 a, 
+         explain_temp2 b 
+  WHERE  a.key = b.key
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT * 
+  FROM   explain_temp1 a 
+         LEFT OUTER JOIN explain_temp2 b 
+                      ON a.key = b.key
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT * 
+  FROM   explain_temp1 
+  WHERE  key = (SELECT max(key) 
+                FROM   explain_temp2 
+                WHERE  key = (SELECT max(key) 
+                              FROM   explain_temp3 
+                              WHERE  val > 0) 
+                       AND val = 2) 
+         AND val > 3
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT * 
+  FROM   explain_temp1 
+  WHERE  key = (SELECT max(key) 
+                FROM   explain_temp2 
+                WHERE  val > 0) 
+         OR
+         key = (SELECT avg(key)
+                FROM   explain_temp3
+                WHERE  val > 0)
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT (SELECT Avg(key) FROM explain_temp1) + (SELECT Avg(key) FROM explain_temp1)
+  FROM explain_temp1
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  WITH cte1 AS (
+    SELECT *
+    FROM explain_temp1 
+    WHERE key > 10
+  )
+  SELECT * FROM cte1 a, cte1 b WHERE a.key = b.key
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  WITH cte1 AS (
+    SELECT key, max(val)
+    FROM explain_temp1 
+    WHERE key > 10
+    GROUP BY key
+  )
+  SELECT * FROM cte1 a, cte1 b WHERE a.key = b.key
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  WITH RECURSIVE r(level) AS (
+    VALUES 0
+    UNION ALL
+    SELECT level + 1 FROM r WHERE level < 9
+  )
+SELECT * FROM r
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  CREATE VIEW explain_view AS
+    SELECT key, val FROM explain_temp1
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT
+    COUNT(val) + SUM(key) as TOTAL,
+    COUNT(key) FILTER (WHERE val > 1)
+  FROM explain_temp1
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT key, sort_array(collect_set(val))[0]
+  FROM explain_temp4
+  GROUP BY key
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN FORMATTED
+  SELECT key, MIN(val)
+  FROM explain_temp4
+  GROUP BY key
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN EXTENDED INSERT INTO TABLE explain_temp5 SELECT * FROM explain_temp4
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE explain_temp1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE explain_temp2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE explain_temp3
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE explain_temp4
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE explain_temp5
+-- !outcome ACCEPTED
+
+-- !query
+CREATE table  t(v array<string>) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN SELECT * FROM t  WHERE v IN (array('a'), null)
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t
+-- !outcome ACCEPTED

@@ -5759,6 +5759,33 @@ impl<'a> Parser<'a> {
                 "[EXTERNAL] TABLE or [MATERIALIZED] VIEW or FUNCTION or AGGREGATE or SCHEMA or WAREHOUSE after CREATE OR REPLACE",
                 self.peek_token_ref(),
             )
+        } else if self.peek_keyword(Keyword::EVENT)
+            && !self.peek_keywords(&[Keyword::EVENT, Keyword::TRIGGER])
+            && dialect_of!(self is MySqlDialect | GenericDialect)
+        {
+            let definer = match create_view_params {
+                Some(CreateViewParams {
+                    algorithm: None,
+                    definer,
+                    security: None,
+                }) => definer,
+                None => None,
+                Some(_) => {
+                    return parser_err!("CREATE EVENT does not accept this modifier", modifier_loc)
+                }
+            };
+            if or_alter
+                || temporary
+                || global.is_some()
+                || transient
+                || volatile
+                || multiset.is_some()
+                || persistent
+            {
+                return parser_err!("CREATE EVENT does not accept this modifier", modifier_loc);
+            }
+            self.expect_keyword_is(Keyword::EVENT)?;
+            self.parse_create_event(definer).map(Into::into)
         } else if self.parse_keyword(Keyword::EXTENSION) {
             self.parse_create_extension().map(Into::into)
         } else if self.parse_keyword(Keyword::INDEX) {
@@ -6899,6 +6926,107 @@ impl<'a> Parser<'a> {
             data_type,
             default_expr: None,
         })
+    }
+
+    /// Parse a MySQL `CREATE EVENT` statement, after `CREATE [DEFINER = user] EVENT`.
+    ///
+    /// See <https://dev.mysql.com/doc/refman/8.4/en/create-event.html>
+    pub fn parse_create_event(
+        &mut self,
+        definer: Option<GranteeName>,
+    ) -> Result<CreateEvent, ParserError> {
+        let if_not_exists = self.parse_keywords(&[Keyword::IF, Keyword::NOT, Keyword::EXISTS]);
+        let name = self.parse_object_name(false)?;
+        self.expect_keywords(&[Keyword::ON, Keyword::SCHEDULE])?;
+        let schedule = self.parse_event_schedule()?;
+        let on_completion_preserve = self.parse_event_on_completion()?;
+        let status = self.parse_event_status()?;
+        let comment = self.parse_event_comment()?;
+        self.expect_keyword_is(Keyword::DO)?;
+        let body = self.parse_event_body()?;
+        Ok(CreateEvent {
+            definer,
+            if_not_exists,
+            name,
+            schedule,
+            on_completion_preserve,
+            status,
+            comment,
+            body,
+        })
+    }
+
+    /// Parse the schedule of a MySQL event, after `ON SCHEDULE`.
+    fn parse_event_schedule(&mut self) -> Result<EventSchedule, ParserError> {
+        if self.parse_keyword(Keyword::AT) {
+            Ok(EventSchedule::At(self.parse_expr()?))
+        } else if self.parse_keyword(Keyword::EVERY) {
+            // `EVERY 1 DAY` takes an interval without the `INTERVAL` keyword.
+            let interval = Box::new(self.parse_interval()?);
+            let starts = if self.parse_keyword(Keyword::STARTS) {
+                Some(self.parse_expr()?)
+            } else {
+                None
+            };
+            let ends = if self.parse_keyword(Keyword::ENDS) {
+                Some(self.parse_expr()?)
+            } else {
+                None
+            };
+            Ok(EventSchedule::Every {
+                interval,
+                starts,
+                ends,
+            })
+        } else {
+            self.expected_ref("AT or EVERY after ON SCHEDULE", self.peek_token_ref())
+        }
+    }
+
+    /// Parse `ON COMPLETION [NOT] PRESERVE` of a MySQL event.
+    fn parse_event_on_completion(&mut self) -> Result<Option<bool>, ParserError> {
+        if !self.parse_keywords(&[Keyword::ON, Keyword::COMPLETION]) {
+            return Ok(None);
+        }
+        let preserve = !self.parse_keyword(Keyword::NOT);
+        self.expect_keyword_is(Keyword::PRESERVE)?;
+        Ok(Some(preserve))
+    }
+
+    /// Parse `ENABLE`, `DISABLE` or `DISABLE ON {REPLICA | SLAVE}` of a MySQL event.
+    fn parse_event_status(&mut self) -> Result<Option<EventStatus>, ParserError> {
+        if self.parse_keyword(Keyword::ENABLE) {
+            Ok(Some(EventStatus::Enable))
+        } else if self.parse_keywords(&[Keyword::DISABLE, Keyword::ON, Keyword::SLAVE]) {
+            Ok(Some(EventStatus::DisableOnSlave))
+        } else if self.parse_keywords(&[Keyword::DISABLE, Keyword::ON, Keyword::REPLICA]) {
+            Ok(Some(EventStatus::DisableOnReplica))
+        } else if self.parse_keyword(Keyword::DISABLE) {
+            Ok(Some(EventStatus::Disable))
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// Parse `COMMENT 'string'` of a MySQL event.
+    fn parse_event_comment(&mut self) -> Result<Option<String>, ParserError> {
+        if self.parse_keyword(Keyword::COMMENT) {
+            Ok(Some(self.parse_literal_string()?))
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// Parse the body of a MySQL event after `DO`: one statement, or a
+    /// `BEGIN ... END` block.
+    fn parse_event_body(&mut self) -> Result<ConditionalStatements, ParserError> {
+        if self.peek_keyword(Keyword::BEGIN) {
+            self.parse_conditional_statements(&[Keyword::END])
+        } else {
+            Ok(ConditionalStatements::Sequence {
+                statements: vec![self.parse_statement()?],
+            })
+        }
     }
 
     /// Parse statements of the DropTrigger type such as:

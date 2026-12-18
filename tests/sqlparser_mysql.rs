@@ -5372,3 +5372,76 @@ fn test_index_constraint_multiple_index_options() {
         ParserError::ParserError("Expected: a data type name, found: 'lookup'".to_string())
     );
 }
+
+#[test]
+fn parse_create_event() {
+    // https://dev.mysql.com/doc/refman/8.4/en/create-event.html
+    let sql = "CREATE EVENT purge_old ON SCHEDULE EVERY 1 DAY DO DELETE FROM logs WHERE created < NOW() - INTERVAL 30 DAY";
+    match mysql_and_generic().verified_stmt(sql) {
+        Statement::CreateEvent(CreateEvent {
+            definer,
+            if_not_exists,
+            name,
+            schedule,
+            on_completion_preserve,
+            status,
+            comment,
+            body,
+        }) => {
+            assert_eq!(definer, None);
+            assert!(!if_not_exists);
+            assert_eq!(name.to_string(), "purge_old");
+            match schedule {
+                EventSchedule::Every {
+                    interval,
+                    starts: None,
+                    ends: None,
+                } => assert_eq!(interval.to_string(), "INTERVAL 1 DAY"),
+                other => panic!("unexpected schedule: {other:?}"),
+            }
+            assert_eq!(on_completion_preserve, None);
+            assert_eq!(status, None);
+            assert_eq!(comment, None);
+            assert!(matches!(body.statements()[..], [Statement::Delete(_)]));
+        }
+        other => panic!("expected CREATE EVENT, got {other:?}"),
+    }
+
+    mysql_and_generic().verified_stmt(
+        "CREATE DEFINER = 'admin'@'localhost' EVENT IF NOT EXISTS db.e1 ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 1 HOUR ON COMPLETION PRESERVE DISABLE COMMENT 'it''s once' DO UPDATE t SET a = 1",
+    );
+    mysql_and_generic().verified_stmt(
+        "CREATE EVENT e2 ON SCHEDULE EVERY 3 MONTH STARTS CURRENT_TIMESTAMP + INTERVAL 1 WEEK ENDS '2030-01-01 00:00:00' ON COMPLETION NOT PRESERVE ENABLE DO CALL cleanup()",
+    );
+    mysql_and_generic()
+        .verified_stmt("CREATE EVENT e3 ON SCHEDULE EVERY 1 HOUR DISABLE ON SLAVE DO SELECT 1");
+    mysql_and_generic()
+        .verified_stmt("CREATE EVENT e4 ON SCHEDULE EVERY 1 HOUR DISABLE ON REPLICA DO SELECT 1");
+    mysql_and_generic().verified_stmt(
+        "CREATE EVENT e5 ON SCHEDULE EVERY 1 DAY DO BEGIN DELETE FROM a; DELETE FROM b; END",
+    );
+
+    // The body ends at the first statement, so a following statement is parsed on its own.
+    let statements = mysql_and_generic()
+        .parse_sql_statements("CREATE EVENT e6 ON SCHEDULE EVERY 1 DAY DO SELECT 1; SELECT 2")
+        .unwrap();
+    assert!(matches!(
+        statements[..],
+        [Statement::CreateEvent(_), Statement::Query(_)]
+    ));
+
+    mysql_and_generic()
+        .parse_sql_statements("CREATE EVENT e ON SCHEDULE DO SELECT 1")
+        .unwrap_err();
+    mysql_and_generic()
+        .parse_sql_statements("CREATE EVENT e ON SCHEDULE EVERY 1 DAY")
+        .unwrap_err();
+    mysql_and_generic()
+        .parse_sql_statements("CREATE TEMPORARY EVENT e ON SCHEDULE EVERY 1 DAY DO SELECT 1")
+        .unwrap_err();
+    mysql_and_generic()
+        .parse_sql_statements(
+            "CREATE ALGORITHM = MERGE EVENT e ON SCHEDULE EVERY 1 DAY DO SELECT 1",
+        )
+        .unwrap_err();
+}

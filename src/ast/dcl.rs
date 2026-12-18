@@ -35,7 +35,7 @@ use crate::ast::{
 };
 use crate::tokenizer::Span;
 
-/// The object keyword in a `CREATE ROLE` or `CREATE GROUP` statement.
+/// The object keyword in a `CREATE ROLE`, `CREATE GROUP`, or `CREATE USER` statement.
 #[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
@@ -45,6 +45,8 @@ pub enum RoleKeyword {
     /// `GROUP`, an obsolete spelling of `ROLE` in PostgreSQL, and a user group
     /// distinct from a role in Redshift.
     Group,
+    /// `USER`, an alias of `ROLE` in PostgreSQL that defaults to `LOGIN`.
+    User,
 }
 
 impl fmt::Display for RoleKeyword {
@@ -52,6 +54,7 @@ impl fmt::Display for RoleKeyword {
         f.write_str(match self {
             RoleKeyword::Role => "ROLE",
             RoleKeyword::Group => "GROUP",
+            RoleKeyword::User => "USER",
         })
     }
 }
@@ -330,7 +333,7 @@ impl fmt::Display for SecondaryRoles {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct CreateRole {
-    /// Whether the statement was spelled `CREATE ROLE` or `CREATE GROUP`.
+    /// Whether the statement was spelled `CREATE ROLE`, `CREATE GROUP`, or `CREATE USER`.
     pub keyword: RoleKeyword,
     /// Role names to create.
     pub names: Vec<ObjectName>,

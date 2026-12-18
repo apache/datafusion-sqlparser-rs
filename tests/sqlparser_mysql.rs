@@ -2006,6 +2006,7 @@ fn parse_simple_insert() {
                     body: Box::new(SetExpr::Values(Values {
                         value_keyword: false,
                         explicit_row: false,
+                        alias: None,
                         rows: vec![
                             Parens::with_empty_span(vec![
                                 Expr::Value(
@@ -2078,6 +2079,7 @@ fn parse_ignore_insert() {
                     body: Box::new(SetExpr::Values(Values {
                         value_keyword: false,
                         explicit_row: false,
+                        alias: None,
                         rows: vec![Parens::with_empty_span(vec![
                             Expr::Value(
                                 (Value::SingleQuotedString("Test Some Inserts".to_string()))
@@ -2134,6 +2136,7 @@ fn parse_priority_insert() {
                     body: Box::new(SetExpr::Values(Values {
                         value_keyword: false,
                         explicit_row: false,
+                        alias: None,
                         rows: vec![Parens::with_empty_span(vec![
                             Expr::Value(
                                 (Value::SingleQuotedString("Test Some Inserts".to_string()))
@@ -2187,6 +2190,7 @@ fn parse_priority_insert() {
                     body: Box::new(SetExpr::Values(Values {
                         value_keyword: false,
                         explicit_row: false,
+                        alias: None,
                         rows: vec![Parens::with_empty_span(vec![
                             Expr::Value(
                                 (Value::SingleQuotedString("Test Some Inserts".to_string()))
@@ -2243,6 +2247,7 @@ fn parse_insert_as() {
                     body: Box::new(SetExpr::Values(Values {
                         value_keyword: false,
                         explicit_row: false,
+                        alias: None,
                         rows: vec![Parens::with_empty_span(vec![Expr::Value(
                             (Value::SingleQuotedString("2024-01-01".to_string())).with_empty_span()
                         )])]
@@ -2306,6 +2311,7 @@ fn parse_insert_as() {
                     body: Box::new(SetExpr::Values(Values {
                         value_keyword: false,
                         explicit_row: false,
+                        alias: None,
                         rows: vec![Parens::with_empty_span(vec![
                             Expr::value(number("1")),
                             Expr::Value(
@@ -2363,6 +2369,7 @@ fn parse_replace_insert() {
                     body: Box::new(SetExpr::Values(Values {
                         value_keyword: false,
                         explicit_row: false,
+                        alias: None,
                         rows: vec![Parens::with_empty_span(vec![
                             Expr::Value(
                                 (Value::SingleQuotedString("Test Some Inserts".to_string()))
@@ -2411,6 +2418,7 @@ fn parse_empty_row_insert() {
                     body: Box::new(SetExpr::Values(Values {
                         value_keyword: false,
                         explicit_row: false,
+                        alias: None,
                         rows: vec![
                             Parens::with_empty_span(vec![]),
                             Parens::with_empty_span(vec![])
@@ -2465,6 +2473,7 @@ fn parse_insert_with_on_duplicate_update() {
                     body: Box::new(SetExpr::Values(Values {
                         value_keyword: false,
                         explicit_row: false,
+                        alias: None,
                         rows: vec![Parens::with_empty_span(vec![
                             Expr::Value(
                                 (Value::SingleQuotedString("accounting_manager".to_string()))

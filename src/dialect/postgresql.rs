@@ -665,4 +665,8 @@ impl Dialect for PostgreSqlDialect {
     fn supports_create_view_check_option(&self) -> bool {
         true
     }
+
+    fn supports_column_compression(&self) -> bool {
+        true
+    }
 }

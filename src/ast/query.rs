@@ -3317,10 +3317,12 @@ pub enum PipeOperator {
     },
     /// Produces a new table with the listed columns, similar to the outermost SELECT clause in a table subquery in standard syntax.
     ///
-    /// Syntax `|> SELECT <expr> [[AS] alias], ...`
+    /// Syntax `|> SELECT [ALL | DISTINCT] <expr> [[AS] alias], ...`
     ///
     /// See more at <https://cloud.google.com/bigquery/docs/reference/standard-sql/pipe-syntax#select_pipe_operator>
     Select {
+        /// Optional `ALL` or `DISTINCT` modifier.
+        distinct: Option<Distinct>,
         /// The select items to produce.
         exprs: Vec<SelectItem>,
     },
@@ -3476,13 +3478,23 @@ pub enum PipeOperator {
     ///
     /// See more at <https://cloud.google.com/bigquery/docs/reference/standard-sql/pipe-syntax#join_pipe_operator>
     Join(Join),
+    /// Returns distinct rows from the input table, similar to `|> SELECT DISTINCT *`.
+    ///
+    /// Syntax: `|> DISTINCT`
+    ///
+    /// See more at <https://cloud.google.com/bigquery/docs/reference/standard-sql/pipe-syntax#distinct_pipe_operator>
+    Distinct,
 }
 
 impl fmt::Display for PipeOperator {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            PipeOperator::Select { exprs } => {
-                write!(f, "SELECT {}", display_comma_separated(exprs.as_slice()))
+            PipeOperator::Select { distinct, exprs } => {
+                write!(f, "SELECT")?;
+                if let Some(distinct) = distinct {
+                    write!(f, " {distinct}")?;
+                }
+                write!(f, " {}", display_comma_separated(exprs.as_slice()))
             }
             PipeOperator::Extend { exprs } => {
                 write!(f, "EXTEND {}", display_comma_separated(exprs.as_slice()))
@@ -3581,6 +3593,7 @@ impl fmt::Display for PipeOperator {
                 Self::fmt_optional_alias(f, alias)
             }
             PipeOperator::Join(join) => write!(f, "{join}"),
+            PipeOperator::Distinct => write!(f, "DISTINCT"),
         }
     }
 }

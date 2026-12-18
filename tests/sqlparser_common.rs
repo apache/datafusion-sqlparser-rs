@@ -24306,3 +24306,17 @@ fn parse_create_table_as_column_names() {
         );
     }
 }
+
+#[test]
+fn parse_period_underscore_after_paren_or_bracket() {
+    let dialects = all_dialects_where(|d| d.is_identifier_start('_'));
+    dialects.verified_stmt("SELECT (c)._x FROM t");
+    dialects.verified_stmt("SELECT f()._x");
+    dialects.one_statement_parses_to("SELECT (c) ._x FROM t", "SELECT (c)._x FROM t");
+
+    let dialects = TestedDialects::new(vec![
+        Box::new(PostgreSqlDialect {}),
+        Box::new(DuckDbDialect {}),
+    ]);
+    dialects.verified_stmt("SELECT a[1]._x FROM t");
+}

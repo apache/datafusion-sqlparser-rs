@@ -161,4 +161,9 @@ impl Dialect for DatabricksDialect {
     fn supports_pipe_operator(&self) -> bool {
         true
     }
+
+    /// See <https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-aux-conf-mgmt-set-query-tags>
+    fn supports_set_query_tags(&self) -> bool {
+        true
+    }
 }

@@ -1922,7 +1922,8 @@ impl Spanned for Array {
     fn span(&self) -> Span {
         let Array {
             elem,
-            named: _, // bool
+            named: _,     // bool
+            elem_type: _, // data type, carries no span
         } = self;
 
         union_spans(elem.iter().map(|i| i.span()))

@@ -413,6 +413,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_mysql_alter_table(&self) -> bool {
+        true
+    }
+
     fn supports_add_column_if_not_exists(&self) -> bool {
         true
     }

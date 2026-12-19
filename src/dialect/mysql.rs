@@ -190,6 +190,10 @@ impl Dialect for MySqlDialect {
         true
     }
 
+    fn supports_mysql_alter_table(&self) -> bool {
+        true
+    }
+
     /// See: <https://dev.mysql.com/doc/refman/8.4/en/update.html>
     fn supports_update_order_by(&self) -> bool {
         true

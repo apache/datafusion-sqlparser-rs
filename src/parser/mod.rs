@@ -11744,6 +11744,11 @@ impl<'a> Parser<'a> {
 
     /// Parse a single `ALTER TABLE` operation and return an `AlterTableOperation`.
     pub fn parse_alter_table_operation(&mut self) -> Result<AlterTableOperation, ParserError> {
+        if self.dialect.supports_mysql_alter_table() {
+            if let Some(operation) = self.parse_mysql_alter_table_operation()? {
+                return Ok(operation);
+            }
+        }
         let operation = if self.parse_keyword(Keyword::ADD) {
             if let Some(constraint) = self.parse_optional_table_constraint()? {
                 let not_valid = self.parse_keywords(&[Keyword::NOT, Keyword::VALID]);
@@ -12258,6 +12263,16 @@ impl<'a> Parser<'a> {
                 options: self.parse_alter_generic_options()?,
             }
         } else {
+            let table_options = if self.dialect.supports_mysql_alter_table() {
+                self.parse_alter_table_options()?
+            } else {
+                vec![]
+            };
+            if !table_options.is_empty() {
+                return Ok(AlterTableOperation::TableOptions {
+                    options: table_options,
+                });
+            }
             let mut options =
                 self.parse_options_with_keywords(&[Keyword::SET, Keyword::TBLPROPERTIES])?;
             if !options.is_empty() {
@@ -12277,6 +12292,478 @@ impl<'a> Parser<'a> {
             }
         };
         Ok(operation)
+    }
+
+    /// Parses a [MySQL] `ALTER TABLE` partition operation, or returns `None` with nothing consumed.
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table-partition-operations.html
+    fn parse_mysql_alter_partition_operation(
+        &mut self,
+    ) -> Result<Option<AlterTablePartitionOperation>, ParserError> {
+        use AlterTablePartitionOperation as Partition;
+        let partition = |operation: Partition| -> Result<Option<Partition>, ParserError> {
+            Ok(Some(operation))
+        };
+        if self.parse_keywords(&[Keyword::ADD, Keyword::PARTITION, Keyword::PARTITIONS]) {
+            return partition(Partition::AddCount(self.parse_number_value()?));
+        }
+        if matches!(
+            self.peek_tokens::<4>(),
+            [
+                Token::Word(Word {
+                    keyword: Keyword::ADD,
+                    ..
+                }),
+                Token::Word(Word {
+                    keyword: Keyword::PARTITION,
+                    ..
+                }),
+                Token::LParen,
+                Token::Word(Word {
+                    keyword: Keyword::PARTITION,
+                    ..
+                }),
+            ]
+        ) {
+            self.expect_keywords(&[Keyword::ADD, Keyword::PARTITION])?;
+            return partition(Partition::Add(self.parse_partition_definitions()?));
+        }
+        if self.peek_keyword(Keyword::DROP)
+            && matches!(
+                self.peek_tokens::<3>(),
+                [
+                    _,
+                    Token::Word(Word {
+                        keyword: Keyword::PARTITION,
+                        ..
+                    }),
+                    Token::Word(_)
+                ]
+            )
+        {
+            self.expect_keywords(&[Keyword::DROP, Keyword::PARTITION])?;
+            return partition(Partition::Drop(
+                self.parse_comma_separated(Parser::parse_identifier)?,
+            ));
+        }
+        for (keyword, operation) in [
+            (
+                Keyword::TRUNCATE,
+                Partition::Truncate as fn(PartitionNames) -> Partition,
+            ),
+            (Keyword::ANALYZE, Partition::Analyze),
+            (Keyword::CHECK, Partition::Check),
+            (Keyword::OPTIMIZE, Partition::Optimize),
+            (Keyword::REBUILD, Partition::Rebuild),
+            (Keyword::REPAIR, Partition::Repair),
+        ] {
+            if self.parse_keywords(&[keyword, Keyword::PARTITION]) {
+                return partition(operation(self.parse_partition_names()?));
+            }
+        }
+        for (keyword, operation) in [
+            (
+                Keyword::DISCARD,
+                Partition::DiscardTablespace as fn(PartitionNames) -> Partition,
+            ),
+            (Keyword::IMPORT, Partition::ImportTablespace),
+        ] {
+            if self.parse_keywords(&[keyword, Keyword::PARTITION]) {
+                let names = self.parse_partition_names()?;
+                self.expect_keyword_is(Keyword::TABLESPACE)?;
+                return partition(operation(names));
+            }
+        }
+        if self.parse_keywords(&[Keyword::COALESCE, Keyword::PARTITION]) {
+            return partition(Partition::Coalesce(self.parse_number_value()?));
+        }
+        if self.parse_keywords(&[Keyword::REORGANIZE, Keyword::PARTITION]) {
+            let partitions = if matches!(self.peek_token_ref().token, Token::Word(_))
+                && !self.peek_keyword(Keyword::INTO)
+            {
+                self.parse_comma_separated(Parser::parse_identifier)?
+            } else {
+                vec![]
+            };
+            let into = if partitions.is_empty() {
+                vec![]
+            } else {
+                self.expect_keyword_is(Keyword::INTO)?;
+                self.parse_partition_definitions()?
+            };
+            return partition(Partition::Reorganize { partitions, into });
+        }
+        if self.parse_keywords(&[Keyword::EXCHANGE, Keyword::PARTITION]) {
+            let partition_name = self.parse_identifier()?;
+            self.expect_keywords(&[Keyword::WITH, Keyword::TABLE])?;
+            let table = self.parse_object_name(false)?;
+            let validation = self.parse_optional_validation();
+            return partition(Partition::Exchange {
+                partition: partition_name,
+                table,
+                validation,
+            });
+        }
+        if self.parse_keywords(&[Keyword::REMOVE, Keyword::PARTITIONING]) {
+            return partition(Partition::RemovePartitioning);
+        }
+        if self.parse_keywords(&[Keyword::PARTITION, Keyword::BY]) {
+            return partition(Partition::PartitionBy(self.parse_table_partitioning()?));
+        }
+        Ok(None)
+    }
+
+    /// Parses the [MySQL] `ALTER TABLE` operations other dialects do not have, or returns `None` with nothing
+    /// consumed.
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    fn parse_mysql_alter_table_operation(
+        &mut self,
+    ) -> Result<Option<AlterTableOperation>, ParserError> {
+        if let Some(operation) = self.parse_mysql_alter_partition_operation()? {
+            return Ok(Some(AlterTableOperation::Partition(operation)));
+        }
+        if self.peek_keyword(Keyword::ADD) {
+            let column_keyword = matches!(
+                self.peek_tokens::<3>(),
+                [
+                    _,
+                    Token::Word(Word {
+                        keyword: Keyword::COLUMN,
+                        ..
+                    }),
+                    Token::LParen
+                ]
+            );
+            if column_keyword || matches!(self.peek_tokens::<2>(), [_, Token::LParen]) {
+                self.expect_keyword_is(Keyword::ADD)?;
+                if column_keyword {
+                    self.expect_keyword_is(Keyword::COLUMN)?;
+                }
+                self.expect_token(&Token::LParen)?;
+                let column_defs = self.parse_comma_separated(Parser::parse_column_def)?;
+                self.expect_token(&Token::RParen)?;
+                return Ok(Some(AlterTableOperation::AddColumns {
+                    column_keyword,
+                    column_defs,
+                }));
+            }
+        }
+        if self.parse_keywords(&[Keyword::DISCARD, Keyword::TABLESPACE]) {
+            return Ok(Some(AlterTableOperation::DiscardTablespace));
+        }
+        if self.parse_keywords(&[Keyword::IMPORT, Keyword::TABLESPACE]) {
+            return Ok(Some(AlterTableOperation::ImportTablespace));
+        }
+        if self.parse_keywords(&[Keyword::CONVERT, Keyword::TO]) {
+            if !self.parse_keywords(&[Keyword::CHARACTER, Keyword::SET])
+                && !self.parse_keyword(Keyword::CHARSET)
+            {
+                return self.expected_ref("CHARACTER SET or CHARSET", self.peek_token_ref());
+            }
+            let charset = if self.parse_keyword(Keyword::DEFAULT) {
+                None
+            } else {
+                Some(self.parse_identifier()?)
+            };
+            let collation = if self.parse_keyword(Keyword::COLLATE) {
+                Some(self.parse_identifier()?)
+            } else {
+                None
+            };
+            return Ok(Some(AlterTableOperation::ConvertToCharacterSet {
+                charset,
+                collation,
+            }));
+        }
+        if self.peek_keyword(Keyword::FORCE)
+            && !matches!(
+                self.peek_tokens::<2>(),
+                [
+                    _,
+                    Token::Word(Word {
+                        keyword: Keyword::ROW,
+                        ..
+                    })
+                ]
+            )
+        {
+            self.expect_keyword_is(Keyword::FORCE)?;
+            return Ok(Some(AlterTableOperation::Force));
+        }
+        for (keyword, index_type) in [
+            (Keyword::INDEX, KeyOrIndexDisplay::Index),
+            (Keyword::KEY, KeyOrIndexDisplay::Key),
+        ] {
+            if self.parse_keywords(&[Keyword::RENAME, keyword]) {
+                let old_name = self.parse_identifier()?;
+                self.expect_keyword_is(Keyword::TO)?;
+                let new_name = self.parse_identifier()?;
+                return Ok(Some(AlterTableOperation::RenameIndex {
+                    index_type,
+                    old_name,
+                    new_name,
+                }));
+            }
+        }
+        if self.parse_keywords(&[Keyword::ALTER, Keyword::INDEX]) {
+            let name = self.parse_identifier()?;
+            let visible = match self.parse_one_of_keywords(&[Keyword::VISIBLE, Keyword::INVISIBLE])
+            {
+                Some(Keyword::VISIBLE) => true,
+                Some(_) => false,
+                None => return self.expected_ref("VISIBLE or INVISIBLE", self.peek_token_ref()),
+            };
+            return Ok(Some(AlterTableOperation::AlterIndexVisibility {
+                name,
+                visible,
+            }));
+        }
+        if self.peek_keyword(Keyword::ALTER) {
+            let enforcement = self.maybe_parse(|parser| {
+                parser.expect_keyword_is(Keyword::ALTER)?;
+                let check = parser
+                    .expect_one_of_keywords(&[Keyword::CHECK, Keyword::CONSTRAINT])?
+                    == Keyword::CHECK;
+                let name = parser.parse_identifier()?;
+                let enforced = !parser.parse_keyword(Keyword::NOT);
+                parser.expect_keyword_is(Keyword::ENFORCED)?;
+                Ok(AlterTableOperation::AlterConstraintEnforcement {
+                    check,
+                    name,
+                    enforced,
+                })
+            })?;
+            if enforcement.is_some() {
+                return Ok(enforcement);
+            }
+        }
+        if self.parse_keywords(&[Keyword::ORDER, Keyword::BY]) {
+            let exprs = self.parse_comma_separated(Parser::parse_order_by_expr)?;
+            return Ok(Some(AlterTableOperation::OrderBy { exprs }));
+        }
+        if self.parse_keywords(&[Keyword::DISABLE, Keyword::KEYS]) {
+            return Ok(Some(AlterTableOperation::Keys { enable: false }));
+        }
+        if self.parse_keywords(&[Keyword::ENABLE, Keyword::KEYS]) {
+            return Ok(Some(AlterTableOperation::Keys { enable: true }));
+        }
+        if let Some(with) = self.parse_optional_validation() {
+            return Ok(Some(AlterTableOperation::Validation { with }));
+        }
+        Ok(None)
+    }
+
+    /// `WITH VALIDATION` or `WITHOUT VALIDATION`, if next.
+    fn parse_optional_validation(&mut self) -> Option<bool> {
+        if self.parse_keywords(&[Keyword::WITH, Keyword::VALIDATION]) {
+            Some(true)
+        } else if self.parse_keywords(&[Keyword::WITHOUT, Keyword::VALIDATION]) {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
+    /// `ALL` or a list of partition names.
+    fn parse_partition_names(&mut self) -> Result<PartitionNames, ParserError> {
+        if self.parse_keyword(Keyword::ALL) {
+            Ok(PartitionNames::All)
+        } else {
+            Ok(PartitionNames::Names(
+                self.parse_comma_separated(Parser::parse_identifier)?,
+            ))
+        }
+    }
+
+    /// `(partition_definition [, partition_definition] ...)`
+    fn parse_partition_definitions(&mut self) -> Result<Vec<PartitionDefinition>, ParserError> {
+        self.expect_token(&Token::LParen)?;
+        let definitions = self.parse_comma_separated(Parser::parse_partition_definition)?;
+        self.expect_token(&Token::RParen)?;
+        Ok(definitions)
+    }
+
+    /// Parses a [MySQL] partition definition.
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/create-table.html#create-table-partitioning
+    pub fn parse_partition_definition(&mut self) -> Result<PartitionDefinition, ParserError> {
+        self.expect_keyword_is(Keyword::PARTITION)?;
+        let name = self.parse_identifier()?;
+        let values = if self.parse_keywords(&[Keyword::VALUES, Keyword::LESS, Keyword::THAN]) {
+            if self.parse_keyword(Keyword::MAXVALUE) {
+                Some(PartitionValues::LessThanMaxValue)
+            } else {
+                self.expect_token(&Token::LParen)?;
+                let values = self.parse_comma_separated(|parser| {
+                    if parser.parse_keyword(Keyword::MAXVALUE) {
+                        Ok(PartitionBoundValue::MaxValue)
+                    } else {
+                        Ok(PartitionBoundValue::Expr(parser.parse_expr()?))
+                    }
+                })?;
+                self.expect_token(&Token::RParen)?;
+                Some(PartitionValues::LessThan(values))
+            }
+        } else if self.parse_keywords(&[Keyword::VALUES, Keyword::IN]) {
+            self.expect_token(&Token::LParen)?;
+            let values = self.parse_comma_separated(Parser::parse_expr)?;
+            self.expect_token(&Token::RParen)?;
+            Some(PartitionValues::In(values))
+        } else {
+            None
+        };
+        let options = self.parse_partition_options()?;
+        let subpartitions = if self.consume_token(&Token::LParen) {
+            let subpartitions = self.parse_comma_separated(|parser| {
+                parser.expect_keyword_is(Keyword::SUBPARTITION)?;
+                Ok(SubpartitionDefinition {
+                    name: parser.parse_identifier()?,
+                    options: parser.parse_partition_options()?,
+                })
+            })?;
+            self.expect_token(&Token::RParen)?;
+            subpartitions
+        } else {
+            vec![]
+        };
+        Ok(PartitionDefinition {
+            name,
+            values,
+            options,
+            subpartitions,
+        })
+    }
+
+    /// The options of a [MySQL] partition or subpartition.
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/create-table.html#create-table-partitioning
+    fn parse_partition_options(&mut self) -> Result<Vec<PartitionOption>, ParserError> {
+        let mut options = vec![];
+        loop {
+            let key = if self.parse_keywords(&[Keyword::STORAGE, Keyword::ENGINE]) {
+                PartitionOptionKey::StorageEngine
+            } else if self.parse_keyword(Keyword::ENGINE) {
+                PartitionOptionKey::Engine
+            } else if self.parse_keyword(Keyword::COMMENT) {
+                PartitionOptionKey::Comment
+            } else if self.parse_keywords(&[Keyword::DATA, Keyword::DIRECTORY]) {
+                PartitionOptionKey::DataDirectory
+            } else if self.parse_keywords(&[Keyword::INDEX, Keyword::DIRECTORY]) {
+                PartitionOptionKey::IndexDirectory
+            } else if self.parse_keyword(Keyword::MAX_ROWS) {
+                PartitionOptionKey::MaxRows
+            } else if self.parse_keyword(Keyword::MIN_ROWS) {
+                PartitionOptionKey::MinRows
+            } else if self.parse_keyword(Keyword::TABLESPACE) {
+                PartitionOptionKey::Tablespace
+            } else if self.parse_keyword(Keyword::NODEGROUP) {
+                PartitionOptionKey::Nodegroup
+            } else {
+                return Ok(options);
+            };
+            let equals = self.consume_token(&Token::Eq);
+            let value = match key {
+                PartitionOptionKey::Engine
+                | PartitionOptionKey::StorageEngine
+                | PartitionOptionKey::Tablespace => Expr::Identifier(self.parse_identifier()?),
+                _ => Expr::Value(self.parse_value()?),
+            };
+            options.push(PartitionOption { key, equals, value });
+        }
+    }
+
+    /// Parses [MySQL] table partitioning, after `PARTITION BY`.
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/create-table.html#create-table-partitioning
+    pub fn parse_table_partitioning(&mut self) -> Result<TablePartitioning, ParserError> {
+        let method = self.parse_partition_method(true)?;
+        let partitions = if self.parse_keyword(Keyword::PARTITIONS) {
+            Some(self.parse_number_value()?)
+        } else {
+            None
+        };
+        let subpartition = if self.parse_keywords(&[Keyword::SUBPARTITION, Keyword::BY]) {
+            let method = self.parse_partition_method(false)?;
+            let subpartitions = if self.parse_keyword(Keyword::SUBPARTITIONS) {
+                Some(self.parse_number_value()?)
+            } else {
+                None
+            };
+            Some(Subpartitioning {
+                method,
+                subpartitions,
+            })
+        } else {
+            None
+        };
+        let definitions = if self.peek_token_ref().token == Token::LParen {
+            self.parse_partition_definitions()?
+        } else {
+            vec![]
+        };
+        Ok(TablePartitioning {
+            method,
+            partitions,
+            subpartition,
+            definitions,
+        })
+    }
+
+    /// `[LINEAR] HASH (expr)`, `[LINEAR] KEY [ALGORITHM = n] (columns)` and, unless for subpartitions,
+    /// `RANGE` and `LIST`.
+    fn parse_partition_method(&mut self, ranges: bool) -> Result<PartitionMethod, ParserError> {
+        let linear = self.parse_keyword(Keyword::LINEAR);
+        if self.parse_keyword(Keyword::HASH) {
+            self.expect_token(&Token::LParen)?;
+            let expr = self.parse_expr()?;
+            self.expect_token(&Token::RParen)?;
+            Ok(PartitionMethod::Hash { linear, expr })
+        } else if self.parse_keyword(Keyword::KEY) {
+            let algorithm = if self.parse_keyword(Keyword::ALGORITHM) {
+                self.expect_token(&Token::Eq)?;
+                Some(self.parse_number_value()?)
+            } else {
+                None
+            };
+            let columns = self.parse_parenthesized_column_list(IsOptional::Mandatory, true)?;
+            Ok(PartitionMethod::Key {
+                linear,
+                algorithm,
+                columns,
+            })
+        } else if ranges && !linear && self.parse_keyword(Keyword::RANGE) {
+            Ok(PartitionMethod::Range(self.parse_partition_key()?))
+        } else if ranges && !linear && self.parse_keyword(Keyword::LIST) {
+            Ok(PartitionMethod::List(self.parse_partition_key()?))
+        } else if ranges && !linear {
+            self.expected_ref("HASH, KEY, RANGE or LIST", self.peek_token_ref())
+        } else {
+            self.expected_ref("HASH or KEY", self.peek_token_ref())
+        }
+    }
+
+    /// `(expr)` or `COLUMNS (column_list)`
+    fn parse_partition_key(&mut self) -> Result<PartitionKey, ParserError> {
+        if self.parse_keyword(Keyword::COLUMNS) {
+            Ok(PartitionKey::Columns(
+                self.parse_parenthesized_column_list(IsOptional::Mandatory, false)?,
+            ))
+        } else {
+            self.expect_token(&Token::LParen)?;
+            let expr = self.parse_expr()?;
+            self.expect_token(&Token::RParen)?;
+            Ok(PartitionKey::Expr(expr))
+        }
+    }
+
+    /// Table options, separated by spaces, as an `ALTER TABLE` operation; empty when none is next.
+    fn parse_alter_table_options(&mut self) -> Result<Vec<SqlOption>, ParserError> {
+        let mut options = vec![];
+        while let Some(option) = self.parse_plain_option()? {
+            options.push(option);
+        }
+        Ok(options)
     }
 
     fn parse_set_data_type(&mut self, had_set: bool) -> Result<AlterColumnOperation, ParserError> {
@@ -12646,6 +13133,11 @@ impl<'a> Parser<'a> {
             );
         }
         let operations = self.parse_comma_separated(Parser::parse_alter_table_operation)?;
+        let partition_options = if self.dialect.supports_mysql_alter_table() {
+            self.parse_mysql_alter_partition_operation()?
+        } else {
+            None
+        };
 
         let location_loc = self.peek_token_ref().span.start;
         let mut location = None;
@@ -12681,6 +13173,7 @@ impl<'a> Parser<'a> {
             location,
             on_cluster,
             table_type,
+            partition_options,
             end_token: AttachedToken(end_token),
         }
         .into())

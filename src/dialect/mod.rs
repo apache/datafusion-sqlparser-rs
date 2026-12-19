@@ -2036,6 +2036,11 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports MySQL-specific `ALTER TABLE` operations and options.
+    fn supports_mysql_alter_table(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports `ALTER TABLE ... ADD [COLUMN] IF NOT EXISTS <col>`.
     /// Example:
     ///  ```sql

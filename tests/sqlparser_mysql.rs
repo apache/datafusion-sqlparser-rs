@@ -2971,6 +2971,7 @@ fn parse_alter_table_add_column() {
             table_type,
             location: _,
             on_cluster: _,
+            partition_options: None,
             end_token: _,
         }) => {
             assert_eq!(name.to_string(), "tab");
@@ -5371,4 +5372,256 @@ fn test_index_constraint_multiple_index_options() {
             .unwrap_err(),
         ParserError::ParserError("Expected: a data type name, found: 'lookup'".to_string())
     );
+}
+
+#[test]
+fn parse_alter_table_partition_maintenance() {
+    for sql in [
+        "ALTER TABLE tab ADD PARTITION (PARTITION p2027 VALUES LESS THAN (2028))",
+        "ALTER TABLE tab ADD PARTITION (PARTITION p1 VALUES LESS THAN (10, MAXVALUE), PARTITION p2 VALUES LESS THAN MAXVALUE)",
+        "ALTER TABLE tab ADD PARTITION (PARTITION p3 VALUES IN (1, 2) ENGINE = InnoDB COMMENT = 'third')",
+        "ALTER TABLE tab ADD PARTITION PARTITIONS 2",
+        "ALTER TABLE tab DROP PARTITION p2020, p2021",
+        "ALTER TABLE tab TRUNCATE PARTITION p2020",
+        "ALTER TABLE tab TRUNCATE PARTITION ALL",
+        "ALTER TABLE tab ANALYZE PARTITION p1, p2",
+        "ALTER TABLE tab CHECK PARTITION ALL",
+        "ALTER TABLE tab OPTIMIZE PARTITION p1",
+        "ALTER TABLE tab REBUILD PARTITION p1",
+        "ALTER TABLE tab REPAIR PARTITION ALL",
+        "ALTER TABLE tab DISCARD PARTITION p1 TABLESPACE",
+        "ALTER TABLE tab IMPORT PARTITION ALL TABLESPACE",
+        "ALTER TABLE tab COALESCE PARTITION 2",
+        "ALTER TABLE tab REORGANIZE PARTITION",
+        "ALTER TABLE tab REORGANIZE PARTITION pmax INTO (PARTITION p1 VALUES LESS THAN (5), PARTITION pmax VALUES LESS THAN MAXVALUE)",
+        "ALTER TABLE tab EXCHANGE PARTITION p1 WITH TABLE other",
+        "ALTER TABLE tab EXCHANGE PARTITION p1 WITH TABLE db.other WITHOUT VALIDATION",
+        "ALTER TABLE tab REMOVE PARTITIONING",
+    ] {
+        mysql_and_generic().verified_stmt(sql);
+    }
+
+    assert_eq!(
+        alter_table_op(
+            mysql_and_generic().verified_stmt("ALTER TABLE tab DROP PARTITION p2020, p2021")
+        ),
+        AlterTableOperation::Partition(AlterTablePartitionOperation::Drop(vec![
+            Ident::new("p2020"),
+            Ident::new("p2021"),
+        ]))
+    );
+    assert_eq!(
+        alter_table_op(mysql_and_generic().verified_stmt(
+            "ALTER TABLE tab ADD PARTITION (PARTITION p2027 VALUES LESS THAN (2028))"
+        )),
+        AlterTableOperation::Partition(AlterTablePartitionOperation::Add(vec![
+            PartitionDefinition {
+                name: Ident::new("p2027"),
+                values: Some(PartitionValues::LessThan(vec![PartitionBoundValue::Expr(
+                    Expr::value(number("2028"))
+                )])),
+                options: vec![],
+                subpartitions: vec![],
+            }
+        ]))
+    );
+    // the Hive form of a partition list is unchanged
+    mysql_and_generic().verified_stmt("ALTER TABLE tab DROP PARTITION (a = 1)");
+}
+
+#[test]
+fn parse_alter_table_partition_by() {
+    for sql in [
+        "ALTER TABLE tab PARTITION BY HASH (id) PARTITIONS 4",
+        "ALTER TABLE tab PARTITION BY LINEAR HASH (YEAR(d))",
+        "ALTER TABLE tab PARTITION BY KEY (id)",
+        "ALTER TABLE tab PARTITION BY LINEAR KEY ALGORITHM = 2 (a, b) PARTITIONS 8",
+        "ALTER TABLE tab PARTITION BY RANGE (YEAR(d)) (PARTITION p0 VALUES LESS THAN (2020), PARTITION p1 VALUES LESS THAN MAXVALUE)",
+        "ALTER TABLE tab PARTITION BY RANGE COLUMNS (a, b) (PARTITION p0 VALUES LESS THAN (1, 'x'))",
+        "ALTER TABLE tab PARTITION BY LIST (c) (PARTITION a VALUES IN (1, 2), PARTITION b VALUES IN (3))",
+        "ALTER TABLE tab PARTITION BY LIST COLUMNS (c) (PARTITION a VALUES IN ('x', 'y'))",
+        "ALTER TABLE tab PARTITION BY RANGE (id) SUBPARTITION BY HASH (id) SUBPARTITIONS 2 (PARTITION p0 VALUES LESS THAN (10) (SUBPARTITION s0, SUBPARTITION s1 ENGINE = InnoDB))",
+        "ALTER TABLE tab PARTITION BY RANGE (id) (PARTITION p0 VALUES LESS THAN (10) DATA DIRECTORY = '/d' INDEX DIRECTORY = '/i' MAX_ROWS = 10 MIN_ROWS = 1 TABLESPACE = ts)",
+    ] {
+        mysql_and_generic().verified_stmt(sql);
+    }
+    mysql_and_generic().one_statement_parses_to(
+        "ALTER TABLE tab PARTITION BY HASH(id) PARTITIONS 4",
+        "ALTER TABLE tab PARTITION BY HASH (id) PARTITIONS 4",
+    );
+    mysql_and_generic().one_statement_parses_to(
+        "ALTER TABLE tab PARTITION BY RANGE (id) (PARTITION p0 VALUES LESS THAN (10) STORAGE ENGINE InnoDB)",
+        "ALTER TABLE tab PARTITION BY RANGE (id) (PARTITION p0 VALUES LESS THAN (10) STORAGE ENGINE InnoDB)",
+    );
+
+    assert_eq!(
+        alter_table_op(mysql_and_generic().verified_stmt("ALTER TABLE tab PARTITION BY KEY (id)")),
+        AlterTableOperation::Partition(AlterTablePartitionOperation::PartitionBy(
+            TablePartitioning {
+                method: PartitionMethod::Key {
+                    linear: false,
+                    algorithm: None,
+                    columns: vec![Ident::new("id")],
+                },
+                partitions: None,
+                subpartition: None,
+                definitions: vec![],
+            }
+        ))
+    );
+}
+
+#[test]
+fn parse_alter_table_mysql_table_operations() {
+    for sql in [
+        "ALTER TABLE tab CONVERT TO CHARACTER SET utf8mb4",
+        "ALTER TABLE tab CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci",
+        "ALTER TABLE tab CONVERT TO CHARACTER SET DEFAULT",
+        "ALTER TABLE tab FORCE",
+        "ALTER TABLE tab FORCE, ALGORITHM = INPLACE, LOCK = NONE",
+        "ALTER TABLE tab RENAME INDEX a TO b",
+        "ALTER TABLE tab RENAME KEY a TO b",
+        "ALTER TABLE tab ALTER INDEX i INVISIBLE",
+        "ALTER TABLE tab ALTER INDEX i VISIBLE",
+        "ALTER TABLE tab ALTER CHECK c NOT ENFORCED",
+        "ALTER TABLE tab ALTER CONSTRAINT c ENFORCED",
+        "ALTER TABLE tab DISCARD TABLESPACE",
+        "ALTER TABLE tab IMPORT TABLESPACE",
+        "ALTER TABLE tab ORDER BY a, b DESC",
+        "ALTER TABLE tab DISABLE KEYS",
+        "ALTER TABLE tab ENABLE KEYS",
+        "ALTER TABLE tab WITH VALIDATION",
+        "ALTER TABLE tab WITHOUT VALIDATION",
+        "ALTER TABLE tab ADD COLUMN (a INT, b TEXT)",
+        "ALTER TABLE tab ADD (a INT)",
+    ] {
+        mysql_and_generic().verified_stmt(sql);
+    }
+    mysql_and_generic().one_statement_parses_to(
+        "ALTER TABLE tab CONVERT TO CHARSET utf8mb4",
+        "ALTER TABLE tab CONVERT TO CHARACTER SET utf8mb4",
+    );
+
+    assert_eq!(
+        alter_table_op(
+            mysql_and_generic().verified_stmt(
+                "ALTER TABLE tab CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_bin"
+            )
+        ),
+        AlterTableOperation::ConvertToCharacterSet {
+            charset: Some(Ident::new("utf8mb4")),
+            collation: Some(Ident::new("utf8mb4_bin")),
+        }
+    );
+    assert_eq!(
+        alter_table_op(mysql_and_generic().verified_stmt("ALTER TABLE tab RENAME INDEX a TO b")),
+        AlterTableOperation::RenameIndex {
+            index_type: KeyOrIndexDisplay::Index,
+            old_name: Ident::new("a"),
+            new_name: Ident::new("b"),
+        }
+    );
+    match alter_table_op(
+        mysql_and_generic().verified_stmt("ALTER TABLE tab ADD COLUMN (a INT, b TEXT)"),
+    ) {
+        AlterTableOperation::AddColumns {
+            column_keyword: true,
+            column_defs,
+        } => assert_eq!(
+            column_defs
+                .iter()
+                .map(|c| c.name.value.as_str())
+                .collect::<Vec<_>>(),
+            ["a", "b"]
+        ),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+#[test]
+fn parse_alter_table_mysql_table_options() {
+    for sql in [
+        "ALTER TABLE tab ENGINE = InnoDB",
+        "ALTER TABLE tab ENGINE = InnoDB, ALGORITHM = COPY",
+        "ALTER TABLE tab ROW_FORMAT = DYNAMIC",
+        "ALTER TABLE tab COMMENT = 'x'",
+        "ALTER TABLE tab DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_bin",
+        "ALTER TABLE tab ENGINE = InnoDB ROW_FORMAT = COMPRESSED, ADD COLUMN c INT",
+    ] {
+        mysql_and_generic().verified_stmt(sql);
+    }
+    mysql_and_generic().one_statement_parses_to(
+        "ALTER TABLE tab CHARACTER SET utf8mb4",
+        "ALTER TABLE tab CHARACTER SET = utf8mb4",
+    );
+
+    match alter_table_op(
+        mysql_and_generic()
+            .verified_stmt("ALTER TABLE tab ROW_FORMAT = DYNAMIC KEY_BLOCK_SIZE = 8"),
+    ) {
+        AlterTableOperation::TableOptions { options } => assert_eq!(options.len(), 2),
+        other => panic!("unexpected {other:?}"),
+    }
+}
+
+#[test]
+fn parse_alter_table_partition_options_after_other_operations() {
+    for sql in [
+        "ALTER TABLE tab ENGINE = InnoDB PARTITION BY HASH (id)",
+        "ALTER TABLE tab ADD COLUMN c INT, ALGORITHM = INPLACE REMOVE PARTITIONING",
+        "ALTER TABLE tab FORCE DROP PARTITION p1",
+    ] {
+        mysql_and_generic().verified_stmt(sql);
+    }
+    mysql_and_generic().one_statement_parses_to(
+        "ALTER TABLE tab ENGINE=InnoDB PARTITION BY HASH(id)",
+        "ALTER TABLE tab ENGINE = InnoDB PARTITION BY HASH (id)",
+    );
+
+    match mysql_and_generic().verified_stmt("ALTER TABLE tab ENGINE = InnoDB PARTITION BY KEY (id)")
+    {
+        Statement::AlterTable(AlterTable {
+            operations,
+            partition_options,
+            ..
+        }) => {
+            assert!(matches!(
+                operations.as_slice(),
+                [AlterTableOperation::TableOptions { .. }]
+            ));
+            assert!(matches!(
+                partition_options,
+                Some(AlterTablePartitionOperation::PartitionBy(_))
+            ));
+        }
+        other => panic!("unexpected {other}"),
+    }
+    // a partition operation alone stays an operation
+    match mysql_and_generic().verified_stmt("ALTER TABLE tab REMOVE PARTITIONING") {
+        Statement::AlterTable(AlterTable {
+            operations,
+            partition_options: None,
+            ..
+        }) => assert_eq!(operations.len(), 1),
+        other => panic!("unexpected {other}"),
+    }
+}
+
+#[test]
+fn parse_alter_table_mysql_incomplete_operations() {
+    for (sql, expected) in [
+        (
+            "ALTER TABLE tab ADD COLUMN (a INT",
+            "Expected: ), found: EOF",
+        ),
+        (
+            "ALTER TABLE tab CONVERT TO CHARACTER SET",
+            "Expected: identifier, found: EOF",
+        ),
+    ] {
+        assert_eq!(
+            mysql_and_generic().parse_sql_statements(sql),
+            Err(ParserError::ParserError(expected.to_string()))
+        );
+    }
 }

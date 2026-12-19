@@ -1409,6 +1409,27 @@ impl Spanned for AlterTableOperation {
             AlterTableOperation::GenericOptions { options } => {
                 union_spans(options.iter().map(|option| option.span()))
             }
+            AlterTableOperation::AddColumns { column_defs, .. } => {
+                union_spans(column_defs.iter().map(|c| c.span()))
+            }
+            AlterTableOperation::ConvertToCharacterSet { charset, collation } => {
+                union_spans(charset.iter().chain(collation).map(|i| i.span))
+            }
+            AlterTableOperation::Force => Span::empty(),
+            AlterTableOperation::RenameIndex {
+                old_name, new_name, ..
+            } => old_name.span.union(&new_name.span),
+            AlterTableOperation::AlterIndexVisibility { name, .. } => name.span,
+            AlterTableOperation::AlterConstraintEnforcement { name, .. } => name.span,
+            AlterTableOperation::DiscardTablespace => Span::empty(),
+            AlterTableOperation::ImportTablespace => Span::empty(),
+            AlterTableOperation::OrderBy { exprs } => union_spans(exprs.iter().map(|e| e.span())),
+            AlterTableOperation::Keys { .. } => Span::empty(),
+            AlterTableOperation::Validation { .. } => Span::empty(),
+            AlterTableOperation::TableOptions { options } => {
+                union_spans(options.iter().map(|i| i.span()))
+            }
+            AlterTableOperation::Partition(_) => Span::empty(),
         }
     }
 }

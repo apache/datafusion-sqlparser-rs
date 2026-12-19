@@ -813,6 +813,7 @@ fn parse_alter_dynamic_table(parser: &mut Parser) -> Result<Statement, ParserErr
         location: None,
         on_cluster: None,
         table_type: Some(AlterTableType::Dynamic),
+        partition_options: None,
         end_token: AttachedToken(end_token),
     }))
 }
@@ -855,6 +856,7 @@ fn parse_alter_external_table(parser: &mut Parser) -> Result<Statement, ParserEr
         location: None,
         on_cluster: None,
         table_type: Some(AlterTableType::External),
+        partition_options: None,
         end_token: AttachedToken(end_token),
     }))
 }

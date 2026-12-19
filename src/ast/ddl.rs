@@ -608,6 +608,500 @@ pub enum AlterTableOperation {
         /// The option changes, in source order.
         options: Vec<AlterGenericOption>,
     },
+    /// `ADD [COLUMN] (column_definition, ...)`
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    AddColumns {
+        /// `true` when the `COLUMN` keyword is present.
+        column_keyword: bool,
+        /// The columns added, in order.
+        column_defs: Vec<ColumnDef>,
+    },
+    /// `CONVERT TO CHARACTER SET { charset_name | DEFAULT } [COLLATE collation_name]`
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    ConvertToCharacterSet {
+        /// The character set, or `None` for `DEFAULT`.
+        charset: Option<Ident>,
+        /// The collation, if given.
+        collation: Option<Ident>,
+    },
+    /// `FORCE`, which rebuilds the table.
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    Force,
+    /// `RENAME { INDEX | KEY } old_index_name TO new_index_name`
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    RenameIndex {
+        /// Whether `INDEX` or `KEY` was written.
+        index_type: KeyOrIndexDisplay,
+        /// The index's current name.
+        old_name: Ident,
+        /// The index's new name.
+        new_name: Ident,
+    },
+    /// `ALTER INDEX index_name { VISIBLE | INVISIBLE }`
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    AlterIndexVisibility {
+        /// The index.
+        name: Ident,
+        /// `true` for `VISIBLE`.
+        visible: bool,
+    },
+    /// `ALTER { CHECK | CONSTRAINT } symbol [NOT] ENFORCED`
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    AlterConstraintEnforcement {
+        /// `true` when written with `CHECK`, `false` with `CONSTRAINT`.
+        check: bool,
+        /// The constraint.
+        name: Ident,
+        /// `true` for `ENFORCED`, `false` for `NOT ENFORCED`.
+        enforced: bool,
+    },
+    /// `DISCARD TABLESPACE`
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    DiscardTablespace,
+    /// `IMPORT TABLESPACE`
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    ImportTablespace,
+    /// `ORDER BY col_name [, col_name] ...`
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    OrderBy {
+        /// The order of the rows.
+        exprs: Vec<OrderByExpr>,
+    },
+    /// `{ DISABLE | ENABLE } KEYS`
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    Keys {
+        /// `true` for `ENABLE KEYS`.
+        enable: bool,
+    },
+    /// `{ WITH | WITHOUT } VALIDATION`
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    Validation {
+        /// `true` for `WITH VALIDATION`.
+        with: bool,
+    },
+    /// Table options, separated by spaces, such as `ENGINE = InnoDB ROW_FORMAT = DYNAMIC`.
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    TableOptions {
+        /// The options, in order.
+        options: Vec<SqlOption>,
+    },
+    /// A partition operation or a new partitioning.
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table-partition-operations.html
+    Partition(AlterTablePartitionOperation),
+}
+
+/// The partitions an `ALTER TABLE` partition operation names: a list or `ALL`.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum PartitionNames {
+    /// `ALL`
+    All,
+    /// `partition_name [, partition_name] ...`
+    Names(Vec<Ident>),
+}
+
+impl fmt::Display for PartitionNames {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            PartitionNames::All => write!(f, "ALL"),
+            PartitionNames::Names(names) => write!(f, "{}", display_comma_separated(names)),
+        }
+    }
+}
+
+/// A [MySQL] `ALTER TABLE` partition operation.
+///
+/// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table-partition-operations.html
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum AlterTablePartitionOperation {
+    /// `ADD PARTITION (partition_definition [, partition_definition] ...)`
+    Add(Vec<PartitionDefinition>),
+    /// `ADD PARTITION PARTITIONS number`
+    AddCount(ValueWithSpan),
+    /// `DROP PARTITION partition_name [, partition_name] ...`
+    Drop(Vec<Ident>),
+    /// `DISCARD PARTITION { partition_names | ALL } TABLESPACE`
+    DiscardTablespace(PartitionNames),
+    /// `IMPORT PARTITION { partition_names | ALL } TABLESPACE`
+    ImportTablespace(PartitionNames),
+    /// `TRUNCATE PARTITION { partition_names | ALL }`
+    Truncate(PartitionNames),
+    /// `COALESCE PARTITION number`
+    Coalesce(ValueWithSpan),
+    /// `REORGANIZE PARTITION [partition_names INTO (partition_definitions)]`
+    Reorganize {
+        /// The partitions reorganized; empty for a bare `REORGANIZE PARTITION`.
+        partitions: Vec<Ident>,
+        /// The partitions they become.
+        into: Vec<PartitionDefinition>,
+    },
+    /// `EXCHANGE PARTITION partition_name WITH TABLE tbl_name [{ WITH | WITHOUT } VALIDATION]`
+    Exchange {
+        /// The partition.
+        partition: Ident,
+        /// The table it is exchanged with.
+        table: ObjectName,
+        /// `Some(true)` for `WITH VALIDATION`, `Some(false)` for `WITHOUT VALIDATION`.
+        validation: Option<bool>,
+    },
+    /// `ANALYZE PARTITION { partition_names | ALL }`
+    Analyze(PartitionNames),
+    /// `CHECK PARTITION { partition_names | ALL }`
+    Check(PartitionNames),
+    /// `OPTIMIZE PARTITION { partition_names | ALL }`
+    Optimize(PartitionNames),
+    /// `REBUILD PARTITION { partition_names | ALL }`
+    Rebuild(PartitionNames),
+    /// `REPAIR PARTITION { partition_names | ALL }`
+    Repair(PartitionNames),
+    /// `REMOVE PARTITIONING`
+    RemovePartitioning,
+    /// `PARTITION BY ...`
+    PartitionBy(TablePartitioning),
+}
+
+impl fmt::Display for AlterTablePartitionOperation {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::Add(definitions) => {
+                write!(
+                    f,
+                    "ADD PARTITION ({})",
+                    display_comma_separated(definitions)
+                )
+            }
+            Self::AddCount(count) => write!(f, "ADD PARTITION PARTITIONS {count}"),
+            Self::Drop(names) => write!(f, "DROP PARTITION {}", display_comma_separated(names)),
+            Self::DiscardTablespace(names) => write!(f, "DISCARD PARTITION {names} TABLESPACE"),
+            Self::ImportTablespace(names) => write!(f, "IMPORT PARTITION {names} TABLESPACE"),
+            Self::Truncate(names) => write!(f, "TRUNCATE PARTITION {names}"),
+            Self::Coalesce(count) => write!(f, "COALESCE PARTITION {count}"),
+            Self::Reorganize { partitions, into } => {
+                write!(f, "REORGANIZE PARTITION")?;
+                if !partitions.is_empty() {
+                    write!(
+                        f,
+                        " {} INTO ({})",
+                        display_comma_separated(partitions),
+                        display_comma_separated(into)
+                    )?;
+                }
+                Ok(())
+            }
+            Self::Exchange {
+                partition,
+                table,
+                validation,
+            } => {
+                write!(f, "EXCHANGE PARTITION {partition} WITH TABLE {table}")?;
+                match validation {
+                    Some(true) => write!(f, " WITH VALIDATION"),
+                    Some(false) => write!(f, " WITHOUT VALIDATION"),
+                    None => Ok(()),
+                }
+            }
+            Self::Analyze(names) => write!(f, "ANALYZE PARTITION {names}"),
+            Self::Check(names) => write!(f, "CHECK PARTITION {names}"),
+            Self::Optimize(names) => write!(f, "OPTIMIZE PARTITION {names}"),
+            Self::Rebuild(names) => write!(f, "REBUILD PARTITION {names}"),
+            Self::Repair(names) => write!(f, "REPAIR PARTITION {names}"),
+            Self::RemovePartitioning => write!(f, "REMOVE PARTITIONING"),
+            Self::PartitionBy(partitioning) => write!(f, "{partitioning}"),
+        }
+    }
+}
+
+/// [MySQL] table partitioning: `PARTITION BY method [PARTITIONS n] [SUBPARTITION BY ...] [(definitions)]`.
+///
+/// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/create-table.html#create-table-partitioning
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct TablePartitioning {
+    /// How rows map to partitions.
+    pub method: PartitionMethod,
+    /// `PARTITIONS number`
+    pub partitions: Option<ValueWithSpan>,
+    /// `SUBPARTITION BY ...`
+    pub subpartition: Option<Subpartitioning>,
+    /// The partitions, if listed.
+    pub definitions: Vec<PartitionDefinition>,
+}
+
+impl fmt::Display for TablePartitioning {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "PARTITION BY {}", self.method)?;
+        if let Some(partitions) = &self.partitions {
+            write!(f, " PARTITIONS {partitions}")?;
+        }
+        if let Some(subpartition) = &self.subpartition {
+            write!(f, " {subpartition}")?;
+        }
+        if !self.definitions.is_empty() {
+            write!(f, " ({})", display_comma_separated(&self.definitions))?;
+        }
+        Ok(())
+    }
+}
+
+/// [MySQL] `SUBPARTITION BY { [LINEAR] HASH (expr) | [LINEAR] KEY [ALGORITHM = n] (columns) } [SUBPARTITIONS n]`.
+///
+/// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/create-table.html#create-table-partitioning
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct Subpartitioning {
+    /// How rows map to subpartitions: `HASH` or `KEY`.
+    pub method: PartitionMethod,
+    /// `SUBPARTITIONS number`
+    pub subpartitions: Option<ValueWithSpan>,
+}
+
+impl fmt::Display for Subpartitioning {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "SUBPARTITION BY {}", self.method)?;
+        if let Some(subpartitions) = &self.subpartitions {
+            write!(f, " SUBPARTITIONS {subpartitions}")?;
+        }
+        Ok(())
+    }
+}
+
+/// How a [MySQL] table's rows map to its partitions.
+///
+/// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/partitioning-types.html
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum PartitionMethod {
+    /// `[LINEAR] HASH (expr)`
+    Hash {
+        /// `LINEAR`
+        linear: bool,
+        /// The hashed expression.
+        expr: Expr,
+    },
+    /// `[LINEAR] KEY [ALGORITHM = { 1 | 2 }] (column_list)`
+    Key {
+        /// `LINEAR`
+        linear: bool,
+        /// `ALGORITHM = n`
+        algorithm: Option<ValueWithSpan>,
+        /// The key columns; empty for the primary key.
+        columns: Vec<Ident>,
+    },
+    /// `RANGE (expr)` or `RANGE COLUMNS (column_list)`
+    Range(PartitionKey),
+    /// `LIST (expr)` or `LIST COLUMNS (column_list)`
+    List(PartitionKey),
+}
+
+impl fmt::Display for PartitionMethod {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let linear = |linear: &bool| if *linear { "LINEAR " } else { "" };
+        match self {
+            Self::Hash { linear: l, expr } => write!(f, "{}HASH ({expr})", linear(l)),
+            Self::Key {
+                linear: l,
+                algorithm,
+                columns,
+            } => {
+                write!(f, "{}KEY ", linear(l))?;
+                if let Some(algorithm) = algorithm {
+                    write!(f, "ALGORITHM = {algorithm} ")?;
+                }
+                write!(f, "({})", display_comma_separated(columns))
+            }
+            Self::Range(key) => write!(f, "RANGE {key}"),
+            Self::List(key) => write!(f, "LIST {key}"),
+        }
+    }
+}
+
+/// What a [MySQL] `RANGE` or `LIST` partitioning compares: an expression or columns.
+///
+/// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/partitioning-columns.html
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum PartitionKey {
+    /// `(expr)`
+    Expr(Expr),
+    /// `COLUMNS (column_list)`
+    Columns(Vec<Ident>),
+}
+
+impl fmt::Display for PartitionKey {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::Expr(expr) => write!(f, "({expr})"),
+            Self::Columns(columns) => write!(f, "COLUMNS ({})", display_comma_separated(columns)),
+        }
+    }
+}
+
+/// A [MySQL] partition: `PARTITION name [VALUES ...] [options] [(subpartitions)]`.
+///
+/// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/create-table.html#create-table-partitioning
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct PartitionDefinition {
+    /// The partition's name.
+    pub name: Ident,
+    /// The values the partition holds.
+    pub values: Option<PartitionValues>,
+    /// Its options, such as `ENGINE` or `COMMENT`.
+    pub options: Vec<PartitionOption>,
+    /// Its subpartitions.
+    pub subpartitions: Vec<SubpartitionDefinition>,
+}
+
+impl fmt::Display for PartitionDefinition {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "PARTITION {}", self.name)?;
+        if let Some(values) = &self.values {
+            write!(f, " {values}")?;
+        }
+        for option in &self.options {
+            write!(f, " {option}")?;
+        }
+        if !self.subpartitions.is_empty() {
+            write!(f, " ({})", display_comma_separated(&self.subpartitions))?;
+        }
+        Ok(())
+    }
+}
+
+/// A [MySQL] subpartition: `SUBPARTITION name [options]`.
+///
+/// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/create-table.html#create-table-partitioning
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct SubpartitionDefinition {
+    /// The subpartition's name.
+    pub name: Ident,
+    /// Its options.
+    pub options: Vec<PartitionOption>,
+}
+
+impl fmt::Display for SubpartitionDefinition {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "SUBPARTITION {}", self.name)?;
+        for option in &self.options {
+            write!(f, " {option}")?;
+        }
+        Ok(())
+    }
+}
+
+/// The values a [MySQL] partition holds.
+///
+/// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/create-table.html#create-table-partitioning
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum PartitionValues {
+    /// `VALUES LESS THAN (value [, value] ...)`
+    LessThan(Vec<PartitionBoundValue>),
+    /// `VALUES LESS THAN MAXVALUE`
+    LessThanMaxValue,
+    /// `VALUES IN (value [, value] ...)`
+    In(Vec<Expr>),
+}
+
+impl fmt::Display for PartitionValues {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::LessThan(values) => {
+                write!(f, "VALUES LESS THAN ({})", display_comma_separated(values))
+            }
+            Self::LessThanMaxValue => write!(f, "VALUES LESS THAN MAXVALUE"),
+            Self::In(values) => write!(f, "VALUES IN ({})", display_comma_separated(values)),
+        }
+    }
+}
+
+/// A [MySQL] partition or subpartition option: `key [=] value`.
+///
+/// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/create-table.html#create-table-partitioning
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct PartitionOption {
+    /// The option.
+    pub key: PartitionOptionKey,
+    /// Whether `=` was written.
+    pub equals: bool,
+    /// Its value: an engine or tablespace name, a string or a number.
+    pub value: Expr,
+}
+
+impl fmt::Display for PartitionOption {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let equals = if self.equals { " =" } else { "" };
+        write!(f, "{}{equals} {}", self.key, self.value)
+    }
+}
+
+/// The key of a [MySQL] partition option.
+///
+/// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/create-table.html#create-table-partitioning
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum PartitionOptionKey {
+    /// `ENGINE`
+    Engine,
+    /// `STORAGE ENGINE`
+    StorageEngine,
+    /// `COMMENT`
+    Comment,
+    /// `DATA DIRECTORY`
+    DataDirectory,
+    /// `INDEX DIRECTORY`
+    IndexDirectory,
+    /// `MAX_ROWS`
+    MaxRows,
+    /// `MIN_ROWS`
+    MinRows,
+    /// `TABLESPACE`
+    Tablespace,
+    /// `NODEGROUP`
+    Nodegroup,
+}
+
+impl fmt::Display for PartitionOptionKey {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            Self::Engine => "ENGINE",
+            Self::StorageEngine => "STORAGE ENGINE",
+            Self::Comment => "COMMENT",
+            Self::DataDirectory => "DATA DIRECTORY",
+            Self::IndexDirectory => "INDEX DIRECTORY",
+            Self::MaxRows => "MAX_ROWS",
+            Self::MinRows => "MIN_ROWS",
+            Self::Tablespace => "TABLESPACE",
+            Self::Nodegroup => "NODEGROUP",
+        })
+    }
 }
 
 /// An `ALTER Policy` (`Statement::AlterPolicy`) operation
@@ -1195,6 +1689,64 @@ impl fmt::Display for AlterTableOperation {
             AlterTableOperation::GenericOptions { options } => {
                 write!(f, "OPTIONS ({})", display_comma_separated(options))
             }
+            AlterTableOperation::AddColumns {
+                column_keyword,
+                column_defs,
+            } => {
+                write!(
+                    f,
+                    "ADD {}({})",
+                    if *column_keyword { "COLUMN " } else { "" },
+                    display_comma_separated(column_defs)
+                )
+            }
+            AlterTableOperation::ConvertToCharacterSet { charset, collation } => {
+                write!(f, "CONVERT TO CHARACTER SET ")?;
+                match charset {
+                    Some(charset) => write!(f, "{charset}")?,
+                    None => write!(f, "DEFAULT")?,
+                }
+                if let Some(collation) = collation {
+                    write!(f, " COLLATE {collation}")?;
+                }
+                Ok(())
+            }
+            AlterTableOperation::Force => write!(f, "FORCE"),
+            AlterTableOperation::RenameIndex {
+                index_type,
+                old_name,
+                new_name,
+            } => write!(f, "RENAME {index_type} {old_name} TO {new_name}"),
+            AlterTableOperation::AlterIndexVisibility { name, visible } => write!(
+                f,
+                "ALTER INDEX {name} {}",
+                if *visible { "VISIBLE" } else { "INVISIBLE" }
+            ),
+            AlterTableOperation::AlterConstraintEnforcement {
+                check,
+                name,
+                enforced,
+            } => write!(
+                f,
+                "ALTER {} {name} {}ENFORCED",
+                if *check { "CHECK" } else { "CONSTRAINT" },
+                if *enforced { "" } else { "NOT " }
+            ),
+            AlterTableOperation::DiscardTablespace => write!(f, "DISCARD TABLESPACE"),
+            AlterTableOperation::ImportTablespace => write!(f, "IMPORT TABLESPACE"),
+            AlterTableOperation::OrderBy { exprs } => {
+                write!(f, "ORDER BY {}", display_comma_separated(exprs))
+            }
+            AlterTableOperation::Keys { enable } => {
+                write!(f, "{} KEYS", if *enable { "ENABLE" } else { "DISABLE" })
+            }
+            AlterTableOperation::Validation { with } => {
+                write!(f, "{} VALIDATION", if *with { "WITH" } else { "WITHOUT" })
+            }
+            AlterTableOperation::TableOptions { options } => {
+                write!(f, "{}", display_separated(options, " "))
+            }
+            AlterTableOperation::Partition(operation) => write!(f, "{operation}"),
         }
     }
 }
@@ -5793,6 +6345,11 @@ pub struct AlterTable {
     pub on_cluster: Option<Ident>,
     /// Table type: None for regular tables, Some(AlterTableType) for Iceberg or Dynamic tables
     pub table_type: Option<AlterTableType>,
+    /// A [MySQL] partition operation after the other operations, without a comma:
+    /// `ALTER TABLE t ENGINE = InnoDB PARTITION BY HASH (id)`.
+    ///
+    /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html
+    pub partition_options: Option<AlterTablePartitionOperation>,
     /// Token that represents the end of the statement (semicolon or EOF)
     pub end_token: AttachedToken,
 }
@@ -5818,6 +6375,9 @@ impl fmt::Display for AlterTable {
             write!(f, "ON CLUSTER {cluster} ")?;
         }
         write!(f, "{}", display_comma_separated(&self.operations))?;
+        if let Some(partition_options) = &self.partition_options {
+            write!(f, " {partition_options}")?;
+        }
         if let Some(loc) = &self.location {
             write!(f, " {loc}")?
         }

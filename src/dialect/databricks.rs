@@ -119,6 +119,10 @@ impl Dialect for DatabricksDialect {
         true
     }
 
+    fn supports_values_with_table_alias(&self) -> bool {
+        true
+    }
+
     /// See <https://docs.databricks.com/en/sql/language-manual/delta-optimize.html>
     fn supports_optimize_table(&self) -> bool {
         true

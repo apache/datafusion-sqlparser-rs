@@ -1412,6 +1412,19 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if `VALUES` as a query can take a table alias.
+    ///
+    /// Example:
+    /// ```sql
+    /// VALUES (1, 'a'), (2, 'b') AS t (col1, col2);
+    /// ```
+    ///
+    /// [Spark](https://spark.apache.org/docs/latest/sql-ref-syntax-qry-select-inline-table.html)
+    /// [Databricks](https://docs.databricks.com/en/sql/language-manual/sql-ref-syntax-qry-select-values.html)
+    fn supports_values_with_table_alias(&self) -> bool {
+        false
+    }
+
     /// Enables SQLite `$` placeholders containing `$` characters and disables dollar-quoted strings.
     fn supports_dollar_placeholder(&self) -> bool {
         false

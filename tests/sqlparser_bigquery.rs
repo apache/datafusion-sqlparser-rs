@@ -1865,6 +1865,7 @@ fn parse_merge() {
         kind: MergeInsertKind::Values(Values {
             value_keyword: false,
             explicit_row: false,
+            alias: None,
             rows: vec![Parens::with_empty_span(vec![
                 Expr::value(number("1")),
                 Expr::value(number("2")),
@@ -2052,6 +2053,7 @@ fn parse_merge() {
                             kind: MergeInsertKind::Values(Values {
                                 value_keyword: false,
                                 explicit_row: false,
+                                alias: None,
                                 rows: vec![Parens::with_empty_span(vec![
                                     Expr::value(number("1")),
                                     Expr::Identifier(Ident::new("DEFAULT")),
@@ -2071,6 +2073,7 @@ fn parse_merge() {
                             kind: MergeInsertKind::Values(Values {
                                 value_keyword: false,
                                 explicit_row: false,
+                                alias: None,
                                 rows: vec![Parens::with_empty_span(vec![
                                     Expr::value(number("1")),
                                     Expr::Identifier(Ident::new("DEFAULT")),

@@ -189,6 +189,7 @@ fn test_values_clause() {
     let values = Values {
         value_keyword: false,
         explicit_row: false,
+        alias: None,
         rows: vec![
             Parens::with_empty_span(vec![
                 Expr::Value((Value::DoubleQuotedString("one".to_owned())).with_empty_span()),

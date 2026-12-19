@@ -13023,9 +13023,11 @@ impl<'a> Parser<'a> {
             }
         } else if self.parse_keyword(Keyword::SET) {
             AlterDatabaseOperation::Set(self.parse_configuration_set()?)
+        } else if self.parse_keyword(Keyword::RESET) {
+            AlterDatabaseOperation::Reset(self.parse_reset_config()?)
         } else {
             return self.expected_ref(
-                "RENAME TO or SET after ALTER DATABASE",
+                "RENAME TO, SET or RESET after ALTER DATABASE",
                 self.peek_token_ref(),
             );
         };

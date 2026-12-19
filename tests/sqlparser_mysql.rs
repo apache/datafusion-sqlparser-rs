@@ -5382,6 +5382,7 @@ fn parse_alter_table_partition_maintenance() {
         "ALTER TABLE tab ADD PARTITION (PARTITION p3 VALUES IN (1, 2) ENGINE = InnoDB COMMENT = 'third')",
         "ALTER TABLE tab ADD PARTITION PARTITIONS 2",
         "ALTER TABLE tab DROP PARTITION p2020, p2021",
+        "ALTER TABLE tab ALGORITHM = INPLACE, DROP PARTITION p2020",
         "ALTER TABLE tab TRUNCATE PARTITION p2020",
         "ALTER TABLE tab TRUNCATE PARTITION ALL",
         "ALTER TABLE tab ANALYZE PARTITION p1, p2",
@@ -5569,7 +5570,6 @@ fn parse_alter_table_partition_options_after_other_operations() {
     for sql in [
         "ALTER TABLE tab ENGINE = InnoDB PARTITION BY HASH (id)",
         "ALTER TABLE tab ADD COLUMN c INT, ALGORITHM = INPLACE REMOVE PARTITIONING",
-        "ALTER TABLE tab FORCE DROP PARTITION p1",
     ] {
         mysql_and_generic().verified_stmt(sql);
     }
@@ -5604,6 +5604,21 @@ fn parse_alter_table_partition_options_after_other_operations() {
             ..
         }) => assert_eq!(operations.len(), 1),
         other => panic!("unexpected {other}"),
+    }
+}
+
+#[test]
+fn reject_alter_table_standalone_partition_operation_without_comma() {
+    for sql in [
+        "ALTER TABLE tab FORCE DROP PARTITION p1",
+        "ALTER TABLE tab ALGORITHM = INPLACE DROP PARTITION p1",
+    ] {
+        assert_eq!(
+            mysql_and_generic().parse_sql_statements(sql),
+            Err(ParserError::ParserError(
+                "Expected: end of statement, found: DROP".to_string()
+            ))
+        );
     }
 }
 

@@ -6345,7 +6345,7 @@ pub struct AlterTable {
     pub on_cluster: Option<Ident>,
     /// Table type: None for regular tables, Some(AlterTableType) for Iceberg or Dynamic tables
     pub table_type: Option<AlterTableType>,
-    /// A [MySQL] partition operation after the other operations, without a comma:
+    /// A trailing [MySQL] `PARTITION BY` or `REMOVE PARTITIONING` clause:
     /// `ALTER TABLE t ENGINE = InnoDB PARTITION BY HASH (id)`.
     ///
     /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/alter-table.html

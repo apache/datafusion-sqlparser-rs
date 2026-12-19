@@ -12404,11 +12404,20 @@ impl<'a> Parser<'a> {
                 validation,
             });
         }
+        self.parse_mysql_alter_partition_clause()
+    }
+
+    fn parse_mysql_alter_partition_clause(
+        &mut self,
+    ) -> Result<Option<AlterTablePartitionOperation>, ParserError> {
+        use AlterTablePartitionOperation as Partition;
         if self.parse_keywords(&[Keyword::REMOVE, Keyword::PARTITIONING]) {
-            return partition(Partition::RemovePartitioning);
+            return Ok(Some(Partition::RemovePartitioning));
         }
         if self.parse_keywords(&[Keyword::PARTITION, Keyword::BY]) {
-            return partition(Partition::PartitionBy(self.parse_table_partitioning()?));
+            return Ok(Some(Partition::PartitionBy(
+                self.parse_table_partitioning()?,
+            )));
         }
         Ok(None)
     }
@@ -13134,7 +13143,7 @@ impl<'a> Parser<'a> {
         }
         let operations = self.parse_comma_separated(Parser::parse_alter_table_operation)?;
         let partition_options = if self.dialect.supports_mysql_alter_table() {
-            self.parse_mysql_alter_partition_operation()?
+            self.parse_mysql_alter_partition_clause()?
         } else {
             None
         };

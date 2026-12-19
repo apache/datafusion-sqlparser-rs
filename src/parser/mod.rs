@@ -13022,7 +13022,13 @@ impl<'a> Parser<'a> {
                 new_name: self.parse_identifier()?,
             }
         } else if self.parse_keyword(Keyword::SET) {
-            AlterDatabaseOperation::Set(self.parse_configuration_set()?)
+            if self.parse_special_set_keyword(Keyword::TABLESPACE) {
+                AlterDatabaseOperation::SetTablespace {
+                    tablespace_name: self.parse_identifier()?,
+                }
+            } else {
+                AlterDatabaseOperation::Set(self.parse_configuration_set()?)
+            }
         } else if self.parse_keyword(Keyword::RESET) {
             AlterDatabaseOperation::Reset(self.parse_reset_config()?)
         } else if self.parse_keywords(&[Keyword::OWNER, Keyword::TO]) {

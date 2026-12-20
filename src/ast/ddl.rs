@@ -3514,7 +3514,8 @@ impl fmt::Display for CreateTable {
         // Hive table comment should be after column definitions, please refer to:
         // [Hive](https://cwiki.apache.org/confluence/display/Hive/LanguageManual+DDL#LanguageManualDDL-CreateTable)
         if let Some(comment) = &self.comment {
-            write!(f, " COMMENT '{comment}'")?;
+            let (CommentDef::WithEq(comment) | CommentDef::WithoutEq(comment)) = comment;
+            write!(f, " COMMENT '{}'", escape_single_quote_string(comment))?;
         }
 
         if let Some(CreateTableLikeKind::Plain(like)) = &self.like {

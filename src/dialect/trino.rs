@@ -132,4 +132,37 @@ impl Dialect for TrinoDialect {
     fn supports_show_like_before_in(&self) -> bool {
         false
     }
+
+    /// `EXECUTE IMMEDIATE 'SELECT ...'`. Without this, `IMMEDIATE` is read as
+    /// the name of a prepared statement and the SQL string as its parameter.
+    fn supports_execute_immediate(&self) -> bool {
+        true
+    }
+
+    /// `ARRAY(VARCHAR)`, Trino's array type syntax.
+    fn supports_array_typedef_with_parentheses(&self) -> bool {
+        true
+    }
+
+    /// `U&'\0041'`. Without this, it is read as `U & '\0041'`.
+    fn supports_unicode_string_literal(&self) -> bool {
+        true
+    }
+
+    /// `1_000_000`. Without this, it is read as `1 AS _000_000`.
+    fn supports_numeric_literal_underscores(&self) -> bool {
+        true
+    }
+
+    /// `0x1F`, `0o17` and `0b101` are integers. Without this, `0x1F` is read
+    /// as the binary string `X'1F'` and `0b101` as `0 AS b101`.
+    fn supports_non_decimal_integer_literals(&self) -> bool {
+        true
+    }
+
+    /// The right side of a join is itself a relation, so
+    /// `a JOIN b JOIN c ON c.k = b.k ON b.k = a.k` nests to the right.
+    fn supports_left_associative_joins_without_parens(&self) -> bool {
+        false
+    }
 }

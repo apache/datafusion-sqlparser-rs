@@ -5330,6 +5330,31 @@ impl<'a> Parser<'a> {
             })
     }
 
+    /// The text of a number token where only an integer may stand (a type
+    /// parameter, `TOP n`): decimal, or `0x1F`, `0o17` or `0b101` (see
+    /// [`Dialect::supports_non_decimal_integer_literals`]).
+    fn parse_integer<T: FromStr + TryFrom<u128>>(s: String, loc: Location) -> Result<T, ParserError>
+    where
+        <T as FromStr>::Err: Display,
+    {
+        let radix = match s.get(..2) {
+            Some("0x" | "0X") => 16,
+            Some("0o" | "0O") => 8,
+            Some("0b" | "0B") => 2,
+            _ => return Self::parse(s, loc),
+        };
+        let digits: String = s[2..].chars().filter(|&c| c != '_').collect();
+        u128::from_str_radix(&digits, radix)
+            .ok()
+            .and_then(|value| T::try_from(value).ok())
+            .ok_or_else(|| {
+                ParserError::ParserError(format!(
+                    "Could not parse '{s}' as {}{loc}",
+                    core::any::type_name::<T>()
+                ))
+            })
+    }
+
     /// Parse a comma-separated list of 1+ SelectItem
     pub fn parse_projection(&mut self) -> Result<Vec<SelectItem>, ParserError> {
         // BigQuery and Snowflake allow trailing commas, but only in project lists
@@ -14118,7 +14143,7 @@ impl<'a> Parser<'a> {
     pub fn parse_literal_uint(&mut self) -> Result<u64, ParserError> {
         let next_token = self.next_token();
         match next_token.token {
-            Token::Number(s, _) => Self::parse::<u64>(s, next_token.span.start),
+            Token::Number(s, _) => Self::parse_integer::<u64>(s, next_token.span.start),
             _ => self.expected("literal int", next_token),
         }
     }
@@ -15965,7 +15990,7 @@ impl<'a> Parser<'a> {
                 let s = s.clone();
                 let span_start = current_token.span.start;
                 self.advance_token();
-                let value = Self::parse::<i64>(s, span_start)?;
+                let value = Self::parse_integer::<i64>(s, span_start)?;
                 Ok(if is_negative { -value } else { value })
             }
             _ => self.expected_ref("number", current_token),
@@ -21612,7 +21637,7 @@ impl<'a> Parser<'a> {
         } else {
             let next_token = self.next_token();
             let quantity = match next_token.token {
-                Token::Number(s, _) => Self::parse::<u64>(s, next_token.span.start)?,
+                Token::Number(s, _) => Self::parse_integer::<u64>(s, next_token.span.start)?,
                 _ => self.expected("literal int", next_token)?,
             };
             Some(TopQuantity::Constant(quantity))

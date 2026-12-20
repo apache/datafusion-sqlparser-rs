@@ -225,6 +225,169 @@ fn comment_on() {
     trino().verified_stmt("COMMENT ON COLUMN demo.orders.status IS 'lifecycle'");
 }
 
+#[test]
+fn execute_immediate() {
+    // Must not read `IMMEDIATE` as a prepared statement's name and the SQL
+    // string as its parameter: a caller would never see the query inside.
+    match trino().verified_stmt("EXECUTE IMMEDIATE 'SELECT ssn FROM customers'") {
+        Statement::Execute {
+            name,
+            immediate,
+            parameters,
+            ..
+        } => {
+            assert_eq!(name, None);
+            assert!(immediate);
+            assert_eq!(
+                parameters,
+                vec![Expr::value(single_quoted_string(
+                    "SELECT ssn FROM customers"
+                ))]
+            );
+        }
+        other => panic!("expected EXECUTE, got {other:?}"),
+    }
+    trino().verified_stmt("EXECUTE IMMEDIATE 'SELECT ?' USING 1");
+    // A prepared statement by name still works.
+    trino().verified_stmt("EXECUTE stmt USING 1");
+}
+
+#[test]
+fn array_type_with_parentheses() {
+    let select = trino().verified_only_select_with_canonical(
+        "SELECT CAST(x AS ARRAY(VARCHAR)) FROM orders",
+        "SELECT CAST(x AS Array(VARCHAR)) FROM orders",
+    );
+    match expr_from_projection(only(&select.projection)) {
+        Expr::Cast { data_type, .. } => assert_eq!(
+            *data_type,
+            DataType::Array(ArrayElemTypeDef::Parenthesis(Box::new(DataType::Varchar(
+                None
+            ))))
+        ),
+        other => panic!("expected CAST, got {other:?}"),
+    }
+    trino().one_statement_parses_to(
+        "SELECT CAST(x AS ARRAY(ARRAY(INTEGER))) FROM orders",
+        "SELECT CAST(x AS Array(Array(INTEGER))) FROM orders",
+    );
+    trino().one_statement_parses_to(
+        "CREATE TABLE t (tags ARRAY(VARCHAR))",
+        "CREATE TABLE t (tags Array(VARCHAR))",
+    );
+}
+
+#[test]
+fn unicode_string_literal() {
+    // Must not be read as `U & '\0041'`, a bitwise AND.
+    let select = trino().verified_only_select_with_canonical("SELECT U&'\\0041'", "SELECT U&'A'");
+    assert_eq!(
+        expr_from_projection(only(&select.projection)),
+        &Expr::value(Value::UnicodeStringLiteral("A".to_string()))
+    );
+    trino().verified_stmt("SELECT U&'Hello winter \\2603 !'");
+}
+
+#[test]
+fn numeric_literal_underscores() {
+    // Must not be read as `SELECT 1 AS _000_000`.
+    let canonical = if cfg!(feature = "bigdecimal") {
+        "SELECT 1000000"
+    } else {
+        "SELECT 1_000_000"
+    };
+    let select = trino().verified_only_select_with_canonical("SELECT 1_000_000", canonical);
+    assert!(
+        matches!(
+            only(&select.projection),
+            SelectItem::UnnamedExpr(Expr::Value(ValueWithSpan {
+                value: Value::Number(..),
+                ..
+            }))
+        ),
+        "expected one unaliased number, got {:?}",
+        select.projection
+    );
+}
+
+#[test]
+fn non_decimal_integer_literals() {
+    // Must not be read as the binary string `X'1F'`, or `0b101` as `0 AS b101`.
+    // The text is kept as written; with `bigdecimal` the value is decimal.
+    for (sql, value) in [
+        ("SELECT 0x1F", "31"),
+        ("SELECT 0X1f", "31"),
+        ("SELECT 0x_1_F", "31"),
+        ("SELECT 0o17", "15"),
+        ("SELECT 0b101", "5"),
+        ("SELECT 0x7FFFFFFFFFFFFFFF", "9223372036854775807"),
+    ] {
+        let canonical = if cfg!(feature = "bigdecimal") {
+            format!("SELECT {value}")
+        } else {
+            sql.to_string()
+        };
+        let select = trino().verified_only_select_with_canonical(sql, &canonical);
+        assert!(
+            matches!(
+                only(&select.projection),
+                SelectItem::UnnamedExpr(Expr::Value(ValueWithSpan {
+                    value: Value::Number(..),
+                    ..
+                }))
+            ),
+            "{sql}: expected one unaliased number, got {:?}",
+            select.projection
+        );
+    }
+
+    // Where only an integer may stand (a type parameter is a `u64`), the
+    // value is read, so it is printed in decimal.
+    let select = trino().verified_only_select_with_canonical(
+        "SELECT CAST(x AS VARCHAR(0x10)) FROM orders",
+        "SELECT CAST(x AS VARCHAR(16)) FROM orders",
+    );
+    match expr_from_projection(only(&select.projection)) {
+        Expr::Cast { data_type, .. } => assert_eq!(
+            *data_type,
+            DataType::Varchar(Some(CharacterLength::IntegerLength {
+                length: 16,
+                unit: None
+            }))
+        ),
+        other => panic!("expected CAST, got {other:?}"),
+    }
+    trino().one_statement_parses_to(
+        "SELECT CAST(x AS DECIMAL(0x5, 0b10)) FROM orders",
+        "SELECT CAST(x AS DECIMAL(5,2)) FROM orders",
+    );
+}
+
+#[test]
+fn joins_nest_to_the_right() {
+    // The right side of a join is itself a relation: the inner `ON` belongs
+    // to `b JOIN c`, the outer one to `a JOIN (...)`.
+    let select = trino().verified_only_select_with_canonical(
+        "SELECT * FROM a JOIN b JOIN c ON c.k = b.k ON b.k = a.k",
+        "SELECT * FROM a JOIN (b JOIN c ON c.k = b.k) ON b.k = a.k",
+    );
+    let from = only(&select.from);
+    assert_eq!(from.relation, table("a"));
+    let outer = only(&from.joins);
+    match &outer.relation {
+        TableFactor::NestedJoin {
+            table_with_joins, ..
+        } => {
+            assert_eq!(table_with_joins.relation, table("b"));
+            assert_eq!(only(&table_with_joins.joins).relation, table("c"));
+        }
+        other => panic!("expected a nested join, got {other:?}"),
+    }
+    // Joins that each have their own criteria still chain to the left.
+    trino().verified_stmt("SELECT * FROM a JOIN b ON b.k = a.k JOIN c ON c.k = b.k");
+    trino().verified_stmt("SELECT * FROM a CROSS JOIN b JOIN c ON c.k = a.k");
+}
+
 // --------------------------------
 // Agreement with Trino
 // --------------------------------
@@ -232,7 +395,9 @@ fn comment_on() {
 // Every statement below was given to Trino 483 as `EXPLAIN (TYPE VALIDATE) …`
 // on 2026-10-07. A `SYNTAX_ERROR` answer is a reject; any other answer (a
 // plan, or a semantic error such as a missing table) means Trino parsed it.
-// The dialect must agree on each.
+// The dialect must agree on each. Entries for `EXECUTE IMMEDIATE`, `ARRAY(T)`,
+// `U&'...'`, numeric underscores, right-nested joins and `0x` / `0o` / `0b`
+// integers were checked the same way against Trino 483 on 2026-12-20.
 
 const TRINO_PARSES: &[&str] = &[
     r#"SELECT * FROM orders MATCH_RECOGNIZE(PATTERN (A) DEFINE A AS true) AS m"#,
@@ -307,6 +472,43 @@ const TRINO_PARSES: &[&str] = &[
     r#"SELECT 1 TOP FROM orders"#,
     r#"SELECT 1 VIEW FROM orders"#,
     r#"SELECT 1 RETURNING FROM orders"#,
+    r#"EXECUTE IMMEDIATE 'SELECT 1'"#,
+    r#"EXECUTE IMMEDIATE 'SELECT ?' USING 1"#,
+    r#"EXECUTE stmt USING 1"#,
+    r#"SELECT CAST(x AS ARRAY(VARCHAR)) FROM orders"#,
+    r#"SELECT CAST(x AS ARRAY(ARRAY(INTEGER))) FROM orders"#,
+    r#"CREATE TABLE t (tags ARRAY(VARCHAR))"#,
+    r#"SELECT U&'\0041'"#,
+    r#"SELECT u&'\0041'"#,
+    r#"SELECT U&'Hello winter \2603 !'"#,
+    r#"SELECT 1_000_000"#,
+    r#"SELECT 1_000.5"#,
+    r#"SELECT 1.000_5"#,
+    r#"SELECT count(*) FROM orders WHERE total > 1_000"#,
+    r#"SELECT * FROM a JOIN b JOIN c ON c.k = b.k ON b.k = a.k"#,
+    r#"SELECT * FROM a LEFT JOIN b LEFT JOIN c ON c.k = b.k ON b.k = a.k"#,
+    r#"SELECT * FROM a JOIN b ON b.k = a.k JOIN c ON c.k = b.k"#,
+    r#"SELECT * FROM a CROSS JOIN b JOIN c ON c.k = a.k"#,
+    r#"SELECT * FROM a JOIN b ON true CROSS JOIN c"#,
+    r#"SELECT 0x1F"#,
+    r#"SELECT 0X1f"#,
+    r#"SELECT 0x1_F"#,
+    r#"SELECT 0x_1"#,
+    r#"SELECT 0b101"#,
+    r#"SELECT 0B1_0"#,
+    r#"SELECT 0o17"#,
+    r#"SELECT 0O1_7"#,
+    r#"SELECT -0x1F"#,
+    r#"SELECT X'1F'"#,
+    r#"SELECT * FROM orders LIMIT 0x10"#,
+    r#"SELECT * FROM orders OFFSET 0x2"#,
+    r#"SELECT * FROM orders ORDER BY 1 FETCH FIRST 0x2 ROWS ONLY"#,
+    r#"SELECT * FROM orders TABLESAMPLE BERNOULLI (0x10)"#,
+    r#"SELECT CAST(x AS VARCHAR(0x10)) FROM orders"#,
+    r#"SELECT CAST(x AS DECIMAL(0x5, 0b10)) FROM orders"#,
+    r#"SELECT CAST(x AS CHAR(0x3)) FROM orders"#,
+    r#"SELECT CAST(x AS TIMESTAMP(0x3)) FROM orders"#,
+    r#"SELECT ARRAY[1, 2][0x1]"#,
 ];
 
 const TRINO_REJECTS: &[&str] = &[
@@ -329,6 +531,17 @@ const TRINO_REJECTS: &[&str] = &[
     r#"SELECT * FROM orders USING SAMPLE 10"#,
     r#"SELECT * FROM TABLE(sequence(start => , stop => 10))"#,
     r#"SELECT json_extract(payload, => '$.a') FROM orders"#,
+    r#"SELECT 1__000"#,
+    r#"SELECT 1_"#,
+    r#"SELECT 0x"#,
+    r#"SELECT 0xG"#,
+    r#"SELECT 0b2"#,
+    r#"SELECT 0o8"#,
+    r#"SELECT 0x1__F"#,
+    r#"SELECT 0x1_"#,
+    r#"SELECT 0x1F.5"#,
+    r#"SELECT 0b12"#,
+    r#"SELECT 0o19"#,
 ];
 
 /// Trino rejects these too, but the parser accepts them for every dialect
@@ -346,6 +559,13 @@ const TRINO_REJECTS_PARSER_ACCEPTS: &[&str] = &[
     r#"SELECT * FROM orders TABLESAMPLE BERNOULLI 50"#,
     r#"SELECT * FROM orders FOR UPDATE"#,
     r#"SELECT $path FROM orders"#,
+    // A join with no criteria: Trino requires `ON` or `USING`.
+    r#"SELECT * FROM a JOIN b JOIN c ON c.k = a.k"#,
+    r#"EXECUTE IMMEDIATE 1"#,
+    r#"SELECT U & 'x'"#,
+    // A number running into a letter is read as the number and an alias.
+    r#"SELECT 1x"#,
+    r#"SELECT 0x1G"#,
 ];
 
 /// Trino parses these and the parser rejects them for every dialect: a
@@ -366,6 +586,8 @@ const TRINO_PARSES_PARSER_REJECTS: &[&str] = &[
     r#"SELECT json_extract(payload '$.a') FROM orders"#,
     r#"SELECT ILIKE 'a%' "a" FROM orders"#,
     r#"SELECT FINAL transform(ARRAY[1, 2], x -> x * 2)"#,
+    // `UESCAPE` is not supported by the parser for any dialect.
+    r#"SELECT U&'#2603' UESCAPE '#'"#,
 ];
 
 #[test]
@@ -418,7 +640,7 @@ fn known_misses_are_the_listed_ones() {
 /// are counted and printed, not failed: the parser is lenient for every
 /// dialect there, and a dialect has no hook to tighten most of them.
 #[test]
-#[ignore]
+#[ignore = "needs a verdict file from a running Trino; set TRINO_VERDICTS"]
 fn differential_verdicts_from_file() {
     let Ok(path) = std::env::var("TRINO_VERDICTS") else {
         eprintln!("TRINO_VERDICTS not set; nothing checked");

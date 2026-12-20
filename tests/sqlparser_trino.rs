@@ -318,10 +318,12 @@ const TRINO_PARSES_NUMBERS: &[(&str, &str)] = &[
 /// dialect. Listed so the gap is stated; the assertion flips the day one is
 /// fixed.
 const TRINO_PARSES_PRINTED_WRONG: &[(&str, &str)] = &[
+    // https://github.com/apache/datafusion-sqlparser-rs/issues/3154
     (
         r#"SELECT * FROM orders OFFSET 5 LIMIT 10"#,
         r#"SELECT * FROM orders LIMIT 10 OFFSET 5"#,
     ),
+    // https://github.com/apache/datafusion-sqlparser-rs/issues/3155
     (
         r#"SELECT CAST(x AS ROW(x INTEGER)) FROM orders"#,
         r#"SELECT CAST(x AS ROW(x, INTEGER)) FROM orders"#,

@@ -35,7 +35,7 @@ use sqlparser::ast::*;
 use sqlparser::dialect::{
     AnsiDialect, BigQueryDialect, ClickHouseDialect, DatabricksDialect, Dialect, DuckDbDialect,
     GenericDialect, HiveDialect, MsSqlDialect, MySqlDialect, OracleDialect, PostgreSqlDialect,
-    RedshiftSqlDialect, SQLiteDialect, SnowflakeDialect, SparkSqlDialect,
+    RedshiftSqlDialect, SQLiteDialect, SnowflakeDialect, SparkSqlDialect, TrinoDialect,
 };
 use sqlparser::keywords::{Keyword, ALL_KEYWORDS};
 use sqlparser::parser::{Parser, ParserError, ParserOptions};
@@ -386,8 +386,10 @@ fn parse_insert_select_returning() {
 
 #[test]
 fn parse_insert_select_from_returning() {
+    // Trino has no `RETURNING`: there `table2 RETURNING` is `table2 AS RETURNING`.
+    let dialects = all_dialects_except(|d| d.is::<TrinoDialect>());
     let sql = "INSERT INTO table1 SELECT * FROM table2 RETURNING id";
-    match verified_stmt(sql) {
+    match dialects.verified_stmt(sql) {
         Statement::Insert(Insert {
             table: TableObject::TableName(table_name),
             source: Some(source),
@@ -3696,8 +3698,10 @@ fn parse_select_having_before_group_by() {
 
 #[test]
 fn parse_select_qualify() {
+    // Trino has no `QUALIFY`: there `qt QUALIFY` is `qt AS QUALIFY`.
+    let dialects = all_dialects_except(|d| d.is::<TrinoDialect>());
     let sql = "SELECT i, p, o FROM qt QUALIFY ROW_NUMBER() OVER (PARTITION BY p ORDER BY o) = 1";
-    let select = verified_only_select(sql);
+    let select = dialects.verified_only_select(sql);
     assert_eq!(
         Some(Expr::BinaryOp {
             left: Box::new(Expr::Function(Function {
@@ -3734,7 +3738,7 @@ fn parse_select_qualify() {
     );
 
     let sql = "SELECT i, p, o, ROW_NUMBER() OVER (PARTITION BY p ORDER BY o) AS row_num FROM qt QUALIFY row_num = 1";
-    let select = verified_only_select(sql);
+    let select = dialects.verified_only_select(sql);
     assert_eq!(
         Some(Expr::BinaryOp {
             left: Box::new(Expr::Identifier(Ident::new("row_num"))),
@@ -8527,6 +8531,9 @@ fn parse_cross_join_constraint() {
 
 #[test]
 fn parse_joins_on() {
+    // Trino has no `SEMI`, `ANTI` or `GLOBAL` joins: there `t1 SEMI JOIN t2` is
+    // `t1 AS SEMI JOIN t2`.
+    let join_keyword_dialects = all_dialects_except(|d| d.is::<TrinoDialect>());
     fn join_with_constraint(
         relation: impl Into<String>,
         alias: Option<TableAlias>,
@@ -8605,7 +8612,12 @@ fn parse_joins_on() {
         )]
     );
     assert_eq!(
-        only(&verified_only_select("SELECT * FROM t1 SEMI JOIN t2 ON c1 = c2").from).joins,
+        only(
+            &join_keyword_dialects
+                .verified_only_select("SELECT * FROM t1 SEMI JOIN t2 ON c1 = c2")
+                .from
+        )
+        .joins,
         vec![join_with_constraint("t2", None, false, JoinOperator::Semi)]
     );
     assert_eq!(
@@ -8627,7 +8639,12 @@ fn parse_joins_on() {
         )]
     );
     assert_eq!(
-        only(&verified_only_select("SELECT * FROM t1 ANTI JOIN t2 ON c1 = c2").from).joins,
+        only(
+            &join_keyword_dialects
+                .verified_only_select("SELECT * FROM t1 ANTI JOIN t2 ON c1 = c2")
+                .from
+        )
+        .joins,
         vec![join_with_constraint("t2", None, false, JoinOperator::Anti)]
     );
     assert_eq!(
@@ -8659,7 +8676,12 @@ fn parse_joins_on() {
     );
 
     assert_eq!(
-        only(&verified_only_select("SELECT * FROM t1 GLOBAL FULL JOIN t2 ON c1 = c2").from).joins,
+        only(
+            &join_keyword_dialects
+                .verified_only_select("SELECT * FROM t1 GLOBAL FULL JOIN t2 ON c1 = c2")
+                .from
+        )
+        .joins,
         vec![join_with_constraint(
             "t2",
             None,
@@ -8671,6 +8693,9 @@ fn parse_joins_on() {
 
 #[test]
 fn parse_joins_using() {
+    // Trino has no `SEMI`, `ANTI` or `GLOBAL` joins: there `t1 SEMI JOIN t2` is
+    // `t1 AS SEMI JOIN t2`.
+    let join_keyword_dialects = all_dialects_except(|d| d.is::<TrinoDialect>());
     fn join_with_constraint(
         relation: impl Into<String>,
         alias: Option<TableAlias>,
@@ -8739,7 +8764,12 @@ fn parse_joins_using() {
         vec![join_with_constraint("t2", None, JoinOperator::RightOuter)]
     );
     assert_eq!(
-        only(&verified_only_select("SELECT * FROM t1 SEMI JOIN t2 USING(c1)").from).joins,
+        only(
+            &join_keyword_dialects
+                .verified_only_select("SELECT * FROM t1 SEMI JOIN t2 USING(c1)")
+                .from
+        )
+        .joins,
         vec![join_with_constraint("t2", None, JoinOperator::Semi)]
     );
     assert_eq!(
@@ -8751,7 +8781,12 @@ fn parse_joins_using() {
         vec![join_with_constraint("t2", None, JoinOperator::RightSemi)]
     );
     assert_eq!(
-        only(&verified_only_select("SELECT * FROM t1 ANTI JOIN t2 USING(c1)").from).joins,
+        only(
+            &join_keyword_dialects
+                .verified_only_select("SELECT * FROM t1 ANTI JOIN t2 USING(c1)")
+                .from
+        )
+        .joins,
         vec![join_with_constraint("t2", None, JoinOperator::Anti)]
     );
     assert_eq!(
@@ -12955,6 +12990,8 @@ fn parse_escaped_string_without_unescape() {
 
 #[test]
 fn parse_pivot_table() {
+    // Trino has no `PIVOT`: there `t PIVOT(...)` is `t AS PIVOT (...)`.
+    let dialects = all_dialects_except(|d| d.is::<TrinoDialect>());
     let sql = concat!(
         "SELECT * FROM monthly_sales AS a PIVOT(",
         "SUM(a.amount), ",
@@ -12978,7 +13015,7 @@ fn parse_pivot_table() {
     }
 
     assert_eq!(
-        verified_only_select(sql).from[0].relation,
+        dialects.verified_only_select(sql).from[0].relation,
         Pivot {
             table: Box::new(TableFactor::Table {
                 name: ObjectName::from(vec![Ident::new("monthly_sales")]),
@@ -13034,7 +13071,7 @@ fn parse_pivot_table() {
             })
         }
     );
-    assert_eq!(verified_stmt(sql).to_string(), sql);
+    assert_eq!(dialects.verified_stmt(sql).to_string(), sql);
 
     // parsing should succeed with empty alias
     let sql_without_table_alias = concat!(
@@ -13043,11 +13080,11 @@ fn parse_pivot_table() {
         "ORDER BY EMPID"
     );
     assert_matches!(
-        &verified_only_select(sql_without_table_alias).from[0].relation,
+        &dialects.verified_only_select(sql_without_table_alias).from[0].relation,
         Pivot { table, .. } if matches!(&**table, TableFactor::Table { alias: None, .. })
     );
     assert_eq!(
-        verified_stmt(sql_without_table_alias).to_string(),
+        dialects.verified_stmt(sql_without_table_alias).to_string(),
         sql_without_table_alias
     );
 
@@ -13059,7 +13096,10 @@ fn parse_pivot_table() {
     );
 
     assert_eq!(
-        verified_only_select(multiple_value_columns_sql).from[0].relation,
+        dialects
+            .verified_only_select(multiple_value_columns_sql)
+            .from[0]
+            .relation,
         Pivot {
             table: Box::new(TableFactor::Table {
                 name: ObjectName::from(vec![Ident::new("person")]),
@@ -13117,24 +13157,26 @@ fn parse_pivot_table() {
         }
     );
     assert_eq!(
-        verified_stmt(multiple_value_columns_sql).to_string(),
+        dialects
+            .verified_stmt(multiple_value_columns_sql)
+            .to_string(),
         multiple_value_columns_sql
     );
 
     // assert optional "AS" keyword for aliases for pivot values
-    one_statement_parses_to(
+    dialects.one_statement_parses_to(
         "SELECT * FROM t PIVOT(SUM(1) FOR a.abc IN (1 x, 'two' y, three z))",
         "SELECT * FROM t PIVOT(SUM(1) FOR a.abc IN (1 AS x, 'two' AS y, three AS z))",
     );
 
     // assert optional "AS" keyword for aliases for pivot aggregate function
-    one_statement_parses_to(
+    dialects.one_statement_parses_to(
         "SELECT * FROM t PIVOT(SUM(1) x, COUNT(42) y FOR a.abc IN (1))",
         "SELECT * FROM t PIVOT(SUM(1) AS x, COUNT(42) AS y FOR a.abc IN (1))",
     );
 
     assert_eq!(
-        all_dialects().parse_sql_statements("SELECT * FROM t PIVOT(SUM(a) AS 1 FOR b IN (1))"),
+        dialects.parse_sql_statements("SELECT * FROM t PIVOT(SUM(a) AS 1 FOR b IN (1))"),
         Err(ParserError::ParserError(
             "Expected: an identifier after AS, found: 1".to_string()
         ))
@@ -13143,6 +13185,8 @@ fn parse_pivot_table() {
 
 #[test]
 fn parse_unpivot_table() {
+    // Trino has no `UNPIVOT`: there `t UNPIVOT(...)` is `t AS UNPIVOT (...)`.
+    let dialects = all_dialects_except(|d| d.is::<TrinoDialect>());
     let sql = concat!(
         "SELECT * FROM sales AS s ",
         "UNPIVOT(quantity FOR quarter IN (Q1, Q2, Q3, Q4)) AS u (product, quarter, quantity)"
@@ -13181,8 +13225,11 @@ fn parse_unpivot_table() {
             at: None,
         }),
     };
-    pretty_assertions::assert_eq!(verified_only_select(sql).from[0].relation, base_unpivot);
-    assert_eq!(verified_stmt(sql).to_string(), sql);
+    pretty_assertions::assert_eq!(
+        dialects.verified_only_select(sql).from[0].relation,
+        base_unpivot
+    );
+    assert_eq!(dialects.verified_stmt(sql).to_string(), sql);
 
     let sql_without_aliases = concat!(
         "SELECT * FROM sales ",
@@ -13190,7 +13237,7 @@ fn parse_unpivot_table() {
     );
 
     assert_matches!(
-        &verified_only_select(sql_without_aliases).from[0].relation,
+        &dialects.verified_only_select(sql_without_aliases).from[0].relation,
         Unpivot {
             table,
             alias: None,
@@ -13198,7 +13245,7 @@ fn parse_unpivot_table() {
         } if matches!(&**table, TableFactor::Table { alias: None, .. })
     );
     assert_eq!(
-        verified_stmt(sql_without_aliases).to_string(),
+        dialects.verified_stmt(sql_without_aliases).to_string(),
         sql_without_aliases
     );
 
@@ -13207,14 +13254,18 @@ fn parse_unpivot_table() {
     "UNPIVOT EXCLUDE NULLS (quantity FOR quarter IN (Q1, Q2, Q3, Q4)) AS u (product, quarter, quantity)"
     );
 
-    if let Unpivot { null_inclusion, .. } =
-        &verified_only_select(sql_unpivot_exclude_nulls).from[0].relation
+    if let Unpivot { null_inclusion, .. } = &dialects
+        .verified_only_select(sql_unpivot_exclude_nulls)
+        .from[0]
+        .relation
     {
         assert_eq!(*null_inclusion, Some(NullInclusion::ExcludeNulls));
     }
 
     assert_eq!(
-        verified_stmt(sql_unpivot_exclude_nulls).to_string(),
+        dialects
+            .verified_stmt(sql_unpivot_exclude_nulls)
+            .to_string(),
         sql_unpivot_exclude_nulls
     );
 
@@ -13223,14 +13274,18 @@ fn parse_unpivot_table() {
         "UNPIVOT INCLUDE NULLS (quantity FOR quarter IN (Q1, Q2, Q3, Q4)) AS u (product, quarter, quantity)"
     );
 
-    if let Unpivot { null_inclusion, .. } =
-        &verified_only_select(sql_unpivot_include_nulls).from[0].relation
+    if let Unpivot { null_inclusion, .. } = &dialects
+        .verified_only_select(sql_unpivot_include_nulls)
+        .from[0]
+        .relation
     {
         assert_eq!(*null_inclusion, Some(NullInclusion::IncludeNulls));
     }
 
     assert_eq!(
-        verified_stmt(sql_unpivot_include_nulls).to_string(),
+        dialects
+            .verified_stmt(sql_unpivot_include_nulls)
+            .to_string(),
         sql_unpivot_include_nulls
     );
 
@@ -13243,7 +13298,7 @@ fn parse_unpivot_table() {
     );
 
     if let Unpivot { value, columns, .. } =
-        &verified_only_select(sql_unpivot_with_alias).from[0].relation
+        &dialects.verified_only_select(sql_unpivot_with_alias).from[0].relation
     {
         assert_eq!(
             *columns,
@@ -13270,7 +13325,7 @@ fn parse_unpivot_table() {
     }
 
     assert_eq!(
-        verified_stmt(sql_unpivot_with_alias).to_string(),
+        dialects.verified_stmt(sql_unpivot_with_alias).to_string(),
         sql_unpivot_with_alias
     );
 
@@ -13283,8 +13338,10 @@ fn parse_unpivot_table() {
         "))"
     );
 
-    if let Unpivot { value, columns, .. } =
-        &verified_only_select(sql_unpivot_with_alias_and_multi_value).from[0].relation
+    if let Unpivot { value, columns, .. } = &dialects
+        .verified_only_select(sql_unpivot_with_alias_and_multi_value)
+        .from[0]
+        .relation
     {
         assert_eq!(
             *columns,
@@ -13315,7 +13372,9 @@ fn parse_unpivot_table() {
     }
 
     assert_eq!(
-        verified_stmt(sql_unpivot_with_alias_and_multi_value).to_string(),
+        dialects
+            .verified_stmt(sql_unpivot_with_alias_and_multi_value)
+            .to_string(),
         sql_unpivot_with_alias_and_multi_value
     );
 
@@ -13328,8 +13387,10 @@ fn parse_unpivot_table() {
         "))"
     );
 
-    if let Unpivot { columns, .. } =
-        &verified_only_select(sql_unpivot_with_alias_and_multi_value_and_qualifier).from[0].relation
+    if let Unpivot { columns, .. } = &dialects
+        .verified_only_select(sql_unpivot_with_alias_and_multi_value_and_qualifier)
+        .from[0]
+        .relation
     {
         assert_eq!(
             *columns,
@@ -13353,7 +13414,9 @@ fn parse_unpivot_table() {
     }
 
     assert_eq!(
-        verified_stmt(sql_unpivot_with_alias_and_multi_value_and_qualifier).to_string(),
+        dialects
+            .verified_stmt(sql_unpivot_with_alias_and_multi_value_and_qualifier)
+            .to_string(),
         sql_unpivot_with_alias_and_multi_value_and_qualifier
     );
 }
@@ -14791,6 +14854,7 @@ fn test_selective_aggregation() {
         Box::new(SQLiteDialect {}),
         Box::new(DuckDbDialect {}),
         Box::new(GenericDialect {}),
+        Box::new(TrinoDialect {}),
     ];
     assert_eq!(testing_dialects.dialects.len(), expected_dialects.len());
     expected_dialects
@@ -22545,7 +22609,9 @@ fn parse_position_in_connect_by_list_after_state_change() {
     // The list is first tried as a subquery in `CONNECT BY` state, where
     // `PRIOR` is an operator, then reparsed as expressions, where it is a name.
     let sql = "SELECT * FROM t CONNECT BY x IN (((SELECT POSITION(PRIOR IN (z)))), 1)";
-    for dialect in all_dialects().dialects {
+    // Trino has no `CONNECT BY`: there `t CONNECT BY` is `t AS CONNECT BY`.
+    let dialects = all_dialects_except(|d| d.is::<TrinoDialect>());
+    for dialect in dialects.dialects {
         let stmts = Parser::parse_sql(dialect.as_ref(), sql).unwrap();
         let mut positions = 0;
         let _ = sqlparser::ast::visit_expressions(&stmts, |expr| {

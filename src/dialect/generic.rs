@@ -16,6 +16,8 @@
 // under the License.
 
 use crate::dialect::Dialect;
+use crate::keywords::Keyword;
+use crate::parser::Parser;
 
 /// A permissive, general purpose [`Dialect`], which parses a wide variety of SQL
 /// statements, from many different dialects.
@@ -65,7 +67,15 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_having_before_group_by(&self) -> bool {
+        true
+    }
+
     fn supports_group_by_with_modifier(&self) -> bool {
+        true
+    }
+
+    fn supports_order_by_all(&self) -> bool {
         true
     }
 
@@ -74,6 +84,14 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_connect_by(&self) -> bool {
+        true
+    }
+
+    fn supports_order_siblings_by(&self) -> bool {
+        true
+    }
+
+    fn supports_for_update_wait(&self) -> bool {
         true
     }
 
@@ -129,6 +147,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_create_view_check_option(&self) -> bool {
+        true
+    }
+
     fn supports_parens_around_table_factor(&self) -> bool {
         true
     }
@@ -158,6 +180,10 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_constraint_conflict_clause(&self) -> bool {
+        true
+    }
+
+    fn supports_window_frame_exclusion(&self) -> bool {
         true
     }
 
@@ -201,6 +227,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_like_character_variants(&self) -> bool {
+        true
+    }
+
     fn supports_aggregate_order_by_with_empty_args(&self) -> bool {
         true
     }
@@ -230,6 +260,12 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_empty_projections(&self) -> bool {
+        true
+    }
+
+    /// The generic dialect reserves no keyword as a table name. `LATERAL`, `TABLE`
+    /// and `UNNEST` are still rejected, since they start a table factor of their own.
+    fn is_table_factor(&self, _kw: &Keyword, _parser: &mut Parser) -> bool {
         true
     }
 
@@ -270,6 +306,10 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_filter_during_aggregation(&self) -> bool {
+        true
+    }
+
+    fn supports_aggregate_keep_clause(&self) -> bool {
         true
     }
 
@@ -382,6 +422,10 @@ impl Dialect for GenericDialect {
     }
 
     fn supports_add_column_if_not_exists(&self) -> bool {
+        true
+    }
+
+    fn supports_create_table_as_column_names(&self) -> bool {
         true
     }
 }

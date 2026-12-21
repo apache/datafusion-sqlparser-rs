@@ -19,10 +19,10 @@ use super::{Parser, ParserError};
 use crate::{
     ast::{
         helpers::key_value_options::{KeyValueOptions, KeyValueOptionsDelimiter},
-        AlterConnectorOwner, AlterPolicy, AlterPolicyOperation, AlterRoleOperation, AlterUser,
-        AlterUserAddMfaMethodOtp, AlterUserAddRoleDelegation, AlterUserModifyMfaMethod,
-        AlterUserPassword, AlterUserRemoveRoleDelegation, AlterUserSetPolicy, Expr, MfaMethodKind,
-        Password, ResetConfig, RoleOption, SetConfigValue, Statement, UserPolicyKind,
+        AlterConnectorOwner, AlterPolicy, AlterPolicyOperation, AlterRoleOperation, AlterTrigger,
+        AlterTriggerOperation, AlterUser, AlterUserAddMfaMethodOtp, AlterUserAddRoleDelegation,
+        AlterUserModifyMfaMethod, AlterUserPassword, AlterUserRemoveRoleDelegation,
+        AlterUserSetPolicy, Expr, MfaMethodKind, Password, RoleOption, Statement, UserPolicyKind,
     },
     dialect::{MsSqlDialect, PostgreSqlDialect},
     keywords::Keyword,
@@ -101,6 +101,50 @@ impl Parser<'_> {
                 },
             })
         }
+    }
+
+    /// Parse ALTER TRIGGER statement
+    /// ```sql
+    /// ALTER TRIGGER trigger_name ON table_name RENAME TO new_name
+    /// or
+    /// ALTER TRIGGER trigger_name ON table_name [ NO ] DEPENDS ON EXTENSION extension_name
+    /// ```
+    ///
+    /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-altertrigger.html)
+    pub fn parse_alter_trigger(&mut self) -> Result<AlterTrigger, ParserError> {
+        let name = self.parse_identifier()?;
+        self.expect_keyword_is(Keyword::ON)?;
+        let table_name = self.parse_object_name(false)?;
+
+        let operation = if self.parse_keyword(Keyword::RENAME) {
+            self.expect_keyword_is(Keyword::TO)?;
+            AlterTriggerOperation::Rename {
+                new_name: self.parse_identifier()?,
+            }
+        } else {
+            let no = self.parse_keyword(Keyword::NO);
+            if !self.parse_keyword(Keyword::DEPENDS) {
+                return self.expected_ref(
+                    if no {
+                        "DEPENDS after NO"
+                    } else {
+                        "RENAME, DEPENDS or NO DEPENDS after ALTER TRIGGER"
+                    },
+                    self.peek_token_ref(),
+                );
+            }
+            self.expect_keywords(&[Keyword::ON, Keyword::EXTENSION])?;
+            AlterTriggerOperation::DependsOnExtension {
+                no,
+                extension_name: self.parse_object_name(false)?,
+            }
+        };
+
+        Ok(AlterTrigger {
+            name,
+            table_name,
+            operation,
+        })
     }
 
     /// Parse an `ALTER CONNECTOR` statement
@@ -389,47 +433,15 @@ impl Parser<'_> {
             }
         // SET
         } else if self.parse_keyword(Keyword::SET) {
-            let config_name = self.parse_object_name(false)?;
-            // FROM CURRENT
-            if self.parse_keywords(&[Keyword::FROM, Keyword::CURRENT]) {
-                AlterRoleOperation::Set {
-                    config_name,
-                    config_value: SetConfigValue::FromCurrent,
-                    in_database,
-                }
-            // { TO | = } { value | DEFAULT }
-            } else if self.consume_token(&Token::Eq) || self.parse_keyword(Keyword::TO) {
-                if self.parse_keyword(Keyword::DEFAULT) {
-                    AlterRoleOperation::Set {
-                        config_name,
-                        config_value: SetConfigValue::Default,
-                        in_database,
-                    }
-                } else if let Ok(expr) = self.parse_expr() {
-                    AlterRoleOperation::Set {
-                        config_name,
-                        config_value: SetConfigValue::Value(expr),
-                        in_database,
-                    }
-                } else {
-                    self.expected_ref("config value", self.peek_token_ref())?
-                }
-            } else {
-                self.expected_ref("'TO' or '=' or 'FROM CURRENT'", self.peek_token_ref())?
+            AlterRoleOperation::Set {
+                config: self.parse_configuration_set()?,
+                in_database,
             }
         // RESET
         } else if self.parse_keyword(Keyword::RESET) {
-            if self.parse_keyword(Keyword::ALL) {
-                AlterRoleOperation::Reset {
-                    config_name: ResetConfig::ALL,
-                    in_database,
-                }
-            } else {
-                let config_name = self.parse_object_name(false)?;
-                AlterRoleOperation::Reset {
-                    config_name: ResetConfig::ConfigName(config_name),
-                    in_database,
-                }
+            AlterRoleOperation::Reset {
+                config_name: self.parse_reset_config()?,
+                in_database,
             }
         // option
         } else {
@@ -478,7 +490,7 @@ impl Parser<'_> {
             Some(Keyword::NOBYPASSRLS) => RoleOption::BypassRLS(false),
             Some(Keyword::CONNECTION) => {
                 self.expect_keyword_is(Keyword::LIMIT)?;
-                RoleOption::ConnectionLimit(Expr::Value(self.parse_number_value()?))
+                RoleOption::ConnectionLimit(self.parse_number()?)
             }
             Some(Keyword::CREATEDB) => RoleOption::CreateDB(true),
             Some(Keyword::NOCREATEDB) => RoleOption::CreateDB(false),

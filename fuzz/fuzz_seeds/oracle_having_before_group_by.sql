@@ -1,0 +1,1 @@
+SELECT COUNT(*) FROM customers WHERE id < 4 HAVING COUNT(*) > 0 GROUP BY GROUPING SETS (id, ())

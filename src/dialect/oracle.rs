@@ -22,7 +22,10 @@ use crate::{
     tokenizer::Token,
 };
 
-use super::{keywords::Keyword, Dialect, Precedence};
+use super::{
+    keywords::{Keyword, RESERVED_FOR_TABLE_ALIAS, RESERVED_FOR_TABLE_FACTOR},
+    Dialect, Precedence,
+};
 
 const RESERVED_KEYWORDS_FOR_SELECT_ITEM_OPERATOR: [Keyword; 1] = [Keyword::CONNECT_BY_ROOT];
 
@@ -49,11 +52,40 @@ impl Dialect for OracleDialect {
         ch.is_alphanumeric() || ch == '_' || ch == '$' || ch == '#' || ch == '@'
     }
 
+    /// LIMIT is not a reserved word in Oracle SQL.
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Oracle-SQL-Reserved-Words.html>
+    fn is_table_factor(&self, kw: &Keyword, _parser: &mut Parser) -> bool {
+        kw == &Keyword::LIMIT || !RESERVED_FOR_TABLE_FACTOR.contains(kw)
+    }
+
+    /// SAMPLE is not a reserved word in Oracle SQL; it starts a sample clause
+    /// only when followed by `BLOCK` or `(`, and is a table alias otherwise.
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn is_table_alias(&self, kw: &Keyword, parser: &mut Parser) -> bool {
+        match kw {
+            Keyword::SAMPLE => {
+                !parser.peek_keyword(Keyword::BLOCK)
+                    && parser.peek_token_ref().token != Token::LParen
+            }
+            _ => !RESERVED_FOR_TABLE_ALIAS.contains(kw),
+        }
+    }
+
     fn supports_outer_join_operator(&self) -> bool {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Comparison-Conditions.html>
+    fn supports_caret_not_equal(&self) -> bool {
+        true
+    }
+
     fn supports_connect_by(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_order_siblings_by(&self) -> bool {
         true
     }
 
@@ -65,7 +97,22 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Pattern-matching-Conditions.html>
+    fn supports_like_character_variants(&self) -> bool {
+        true
+    }
+
     fn supports_window_function_null_treatment_arg(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/FIRST.html>
+    fn supports_aggregate_keep_clause(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Aggregate-Functions.html>
+    fn supports_unique_in_function_args(&self) -> bool {
         true
     }
 
@@ -85,6 +132,11 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_select_unique(&self) -> bool {
+        true
+    }
+
     fn get_next_precedence(&self, parser: &Parser) -> Option<Result<u8, ParserError>> {
         let t = parser.peek_token_ref();
         debug!("get_next_precedence() {t:?}");
@@ -96,6 +148,11 @@ impl Dialect for OracleDialect {
     }
 
     fn supports_group_by_expr(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_having_before_group_by(&self) -> bool {
         true
     }
 
@@ -117,6 +174,16 @@ impl Dialect for OracleDialect {
 
     /// See <https://docs.oracle.com/en/database/oracle/oracle-database/21/sqlrf/INSERT.html#GUID-903F8043-0254-4EE9-ACC1-CB8AC0AF3423__I2126242>
     fn supports_insert_table_query(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_table_sample_before_alias(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_for_update_wait(&self) -> bool {
         true
     }
 }

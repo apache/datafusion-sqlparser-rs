@@ -14924,6 +14924,22 @@ fn parse_quantified_comparison_with_any_operator() {
 }
 
 #[test]
+fn parse_pg_star_prefixed_and_triple_at_operators() {
+    // Composite type comparison operators and the `@@@` text search
+    // operator are single operators in PostgreSQL, not a `*` or `@@`
+    // followed by another token.
+    pg().verified_stmt("SELECT a *= b");
+    pg().verified_stmt("SELECT a *< b");
+    pg().verified_stmt("SELECT a *<> b");
+    pg().verified_stmt("SELECT a *<= b");
+    pg().verified_stmt("SELECT a *> b");
+    pg().verified_stmt("SELECT a *>= b");
+    pg().verified_stmt("SELECT a @@@ b");
+    pg().verified_stmt("SELECT a OPERATOR(pg_catalog.*=) b");
+    pg().verified_stmt("SELECT a OPERATOR(pg_catalog.@@@) b");
+}
+
+#[test]
 fn parse_create_view_with_options_and_check_option() {
     pg_and_generic().verified_stmt(
         "CREATE VIEW bv1 WITH (security_barrier) AS SELECT * FROM b1 WHERE a > 0 WITH CHECK OPTION",

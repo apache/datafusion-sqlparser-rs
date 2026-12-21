@@ -24310,3 +24310,56 @@ fn parse_create_table_as_column_names() {
         );
     }
 }
+
+#[test]
+fn parse_rlike_and_regexp_null() {
+    let non_sqlite = all_dialects_except(|d| d.is::<SQLiteDialect>());
+    non_sqlite.verified_stmt("SELECT 'abc' REGEXP NULL");
+    non_sqlite.verified_stmt("SELECT a REGEXP NULL FROM t");
+    all_dialects_where(|d| d.is::<SQLiteDialect>()).verified_stmt("SELECT 'abc' REGEXP NULL");
+
+    for sql in [
+        "SELECT 'abc' NOT REGEXP NULL",
+        "SELECT 'abc' RLIKE NULL",
+        "SELECT 'abc' NOT RLIKE NULL",
+        "SELECT a RLIKE NULL FROM t",
+        "SELECT a NOT REGEXP NULL OR b FROM t",
+    ] {
+        all_dialects().verified_stmt(sql);
+    }
+
+    let expected_rlike = |negated: bool, regexp: bool| Expr::RLike {
+        negated,
+        expr: Box::new(Expr::Identifier(Ident::new("a"))),
+        pattern: Box::new(Expr::Value(Value::Null.with_empty_span())),
+        regexp,
+    };
+
+    assert_eq!(
+        non_sqlite.verified_expr("a REGEXP NULL"),
+        expected_rlike(false, true),
+    );
+    for (sql, negated, regexp) in [
+        ("a NOT REGEXP NULL", true, true),
+        ("a RLIKE NULL", false, false),
+        ("a NOT RLIKE NULL", true, false),
+    ] {
+        assert_eq!(
+            all_dialects().verified_expr(sql),
+            expected_rlike(negated, regexp),
+        );
+    }
+
+    for sql in [
+        "SELECT 'abc' REGEXP",
+        "SELECT 'abc' NOT REGEXP",
+        "SELECT 'abc' RLIKE",
+        "SELECT 'abc' NOT RLIKE",
+    ] {
+        assert_eq!(
+            all_dialects().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: an expression, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
+}

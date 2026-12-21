@@ -4387,11 +4387,6 @@ impl<'a> Parser<'a> {
                     let negated = self.parse_keyword(Keyword::NOT);
                     let regexp = self.parse_keyword(Keyword::REGEXP);
                     let rlike = self.parse_keyword(Keyword::RLIKE);
-                    let null = if !self.in_column_definition_state() {
-                        self.parse_keyword(Keyword::NULL)
-                    } else {
-                        false
-                    };
                     if regexp || rlike {
                         Ok(Expr::RLike {
                             negated,
@@ -4401,7 +4396,10 @@ impl<'a> Parser<'a> {
                             ),
                             regexp,
                         })
-                    } else if negated && null {
+                    } else if negated
+                        && !self.in_column_definition_state()
+                        && self.parse_keyword(Keyword::NULL)
+                    {
                         Ok(Expr::IsNotNull {
                             expr: Box::new(expr),
                             syntax: IsNotNullSyntax::NotNull,

@@ -1568,9 +1568,11 @@ impl<'a> Tokenizer<'a> {
                 }
                 // numbers and period
                 '0'..='9' | '.' => {
-                    // ._ after a word is a field access, not a decimal point
+                    // ._ after a word, `)` or `]` is a field access, not a decimal point
                     if ch == '.' && chars.peekable.clone().nth(1) == Some('_') {
-                        if let Some(Token::Word(_)) = prev_non_ws_token {
+                        if let Some(Token::Word(_) | Token::RParen | Token::RBracket) =
+                            prev_non_ws_token
+                        {
                             chars.next();
                             return Ok(Some(Token::Period));
                         }

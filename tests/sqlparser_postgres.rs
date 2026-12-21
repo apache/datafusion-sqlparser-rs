@@ -15340,3 +15340,39 @@ fn parse_alter_database_options() {
         );
     }
 }
+
+#[test]
+fn parse_pg_prefix_operator_before_addition() {
+    for (sql, op) in [
+        ("SELECT ~ 5 + 2", BinaryOperator::Plus),
+        ("SELECT ~ 5 - 2", BinaryOperator::Minus),
+        ("SELECT |/ 16 + 9", BinaryOperator::Plus),
+        ("SELECT @ -5 + 3", BinaryOperator::Plus),
+        ("SELECT # 1 - 2", BinaryOperator::Minus),
+    ] {
+        let select = pg().verified_only_select(sql);
+        let Expr::UnaryOp { expr, .. } = expr_from_projection(&select.projection[0]) else {
+            panic!("Expected prefix operator expression in {sql}")
+        };
+        let Expr::BinaryOp { op: actual, .. } = expr.as_ref() else {
+            panic!("Expected binary operand in {sql}")
+        };
+        assert_eq!(*actual, op, "{sql}");
+    }
+
+    for (sql, op) in [
+        ("SELECT ~ 5 | 2", BinaryOperator::BitwiseOr),
+        ("SELECT ~ 5 << 1", BinaryOperator::PGBitwiseShiftLeft),
+        ("SELECT ~ 5 = -6", BinaryOperator::Eq),
+    ] {
+        let select = pg().verified_only_select(sql);
+        let Expr::BinaryOp {
+            left, op: actual, ..
+        } = expr_from_projection(&select.projection[0])
+        else {
+            panic!("Expected binary expression in {sql}")
+        };
+        assert_eq!(*actual, op, "{sql}");
+        assert!(matches!(left.as_ref(), Expr::UnaryOp { .. }), "{sql}");
+    }
+}

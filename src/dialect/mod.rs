@@ -1223,7 +1223,7 @@ pub trait Dialect: Debug + Any {
             Precedence::DoubleColon => 50,
             Precedence::AtTz => 41,
             Precedence::MulDivModOp | Precedence::UnaryPlusMinus => 40,
-            Precedence::PlusMinus => 30,
+            Precedence::PlusMinus | Precedence::PrefixOperator => 30,
             Precedence::Xor => 24,
             Precedence::Ampersand => 23,
             Precedence::Caret => 22,
@@ -2524,6 +2524,8 @@ pub enum Precedence {
     MulDivModOp,
     /// Addition / Subtraction (`+`, `-`).
     PlusMinus,
+    /// Prefix operators such as `~`, bounding their operand.
+    PrefixOperator,
     /// Bitwise `XOR` operator (`^`).
     Xor,
     /// Bitwise `AND` operator (`&`).

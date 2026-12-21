@@ -400,6 +400,7 @@ impl Dialect for PostgreSqlDialect {
             Precedence::And => AND_PREC,
             Precedence::Or => OR_PREC,
             Precedence::UnaryPlusMinus => UNARY_PLUS_MINUS_PREC,
+            Precedence::PrefixOperator => PG_OTHER_PREC,
         }
     }
 

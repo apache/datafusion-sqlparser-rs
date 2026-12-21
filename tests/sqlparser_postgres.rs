@@ -15375,4 +15375,20 @@ fn parse_pg_prefix_operator_before_addition() {
         assert_eq!(*actual, op, "{sql}");
         assert!(matches!(left.as_ref(), Expr::UnaryOp { .. }), "{sql}");
     }
+
+    for sql in ["SELECT ~", "SELECT |/", "SELECT #"] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: an expression, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
+
+    let select = all_dialects_except(|dialect| dialect.is::<PostgreSqlDialect>())
+        .verified_only_select("SELECT ~ 5 + 2");
+    let Expr::BinaryOp { left, op, .. } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected binary expression")
+    };
+    assert_eq!(*op, BinaryOperator::Plus);
+    assert!(matches!(left.as_ref(), Expr::UnaryOp { .. }));
 }

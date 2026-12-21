@@ -319,7 +319,16 @@ impl Dialect for PostgreSqlDialect {
                 Some(Ok(COLLATE_PREC))
             }
             Token::LBracket => Some(Ok(BRACKET_PREC)),
-            Token::Arrow
+            Token::Word(w) if w.keyword == Keyword::OPERATOR => Some(Ok(PG_OTHER_PREC)),
+            Token::Tilde
+            | Token::TildeAsterisk
+            | Token::ExclamationMarkTilde
+            | Token::ExclamationMarkTildeAsterisk
+            | Token::DoubleTilde
+            | Token::DoubleTildeAsterisk
+            | Token::ExclamationMarkDoubleTilde
+            | Token::ExclamationMarkDoubleTildeAsterisk
+            | Token::Arrow
             | Token::LongArrow
             | Token::HashArrow
             | Token::HashLongArrow

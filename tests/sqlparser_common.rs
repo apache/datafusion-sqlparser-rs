@@ -16528,7 +16528,7 @@ fn parse_alter_trigger_spans() {
 
 #[test]
 fn parse_alter_rejects_missing_or_unknown_object_type() {
-    let objects = "one of VIEW or MATERIALIZED VIEW or TYPE or COLLATION or TABLE or INDEX or FUNCTION or AGGREGATE or ROLE or POLICY or TRIGGER or CONNECTOR or ICEBERG or FOREIGN TABLE or SCHEMA or USER or OPERATOR or EXTENSION";
+    let objects = "one of VIEW or MATERIALIZED VIEW or TYPE or COLLATION or DATABASE or TABLE or INDEX or FUNCTION or AGGREGATE or ROLE or POLICY or TRIGGER or CONNECTOR or ICEBERG or FOREIGN TABLE or SCHEMA or USER or OPERATOR or EXTENSION";
     for (sql, found) in [
         ("ALTER", "EOF"),
         ("ALTER 1", "1"),
@@ -21444,31 +21444,35 @@ fn parse_generic_unary_ops() {
 
 #[test]
 fn parse_reset_statement() {
-    match verified_stmt("RESET some_parameter") {
-        Statement::Reset(ResetStatement {
-            reset: Reset::ConfigurationParameter(o),
-        }) => assert_eq!(o, ObjectName::from(vec!["some_parameter".into()])),
+    let reset = |sql| match verified_stmt(sql) {
+        Statement::Reset(ResetStatement { reset }) => reset,
         _ => unreachable!(),
-    }
-    match verified_stmt("RESET some_extension.some_parameter") {
-        Statement::Reset(ResetStatement {
-            reset: Reset::ConfigurationParameter(o),
-        }) => assert_eq!(
-            o,
-            ObjectName::from(vec!["some_extension".into(), "some_parameter".into()])
-        ),
-        _ => unreachable!(),
-    }
-    match verified_stmt("RESET ALL") {
-        Statement::Reset(ResetStatement { reset }) => assert_eq!(reset, Reset::ALL),
-        _ => unreachable!(),
-    }
-    match verified_stmt("RESET SESSION AUTHORIZATION") {
-        Statement::Reset(ResetStatement { reset }) => {
-            assert_eq!(reset, Reset::SessionAuthorization)
-        }
-        _ => unreachable!(),
-    }
+    };
+    assert_eq!(
+        reset("RESET some_parameter"),
+        ResetConfig::ConfigName(ObjectName::from(vec!["some_parameter".into()]))
+    );
+    assert_eq!(
+        reset("RESET some_extension.some_parameter"),
+        ResetConfig::ConfigName(ObjectName::from(vec![
+            "some_extension".into(),
+            "some_parameter".into()
+        ]))
+    );
+    assert_eq!(reset("RESET ALL"), ResetConfig::ALL);
+    assert_eq!(
+        reset("RESET SESSION AUTHORIZATION"),
+        ResetConfig::SessionAuthorization
+    );
+    assert_eq!(reset("RESET TIME ZONE"), ResetConfig::TimeZone);
+    assert_eq!(
+        reset("RESET TRANSACTION ISOLATION LEVEL"),
+        ResetConfig::TransactionIsolationLevel
+    );
+    assert_eq!(
+        parse_sql_statements("RESET").unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
 }
 
 #[test]
@@ -24412,6 +24416,59 @@ fn parse_create_table_as_column_names() {
         assert_eq!(
             dialects.parse_sql_statements(sql).unwrap_err(),
             ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_rlike_and_regexp_null() {
+    let non_sqlite = all_dialects_except(|d| d.is::<SQLiteDialect>());
+    non_sqlite.verified_stmt("SELECT 'abc' REGEXP NULL");
+    non_sqlite.verified_stmt("SELECT a REGEXP NULL FROM t");
+    all_dialects_where(|d| d.is::<SQLiteDialect>()).verified_stmt("SELECT 'abc' REGEXP NULL");
+
+    for sql in [
+        "SELECT 'abc' NOT REGEXP NULL",
+        "SELECT 'abc' RLIKE NULL",
+        "SELECT 'abc' NOT RLIKE NULL",
+        "SELECT a RLIKE NULL FROM t",
+        "SELECT a NOT REGEXP NULL OR b FROM t",
+    ] {
+        all_dialects().verified_stmt(sql);
+    }
+
+    let expected_rlike = |negated: bool, regexp: bool| Expr::RLike {
+        negated,
+        expr: Box::new(Expr::Identifier(Ident::new("a"))),
+        pattern: Box::new(Expr::Value(Value::Null.with_empty_span())),
+        regexp,
+    };
+
+    assert_eq!(
+        non_sqlite.verified_expr("a REGEXP NULL"),
+        expected_rlike(false, true),
+    );
+    for (sql, negated, regexp) in [
+        ("a NOT REGEXP NULL", true, true),
+        ("a RLIKE NULL", false, false),
+        ("a NOT RLIKE NULL", true, false),
+    ] {
+        assert_eq!(
+            all_dialects().verified_expr(sql),
+            expected_rlike(negated, regexp),
+        );
+    }
+
+    for sql in [
+        "SELECT 'abc' REGEXP",
+        "SELECT 'abc' NOT REGEXP",
+        "SELECT 'abc' RLIKE",
+        "SELECT 'abc' NOT RLIKE",
+    ] {
+        assert_eq!(
+            all_dialects().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: an expression, found: EOF".to_string()),
             "{sql}"
         );
     }

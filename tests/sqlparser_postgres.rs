@@ -5131,98 +5131,50 @@ fn parse_alter_role() {
     assert_eq!(
         pg().verified_stmt(sql),
         Statement::AlterRole {
-            name: Ident {
-                value: "role_name".into(),
-                quote_style: None,
-                span: Span::empty(),
-            },
+            name: Ident::new("role_name"),
             operation: AlterRoleOperation::Set {
-                config_name: ObjectName::from(vec![Ident {
-                    value: "maintenance_work_mem".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]),
-                config_value: SetConfigValue::FromCurrent,
+                config: ConfigurationSet::Parameter(FunctionDefinitionSetParam {
+                    name: ObjectName::from(vec![Ident::new("maintenance_work_mem")]),
+                    value: FunctionSetValue::FromCurrent,
+                }),
                 in_database: None
             },
         }
     );
 
     let sql = "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem = 100000";
+    let expected = Statement::AlterRole {
+        name: Ident::new("role_name"),
+        operation: AlterRoleOperation::Set {
+            config: ConfigurationSet::Parameter(FunctionDefinitionSetParam {
+                name: ObjectName::from(vec![Ident::new("maintenance_work_mem")]),
+                value: FunctionSetValue::Values(vec![Expr::value(number("100000"))]),
+            }),
+            in_database: Some(ObjectName::from(vec![Ident::new("database_name")])),
+        },
+    };
+    assert_eq!(pg().verified_stmt(sql), expected);
     assert_eq!(
-        pg().parse_sql_statements(sql).unwrap(),
-        [Statement::AlterRole {
-            name: Ident {
-                value: "role_name".into(),
-                quote_style: None,
-                span: Span::empty(),
-            },
-            operation: AlterRoleOperation::Set {
-                config_name: ObjectName::from(vec![Ident {
-                    value: "maintenance_work_mem".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]),
-                config_value: SetConfigValue::Value(Expr::Value(
-                    (number("100000")).with_empty_span()
-                )),
-                in_database: Some(ObjectName::from(vec![Ident {
-                    value: "database_name".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]))
-            },
-        }]
+        pg().one_statement_parses_to(
+            "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem TO 100000",
+            sql
+        ),
+        expected
     );
 
-    let sql = "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem TO 100000";
     assert_eq!(
-        pg().verified_stmt(sql),
+        pg().one_statement_parses_to(
+            "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem TO DEFAULT",
+            "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem = DEFAULT"
+        ),
         Statement::AlterRole {
-            name: Ident {
-                value: "role_name".into(),
-                quote_style: None,
-                span: Span::empty(),
-            },
+            name: Ident::new("role_name"),
             operation: AlterRoleOperation::Set {
-                config_name: ObjectName::from(vec![Ident {
-                    value: "maintenance_work_mem".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]),
-                config_value: SetConfigValue::Value(Expr::Value(
-                    (number("100000")).with_empty_span()
-                )),
-                in_database: Some(ObjectName::from(vec![Ident {
-                    value: "database_name".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]))
-            },
-        }
-    );
-
-    let sql = "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem TO DEFAULT";
-    assert_eq!(
-        pg().verified_stmt(sql),
-        Statement::AlterRole {
-            name: Ident {
-                value: "role_name".into(),
-                quote_style: None,
-                span: Span::empty(),
-            },
-            operation: AlterRoleOperation::Set {
-                config_name: ObjectName::from(vec![Ident {
-                    value: "maintenance_work_mem".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]),
-                config_value: SetConfigValue::Default,
-                in_database: Some(ObjectName::from(vec![Ident {
-                    value: "database_name".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]))
+                config: ConfigurationSet::Parameter(FunctionDefinitionSetParam {
+                    name: ObjectName::from(vec![Ident::new("maintenance_work_mem")]),
+                    value: FunctionSetValue::Default,
+                }),
+                in_database: Some(ObjectName::from(vec![Ident::new("database_name")])),
             },
         }
     );
@@ -5305,13 +5257,15 @@ fn parse_alter_user() {
     assert_eq!(
         pg().one_statement_parses_to(
             "ALTER USER bob SET search_path TO public",
-            "ALTER ROLE bob SET search_path TO public"
+            "ALTER ROLE bob SET search_path = public"
         ),
         Statement::AlterRole {
             name: Ident::new("bob"),
             operation: AlterRoleOperation::Set {
-                config_name: ObjectName::from(vec![Ident::new("search_path")]),
-                config_value: SetConfigValue::Value(Expr::Identifier(Ident::new("public"))),
+                config: ConfigurationSet::Parameter(FunctionDefinitionSetParam {
+                    name: ObjectName::from(vec![Ident::new("search_path")]),
+                    value: FunctionSetValue::Values(vec![Expr::Identifier(Ident::new("public"))]),
+                }),
                 in_database: None,
             },
         }
@@ -5920,6 +5874,13 @@ fn parse_create_function_with_set_params() {
         }
         _ => panic!("Expected CreateFunction"),
     }
+
+    assert_eq!(
+        pg_and_generic()
+            .parse_sql_statements("CREATE FUNCTION test_fn() RETURNS void LANGUAGE sql SET x")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: = or TO, found: EOF".to_string())
+    );
 }
 
 #[test]
@@ -9513,6 +9474,10 @@ fn parse_alter_function_and_aggregate() {
         (
             "ALTER AGGREGATE alt_func1(INT) IMMUTABLE",
             "Expected: RENAME TO, OWNER TO, or SET SCHEMA after ALTER AGGREGATE, found: IMMUTABLE",
+        ),
+        (
+            "ALTER FUNCTION alt_func1(INT) SET work_mem",
+            "Expected: = or TO, found: EOF",
         ),
     ] {
         assert_eq!(
@@ -14956,4 +14921,422 @@ fn parse_quantified_comparison_with_any_operator() {
             .to_string(),
         "sql parser error: Expected: (, found: ARRAY"
     );
+}
+
+#[test]
+fn parse_create_view_with_options_and_check_option() {
+    pg_and_generic().verified_stmt(
+        "CREATE VIEW bv1 WITH (security_barrier) AS SELECT * FROM b1 WHERE a > 0 WITH CHECK OPTION",
+    );
+}
+
+#[test]
+fn parse_alter_database_rename() {
+    let dialects = pg_and_generic();
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d RENAME TO \"Weird\""),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::RenameTo {
+                new_name: Ident::with_quote('"', "Weird"),
+            },
+        })
+    );
+    assert_eq!(
+        Parser::parse_sql(&PostgreSqlDialect {}, "ALTER DATABASE app.d RENAME TO e").unwrap()[0]
+            .span(),
+        Span::new(Location::new(1, 16), Location::new(1, 21))
+    );
+    for sql in ["ALTER DATABASE", "ALTER DATABASE d RENAME TO"] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: identifier, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_database_set() {
+    let dialects = pg_and_generic();
+
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE tzq SET timezone = 'Asia/Tokyo'"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("tzq")]),
+            operation: AlterDatabaseOperation::Set(ConfigurationSet::Parameter(
+                FunctionDefinitionSetParam {
+                    name: ObjectName::from(vec![Ident::new("timezone")]),
+                    value: FunctionSetValue::Values(vec![Expr::Value(
+                        Value::SingleQuotedString("Asia/Tokyo".to_string()).with_empty_span()
+                    )]),
+                }
+            )),
+        })
+    );
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE tzq SET TIME ZONE 'Europe/Rome'"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("tzq")]),
+            operation: AlterDatabaseOperation::Set(ConfigurationSet::TimeZone(Expr::Value(
+                Value::SingleQuotedString("Europe/Rome".to_string()).with_empty_span()
+            ))),
+        })
+    );
+
+    // ROLE is both a `SET ROLE` form and an ordinary configuration parameter.
+    let set = |sql| match dialects.verified_stmt(sql) {
+        Statement::AlterDatabase(AlterDatabase {
+            operation: AlterDatabaseOperation::Set(set),
+            ..
+        }) => set,
+        _ => unreachable!(),
+    };
+    assert!(matches!(
+        set("ALTER DATABASE d SET ROLE r"),
+        ConfigurationSet::Role(_)
+    ));
+    assert!(matches!(
+        set("ALTER DATABASE d SET role = r"),
+        ConfigurationSet::Parameter(_)
+    ));
+    assert!(matches!(
+        set("ALTER DATABASE d SET role FROM CURRENT"),
+        ConfigurationSet::Parameter(_)
+    ));
+
+    for sql in [
+        "ALTER DATABASE d SET search_path = \"$user\", public",
+        "ALTER DATABASE d SET timezone = DEFAULT",
+        "ALTER DATABASE d SET TIME ZONE LOCAL",
+        "ALTER DATABASE d SET TIME ZONE INTERVAL '+01:00' HOUR TO MINUTE",
+        "ALTER DATABASE d SET SCHEMA 'x'",
+        "ALTER DATABASE d SET NAMES",
+        "ALTER DATABASE d SET NAMES 'UTF8'",
+        "ALTER DATABASE d SET SESSION AUTHORIZATION DEFAULT",
+        "ALTER DATABASE d SET SESSION AUTHORIZATION r",
+        "ALTER DATABASE d SET XML OPTION DOCUMENT",
+        "ALTER DATABASE d SET XML OPTION CONTENT",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+
+    dialects.one_statement_parses_to(
+        "ALTER DATABASE d SET timezone TO 'UTC'",
+        "ALTER DATABASE d SET timezone = 'UTC'",
+    );
+
+    for (sql, error) in [
+        (
+            "ALTER DATABASE d SET timezone",
+            "Expected: = or TO, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d SET XML OPTION yes",
+            "Expected: one of DOCUMENT or CONTENT, found: yes",
+        ),
+        (
+            "ALTER DATABASE d SET TIME ZONE 'UTC', 'x'",
+            "Expected: end of statement, found: ,",
+        ),
+        ("ALTER DATABASE d SET", "Expected: identifier, found: EOF"),
+        (
+            "ALTER DATABASE d SET x =",
+            "Expected: an expression, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d SET TIME ZONE",
+            "Expected: an expression, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d SET SCHEMA",
+            "Expected: a value, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d SET ROLE",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d SET NAMES ,",
+            "Expected: an expression, found: ,",
+        ),
+        (
+            "ALTER DATABASE d SET SESSION AUTHORIZATION",
+            "Expected: identifier, found: EOF",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_role_set() {
+    assert_eq!(
+        pg().verified_stmt("ALTER ROLE app SET search_path = api, public"),
+        Statement::AlterRole {
+            name: Ident::new("app"),
+            operation: AlterRoleOperation::Set {
+                config: ConfigurationSet::Parameter(FunctionDefinitionSetParam {
+                    name: ObjectName::from(vec![Ident::new("search_path")]),
+                    value: FunctionSetValue::Values(vec![
+                        Expr::Identifier(Ident::new("api")),
+                        Expr::Identifier(Ident::new("public")),
+                    ]),
+                }),
+                in_database: None,
+            },
+        }
+    );
+    assert_eq!(
+        pg().verified_stmt("ALTER ROLE app IN DATABASE d SET TIME ZONE 'Europe/Rome'"),
+        Statement::AlterRole {
+            name: Ident::new("app"),
+            operation: AlterRoleOperation::Set {
+                config: ConfigurationSet::TimeZone(Expr::Value(
+                    Value::SingleQuotedString("Europe/Rome".to_string()).with_empty_span()
+                )),
+                in_database: Some(ObjectName::from(vec![Ident::new("d")])),
+            },
+        }
+    );
+
+    pg().verified_stmt("ALTER ROLE app IN DATABASE d SET search_path = api, public");
+    pg().verified_stmt("ALTER ROLE app SET XML OPTION DOCUMENT");
+    pg().one_statement_parses_to(
+        r#"ALTER ROLE app SET search_path TO "$user", public"#,
+        r#"ALTER ROLE app SET search_path = "$user", public"#,
+    );
+
+    for (sql, error) in [
+        (
+            "ALTER ROLE app SET search_path",
+            "Expected: = or TO, found: EOF",
+        ),
+        (
+            "ALTER ROLE app SET search_path = api,",
+            "Expected: an expression, found: EOF",
+        ),
+    ] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_role_reset() {
+    assert_eq!(
+        pg().verified_stmt("ALTER ROLE app IN DATABASE d RESET TIME ZONE"),
+        Statement::AlterRole {
+            name: Ident::new("app"),
+            operation: AlterRoleOperation::Reset {
+                config_name: ResetConfig::TimeZone,
+                in_database: Some(ObjectName::from(vec![Ident::new("d")])),
+            },
+        }
+    );
+    assert_eq!(
+        pg().verified_stmt("ALTER ROLE app RESET time"),
+        Statement::AlterRole {
+            name: Ident::new("app"),
+            operation: AlterRoleOperation::Reset {
+                config_name: ResetConfig::ConfigName(ObjectName::from(vec![Ident::new("time")])),
+                in_database: None,
+            },
+        }
+    );
+
+    pg().verified_stmt("ALTER ROLE app RESET SESSION AUTHORIZATION");
+    pg().verified_stmt("ALTER ROLE app RESET TRANSACTION ISOLATION LEVEL");
+    pg().verified_stmt("ALTER FUNCTION f(INT) RESET TIME ZONE");
+
+    for sql in ["ALTER ROLE app RESET", "ALTER FUNCTION f(INT) RESET"] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: identifier, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_database_reset() {
+    let dialects = pg_and_generic();
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d RESET my.custom"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::Reset(ResetConfig::ConfigName(ObjectName::from(
+                vec![Ident::new("my"), Ident::new("custom")]
+            ))),
+        })
+    );
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d RESET ALL"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::Reset(ResetConfig::ALL),
+        })
+    );
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d RESET TIME ZONE"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::Reset(ResetConfig::TimeZone),
+        })
+    );
+    dialects.verified_stmt("ALTER DATABASE d RESET TRANSACTION ISOLATION LEVEL");
+    dialects.verified_stmt("ALTER DATABASE d RESET SESSION AUTHORIZATION");
+    assert_eq!(
+        dialects
+            .parse_sql_statements("ALTER DATABASE d RESET")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
+}
+
+#[test]
+fn parse_alter_database_owner() {
+    let dialects = pg_and_generic();
+    for (sql, owner) in [
+        ("ALTER DATABASE d OWNER TO r", Owner::Ident(Ident::new("r"))),
+        ("ALTER DATABASE d OWNER TO CURRENT_USER", Owner::CurrentUser),
+        ("ALTER DATABASE d OWNER TO CURRENT_ROLE", Owner::CurrentRole),
+        ("ALTER DATABASE d OWNER TO SESSION_USER", Owner::SessionUser),
+    ] {
+        assert_eq!(
+            dialects.verified_stmt(sql),
+            Statement::AlterDatabase(AlterDatabase {
+                name: ObjectName::from(vec![Ident::new("d")]),
+                operation: AlterDatabaseOperation::OwnerTo(owner),
+            })
+        );
+    }
+    assert_eq!(
+        dialects
+            .parse_sql_statements("ALTER DATABASE d OWNER TO")
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Expected: CURRENT_USER, CURRENT_ROLE, SESSION_USER or identifier after OWNER TO. sql parser error: Expected: identifier, found: EOF".to_string()
+        )
+    );
+}
+
+#[test]
+fn parse_alter_database_set_tablespace() {
+    let dialects = pg_and_generic();
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d SET TABLESPACE pg_default"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::SetTablespace {
+                tablespace_name: Ident::new("pg_default"),
+            },
+        })
+    );
+    // An assignment makes `tablespace` an ordinary configuration parameter.
+    assert!(matches!(
+        dialects.verified_stmt("ALTER DATABASE d SET tablespace = x"),
+        Statement::AlterDatabase(AlterDatabase {
+            operation: AlterDatabaseOperation::Set(ConfigurationSet::Parameter(_)),
+            ..
+        })
+    ));
+    assert_eq!(
+        dialects
+            .parse_sql_statements("ALTER DATABASE d SET TABLESPACE")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
+}
+
+#[test]
+fn parse_alter_database_refresh_collation_version() {
+    let dialects = pg_and_generic();
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d REFRESH COLLATION VERSION"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::RefreshCollationVersion,
+        })
+    );
+    assert_eq!(
+        dialects
+            .parse_sql_statements("ALTER DATABASE d REFRESH COLLATION VERSION x")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: x".to_string())
+    );
+}
+
+#[test]
+fn parse_alter_database_options() {
+    let dialects = pg_and_generic();
+
+    assert_eq!(
+        dialects.verified_stmt(
+            "ALTER DATABASE d WITH allow_connections true CONNECTION LIMIT -1 \"is_template\" false"
+        ),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::Options {
+                with: true,
+                options: vec![
+                    AlterDatabaseOption {
+                        name: AlterDatabaseOptionName::Name(Ident::new("allow_connections")),
+                        value: Expr::Value(Value::Boolean(true).with_empty_span()),
+                    },
+                    AlterDatabaseOption {
+                        name: AlterDatabaseOptionName::ConnectionLimit,
+                        value: Expr::UnaryOp {
+                            op: UnaryOperator::Minus,
+                            expr: Box::new(Expr::value(number("1"))),
+                        },
+                    },
+                    AlterDatabaseOption {
+                        name: AlterDatabaseOptionName::Name(Ident::with_quote('"', "is_template")),
+                        value: Expr::Value(Value::Boolean(false).with_empty_span()),
+                    },
+                ],
+            },
+        })
+    );
+
+    for sql in [
+        "ALTER DATABASE d",
+        "ALTER DATABASE d WITH",
+        "ALTER DATABASE d ALLOW_CONNECTIONS DEFAULT",
+        "ALTER DATABASE d TABLESPACE pg_default",
+        "ALTER DATABASE d OWNER r",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+
+    dialects.one_statement_parses_to(
+        "ALTER DATABASE d CONNECTION LIMIT = 5 tablespace = pg_default",
+        "ALTER DATABASE d CONNECTION LIMIT 5 tablespace pg_default",
+    );
+
+    for (sql, error) in [
+        ("ALTER DATABASE d CONNECTION 5", "Expected: LIMIT, found: 5"),
+        (
+            "ALTER DATABASE d IS_TEMPLATE",
+            "Expected: an expression, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d 'x' 1",
+            "Expected: end of statement, found: 'x'",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
 }

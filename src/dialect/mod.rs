@@ -78,12 +78,12 @@ pub use self::teradata::TeradataDialect;
 ///
 /// // Override boolean methods (supports_*, allow_*, etc.)
 /// derive_dialect!(CustomDialect, GenericDialect, overrides = {
-///     supports_order_by_all = true,
+///     supports_bang_not_operator = true,
 ///     supports_nested_comments = true,
 /// });
 ///
 /// let dialect = CustomDialect::new();
-/// assert!(dialect.supports_order_by_all());
+/// assert!(dialect.supports_bang_not_operator());
 /// assert!(dialect.supports_nested_comments());
 /// ```
 ///
@@ -139,14 +139,14 @@ pub use self::teradata::TeradataDialect;
 /// derive_dialect!(EnhancedGenericDialect, GenericDialect,
 ///     preserve_type_id = true,
 ///     overrides = {
-///         supports_order_by_all = true,
+///         supports_bang_not_operator = true,
 ///         supports_nested_comments = true,
 ///     }
 /// );
 /// let d: &dyn Dialect = &EnhancedGenericDialect::new();
 /// assert!(d.is::<GenericDialect>());  // still recognized as a GenericDialect
 /// assert!(d.supports_nested_comments());
-/// assert!(d.supports_order_by_all());
+/// assert!(d.supports_bang_not_operator());
 /// ```
 #[cfg(feature = "derive-dialect")]
 pub use sqlparser_derive::derive_dialect;
@@ -479,6 +479,14 @@ pub trait Dialect: Debug + Any {
 
     /// Returns true if the dialects supports `group sets, roll up, or cube` expressions.
     fn supports_group_by_expr(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect accepts the `HAVING` clause before `GROUP BY`,
+    /// e.g. `SELECT COUNT(*) FROM t HAVING COUNT(*) > 1 GROUP BY a`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_having_before_group_by(&self) -> bool {
         false
     }
 
@@ -1045,6 +1053,14 @@ pub trait Dialect: Debug + Any {
                     Token::Word(w) if w.keyword == Keyword::BETWEEN => Ok(p!(Between)),
                     Token::Word(w) if w.keyword == Keyword::LIKE => Ok(p!(Like)),
                     Token::Word(w) if w.keyword == Keyword::ILIKE => Ok(p!(Like)),
+                    Token::Word(w)
+                        if matches!(
+                            w.keyword,
+                            Keyword::LIKEC | Keyword::LIKE2 | Keyword::LIKE4
+                        ) && self.supports_like_character_variants() =>
+                    {
+                        Ok(p!(Like))
+                    }
                     Token::Word(w) if w.keyword == Keyword::RLIKE => Ok(p!(Like)),
                     Token::Word(w) if w.keyword == Keyword::REGEXP => Ok(p!(Like)),
                     Token::Word(w) if w.keyword == Keyword::MATCH => Ok(p!(Like)),
@@ -1085,6 +1101,12 @@ pub trait Dialect: Debug + Any {
             Token::Word(w) if w.keyword == Keyword::OVERLAPS => Ok(p!(Between)),
             Token::Word(w) if w.keyword == Keyword::LIKE => Ok(p!(Like)),
             Token::Word(w) if w.keyword == Keyword::ILIKE => Ok(p!(Like)),
+            Token::Word(w)
+                if matches!(w.keyword, Keyword::LIKEC | Keyword::LIKE2 | Keyword::LIKE4)
+                    && self.supports_like_character_variants() =>
+            {
+                Ok(p!(Like))
+            }
             Token::Word(w) if w.keyword == Keyword::RLIKE => Ok(p!(Like)),
             Token::Word(w) if w.keyword == Keyword::REGEXP => Ok(p!(Like)),
             Token::Word(w) if w.keyword == Keyword::MATCH => Ok(p!(Like)),
@@ -1300,6 +1322,17 @@ pub trait Dialect: Debug + Any {
     ///
     /// [Snowflake](https://docs.snowflake.com/en/sql-reference/sql/create-view#optional-parameters)
     fn supports_create_view_comment_syntax(&self) -> bool {
+        false
+    }
+
+    /// Returns true if this dialect supports the
+    /// `WITH [ CASCADED | LOCAL ] CHECK OPTION` clause of `CREATE VIEW`.
+    ///
+    /// Example:
+    /// ```sql
+    /// CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH LOCAL CHECK OPTION;
+    /// ```
+    fn supports_create_view_check_option(&self) -> bool {
         false
     }
 
@@ -1643,6 +1676,16 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect accepts a list of column names without data
+    /// types before the query of a `CREATE TABLE ... AS` statement, e.g.
+    ///
+    /// ```sql
+    /// CREATE TABLE t (a, b) AS SELECT 1, 2
+    /// ```
+    fn supports_create_table_as_column_names(&self) -> bool {
+        false
+    }
+
     /// Returns true if this dialect supports `PROC` as an abbreviation for
     /// `PROCEDURE` in a `CREATE` statement.
     fn supports_create_proc_syntax(&self) -> bool {
@@ -1752,6 +1795,14 @@ pub trait Dialect: Debug + Any {
     ///
     /// <https://jakewheat.github.io/sql-overview/sql-2016-foundation-grammar.html#_7_6_table_reference>
     fn supports_table_sample_before_alias(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect supports `WAIT <seconds>` after a `FOR UPDATE`
+    /// locking clause, e.g. `SELECT * FROM t FOR UPDATE WAIT 5`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html)
+    fn supports_for_update_wait(&self) -> bool {
         false
     }
 
@@ -1913,6 +1964,14 @@ pub trait Dialect: Debug + Any {
     /// [Redshift](https://docs.aws.amazon.com/redshift/latest/dg/r_patternmatching_condition_like.html),
     /// [DuckDB](https://duckdb.org/docs/current/sql/functions/pattern_matching)
     fn supports_tilde_like_match_operator(&self) -> bool {
+        false
+    }
+
+    /// Returns true if the dialect supports the `LIKEC`, `LIKE2` and `LIKE4`
+    /// pattern-match operators, which take the same operands as `LIKE`.
+    ///
+    /// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Pattern-matching-Conditions.html)
+    fn supports_like_character_variants(&self) -> bool {
         false
     }
 
@@ -2615,7 +2674,7 @@ mod tests {
         derive_dialect!(EnhancedGenericDialect, GenericDialect,
             preserve_type_id = true,
             overrides = {
-                supports_order_by_all = true,
+                supports_bang_not_operator = true,
                 supports_nested_comments = true,
                 supports_triple_quoted_string = true,
                 ordered_bind_placeholder_style = Some(BindPlaceholderStyle::DollarNumbered),
@@ -2623,7 +2682,7 @@ mod tests {
         );
         let dialect = EnhancedGenericDialect::new();
 
-        assert!(dialect.supports_order_by_all());
+        assert!(dialect.supports_bang_not_operator());
         assert!(dialect.supports_nested_comments());
         assert!(dialect.supports_triple_quoted_string());
         assert_eq!(

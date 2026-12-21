@@ -411,6 +411,7 @@ fn parse_create_view_if_not_exists() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             ..

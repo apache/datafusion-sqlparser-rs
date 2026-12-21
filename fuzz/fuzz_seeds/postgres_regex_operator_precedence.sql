@@ -1,0 +1,1 @@
+SELECT 'abc' ~ 'a' || 'x';

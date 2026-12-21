@@ -2052,6 +2052,11 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Whether a single `ALTER TABLE ... ADD` can introduce multiple columns or constraints.
+    fn supports_alter_table_add_multiple_columns(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports `ALTER TABLE ... ADD [COLUMN] IF NOT EXISTS <col>`.
     /// Example:
     ///  ```sql

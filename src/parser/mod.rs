@@ -12626,6 +12626,57 @@ impl<'a> Parser<'a> {
         }))
     }
 
+    fn parse_alter_table_operations(&mut self) -> Result<Vec<AlterTableOperation>, ParserError> {
+        use AlterTableOperation::{AddColumn, AddConstraint, AddItems};
+
+        if !self.dialect.supports_alter_table_add_multiple_columns() {
+            return self.parse_comma_separated(Self::parse_alter_table_operation);
+        }
+
+        let mut operations = Vec::new();
+        let mut current = self.parse_alter_table_operation()?;
+        while !self.is_parse_comma_separated_end() {
+            let error = match self.try_parse(|p| p.parse_alter_table_operation()) {
+                Ok(operation) => {
+                    operations.push(current);
+                    current = operation;
+                    continue;
+                }
+                Err(ParserError::RecursionLimitExceeded) => {
+                    return Err(ParserError::RecursionLimitExceeded)
+                }
+                Err(error) => error,
+            };
+            if self
+                .peek_one_of_keywords(&[Keyword::ADD, Keyword::ALTER, Keyword::DROP, Keyword::SET])
+                .is_some()
+            {
+                return Err(error);
+            }
+            let mut items = match current {
+                AddColumn {
+                    column_keyword: false,
+                    if_not_exists: false,
+                    column_position: None,
+                    column_def,
+                } => vec![AlterTableAddItem::Column(column_def)],
+                AddConstraint {
+                    not_valid: false,
+                    constraint,
+                } => vec![AlterTableAddItem::Constraint(constraint)],
+                AddItems(items) => items,
+                _ => return Err(error),
+            };
+            items.push(match self.parse_optional_table_constraint()? {
+                Some(constraint) => AlterTableAddItem::Constraint(constraint),
+                None => AlterTableAddItem::Column(self.parse_column_def()?),
+            });
+            current = AddItems(items);
+        }
+        operations.push(current);
+        Ok(operations)
+    }
+
     /// Parse a [Statement::AlterTable]
     pub fn parse_alter_table(
         &mut self,
@@ -12643,7 +12694,7 @@ impl<'a> Parser<'a> {
                 on_cluster_loc
             );
         }
-        let operations = self.parse_comma_separated(Parser::parse_alter_table_operation)?;
+        let operations = self.parse_alter_table_operations()?;
 
         let location_loc = self.peek_token_ref().span.start;
         let mut location = None;

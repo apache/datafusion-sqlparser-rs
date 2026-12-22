@@ -19162,13 +19162,18 @@ impl<'a> Parser<'a> {
     /// Parses a the timestamp version specifier (i.e. query historical data)
     pub fn maybe_parse_table_version(&mut self) -> Result<Option<TableVersion>, ParserError> {
         if self.dialect.supports_table_versioning() {
+            // These qualifiers always take a parenthesized argument list, so a bare
+            // `at`, `before` or `changes` stays available as a table alias.
+            let qualifier_call_follows = self.peek_nth_token_ref(1).token == Token::LParen;
             if self.parse_keywords(&[Keyword::FOR, Keyword::SYSTEM_TIME, Keyword::AS, Keyword::OF])
             {
                 let expr = self.parse_expr()?;
                 return Ok(Some(TableVersion::ForSystemTimeAsOf(expr)));
-            } else if self.peek_keyword(Keyword::CHANGES) {
+            } else if qualifier_call_follows && self.peek_keyword(Keyword::CHANGES) {
                 return self.parse_table_version_changes().map(Some);
-            } else if self.peek_keyword(Keyword::AT) || self.peek_keyword(Keyword::BEFORE) {
+            } else if qualifier_call_follows
+                && (self.peek_keyword(Keyword::AT) || self.peek_keyword(Keyword::BEFORE))
+            {
                 let func_name = self.parse_object_name(true)?;
                 let func = self.parse_function(func_name)?;
                 return Ok(Some(TableVersion::Function(func)));

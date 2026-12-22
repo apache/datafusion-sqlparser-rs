@@ -381,6 +381,11 @@ impl Dialect for GenericDialect {
         true
     }
 
+    /// Accepts the version qualifiers of all dialects that support table versioning.
+    fn supports_table_versioning(&self) -> bool {
+        true
+    }
+
     fn supports_select_format(&self) -> bool {
         true
     }

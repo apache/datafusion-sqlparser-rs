@@ -1,0 +1,2 @@
+DELETE t.* FROM t;
+DELETE FROM t.* USING t;

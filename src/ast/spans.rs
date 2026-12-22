@@ -47,8 +47,8 @@ use super::{
     OrderByKind, OutputClause, Parens, Partition, PartitionBoundValue, PivotValueSource,
     ProjectionSelect, Query, RaiseStatement, RaiseStatementValue, ReferentialAction,
     RefreshMaterializedView, RenameSelectItem, ReplaceSelectElement, ReplaceSelectItem, Select,
-    SelectInto, SelectItem, SetExpr, Setting, SqlOption, Statement, Subscript, SymbolDefinition,
-    TableAlias, TableAliasColumnDef, TableConstraint, TableFactor, TableObject,
+    SelectInto, SelectItem, SetExpr, Setting, SqlOption, Statement, Subscript, SummarizeTarget,
+    SymbolDefinition, TableAlias, TableAliasColumnDef, TableConstraint, TableFactor, TableObject,
     TableOptionsClustered, TableWithJoins, Update, UpdateTableFromKind, Use, UserMappingUser,
     Values, ViewColumnDef, WhileStatement, WildcardAdditionalOptions, With, WithFill,
 };
@@ -236,6 +236,8 @@ impl Spanned for SetExpr {
             SetExpr::Update(statement) => statement.span(),
             SetExpr::Delete(statement) => statement.span(),
             SetExpr::Merge(statement) => statement.span(),
+            SetExpr::Summarize(SummarizeTarget::Table { name }) => name.span(),
+            SetExpr::Summarize(SummarizeTarget::Query(query)) => query.span(),
         }
     }
 }

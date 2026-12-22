@@ -5372,3 +5372,12 @@ fn test_index_constraint_multiple_index_options() {
         ParserError::ParserError("Expected: a data type name, found: 'lookup'".to_string())
     );
 }
+
+#[test]
+fn parse_numeric_prefix_identifier_with_long_suffix() {
+    // MySQL has no long literal, so `1L` is an identifier.
+    assert_eq!(
+        mysql().verified_expr("1L"),
+        Expr::Identifier(Ident::new("1L"))
+    );
+}

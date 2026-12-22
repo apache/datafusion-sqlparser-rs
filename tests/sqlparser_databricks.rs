@@ -800,3 +800,33 @@ fn parse_databricks_collated_data_types() {
         ))
     );
 }
+
+#[test]
+fn parse_numeric_literal_suffixes() {
+    #[cfg(not(feature = "bigdecimal"))]
+    for n in ["1Y", "10S", "1.5F", "1.5D", "1.5BD", "1e5d"] {
+        assert_eq!(databricks().verified_expr(n), Expr::value(number(n)));
+    }
+    // A `BigDecimal` can't hold the suffix.
+    #[cfg(feature = "bigdecimal")]
+    assert_eq!(
+        databricks().parse_sql_statements("SELECT 10Y").unwrap_err(),
+        ParserError::ParserError(
+            "Could not parse '10Y' as bigdecimal::BigDecimal: invalid digit found in string"
+                .to_string()
+        )
+    );
+
+    let long = Expr::value(Value::Number("1".parse().unwrap(), true));
+    assert_eq!(databricks().verified_expr("1L"), long);
+    databricks().one_statement_parses_to("SELECT 1l", "SELECT 1L");
+
+    // `L`, `S` and `Y` only follow an integer, and a suffix ends the word.
+    for word in ["1La", "1Dx", "1.5L", "1.5S", "1.5Y"] {
+        assert_eq!(
+            databricks().verified_expr(word),
+            Expr::Identifier(Ident::new(word))
+        );
+    }
+    databricks().one_statement_parses_to("SELECT 1e5L", "SELECT 1e5 AS L");
+}

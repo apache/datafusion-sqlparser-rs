@@ -1,0 +1,115 @@
+-- !query
+SELECT TRY_CAST('1.23' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('1.23' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('-4.56' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('-4.56' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('abc' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('abc' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST(NULL AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST(NULL AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('123.a' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('123.a' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('-2147483648' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('-2147483649' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('2147483647' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('2147483648' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('-9223372036854775808' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('-9223372036854775809' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('9223372036854775807' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('9223372036854775808' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('interval 3 month 1 hour' AS interval)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST('abc' AS interval)
+-- !outcome ACCEPTED
+
+-- !query
+select TRY_CAST('true' as boolean)
+-- !outcome ACCEPTED
+
+-- !query
+select TRY_CAST('false' as boolean)
+-- !outcome ACCEPTED
+
+-- !query
+select TRY_CAST('abc' as boolean)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST("2021-01-01" AS date)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST("2021-101-01" AS date)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST("2021-01-01 00:00:00" AS timestamp)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TRY_CAST("2021-101-01 00:00:00" AS timestamp)
+-- !outcome ACCEPTED

@@ -1,0 +1,291 @@
+-- !query
+SELECT round(25y, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(25y, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(25y, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(25y, -2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(25y, -3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(127y, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(-128y, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525s, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525s, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525s, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525s, -2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525s, -3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(32767s, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(-32768s, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525, -2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525, -3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(2147483647, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(-2147483647, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525L, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525L, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525L, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525L, -2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(525L, -3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(9223372036854775807L, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT round(-9223372036854775808L, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(25y, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(25y, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(25y, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(25y, -2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(25y, -3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(127y, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(-128y, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525s, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525s, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525s, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525s, -2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525s, -3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(32767s, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(-32768s, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525, -2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525, -3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(2147483647, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(-2147483647, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525L, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525L, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525L, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525L, -2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(525L, -3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(9223372036854775807L, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bround(-9223372036854775808L, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT conv('100', 2, 10)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT conv(-10, 16, -10)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT conv('9223372036854775808', 10, 16)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT conv('92233720368547758070', 10, 16)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT conv('9223372036854775807', 36, 10)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT conv('-9223372036854775807', 36, 10)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT BIN(0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT BIN(25)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT BIN(25L)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT BIN(25.5)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT POSITIVE(0Y)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT POSITIVE(25)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT POSITIVE(-25L)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT POSITIVE(25.5)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT POSITIVE("25.5")
+-- !outcome ACCEPTED
+
+-- !query
+SELECT POSITIVE("invalid")
+-- !outcome ACCEPTED
+
+-- !query
+SELECT POSITIVE(null)
+-- !outcome ACCEPTED

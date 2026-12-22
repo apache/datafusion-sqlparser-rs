@@ -1,0 +1,103 @@
+-- !query
+select null ilike 'a'
+-- !outcome ACCEPTED
+
+-- !query
+select 'a' ilike null
+-- !outcome ACCEPTED
+
+-- !query
+select null ilike null
+-- !outcome ACCEPTED
+
+-- !query
+select 'a' ilike 'a'
+-- !outcome ACCEPTED
+
+-- !query
+select 'a' ilike 'b'
+-- !outcome ACCEPTED
+
+-- !query
+select 'A' ilike 'a'
+-- !outcome ACCEPTED
+
+-- !query
+select 'a' ilike 'A'
+-- !outcome ACCEPTED
+
+-- !query
+select 'abdef' ilike 'aBdef'
+-- !outcome ACCEPTED
+
+-- !query
+select 'a_%b' ilike 'a\\__b'
+-- !outcome ACCEPTED
+
+-- !query
+select 'addb' ilike 'A_%b'
+-- !outcome ACCEPTED
+
+-- !query
+select 'abC' ilike 'a%'
+-- !outcome ACCEPTED
+
+-- !query
+select 'a\nb' ilike 'a_B'
+-- !outcome ACCEPTED
+
+-- !query
+select '' ilike ''
+-- !outcome ACCEPTED
+
+-- !query
+select 'A' ilike ''
+-- !outcome ACCEPTED
+
+-- !query
+select '' ilike 'a'
+-- !outcome ACCEPTED
+
+-- !query
+select ilike('\__', '\\\__')
+-- !outcome ACCEPTED
+
+-- !query
+select ilike('\\\__', '%\\%\%')
+-- !outcome ACCEPTED
+
+-- !query
+select 'a\u20ACA' ilike '_\u20AC_'
+-- !outcome ACCEPTED
+
+-- !query
+select 'A€a' ilike '_€_'
+-- !outcome ACCEPTED
+
+-- !query
+select 'a€AA' ilike '_\u20AC_a'
+-- !outcome ACCEPTED
+
+-- !query
+select 'a\u20ACaz' ilike '_€_Z'
+-- !outcome ACCEPTED
+
+-- !query
+select 'ЀЁЂѺΏỀ' ilike 'ѐёђѻώề'
+-- !outcome ACCEPTED
+
+-- !query
+select 'Addb' ilike 'a%#%b' escape '#'
+-- !outcome ACCEPTED
+
+-- !query
+select 'a_%b' ilike 'a%#%B' escape '#'
+-- !outcome ACCEPTED
+
+-- !query
+select 'Addb' ilike 'A%$%b' escape '$'
+-- !outcome ACCEPTED
+
+-- !query
+select 'a_%b' ilike 'a%+%B' escape '+'
+-- !outcome ACCEPTED

@@ -1,0 +1,111 @@
+-- !query
+SELECT CEIL(2.5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(3.5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(-2.5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(-3.5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(-0.35, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(-35, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(-0.1, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(3.14115, -3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(9.9, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(CAST(99 AS DECIMAL(2, 0)), -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(2.5, null)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(2.5, 'a')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CEIL(2.5, 0, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(2.5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(3.5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(-2.5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(-3.5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(-0.35, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(-35, -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(-0.1, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(3.14115, -3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(-9.9, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(CAST(-99 AS DECIMAL(2, 0)), -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(2.5, null)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(2.5, 'a')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT FLOOR(2.5, 0, 0)
+-- !outcome ACCEPTED

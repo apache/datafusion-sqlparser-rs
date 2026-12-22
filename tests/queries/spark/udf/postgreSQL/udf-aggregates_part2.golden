@@ -1,0 +1,159 @@
+-- !query
+create temporary view int4_tbl as select * from values
+  (0),
+  (123456),
+  (-123456),
+  (2147483647),
+  (-2147483647)
+  as int4_tbl(f1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW bitwise_test AS SELECT * FROM VALUES
+  (1, 1, 1, 1L),
+  (3, 3, 3, null),
+  (7, 7, 7, 3L) AS bitwise_test(b1, b2, b3, b4)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT BIT_AND(b1) AS n1, BIT_OR(b2)  AS n2 FROM bitwise_test where 1 = 0
+-- !outcome ACCEPTED
+
+-- !query
+SELECT BIT_AND(b4) AS n1, BIT_OR(b4)  AS n2 FROM bitwise_test where b4 is null
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+ BIT_AND(cast(b1 as tinyint)) AS a1,
+ BIT_AND(cast(b2 as smallint)) AS b1,
+ BIT_AND(b3) AS c1,
+ BIT_AND(b4) AS d1,
+ BIT_OR(cast(b1 as tinyint))  AS e7,
+ BIT_OR(cast(b2 as smallint))  AS f7,
+ BIT_OR(b3)  AS g7,
+ BIT_OR(b4)  AS h3
+FROM bitwise_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  (NULL AND NULL) IS NULL AS `t`,
+  (TRUE AND NULL) IS NULL AS `t`,
+  (FALSE AND NULL) IS NULL AS `t`,
+  (NULL AND TRUE) IS NULL AS `t`,
+  (NULL AND FALSE) IS NULL AS `t`,
+  (TRUE AND TRUE) AS `t`,
+  NOT (TRUE AND FALSE) AS `t`,
+  NOT (FALSE AND TRUE) AS `t`,
+  NOT (FALSE AND FALSE) AS `t`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  (NULL OR NULL) IS NULL AS `t`,
+  (TRUE OR NULL) IS NULL AS `t`,
+  (FALSE OR NULL) IS NULL AS `t`,
+  (NULL OR TRUE) IS NULL AS `t`,
+  (NULL OR FALSE) IS NULL AS `t`,
+  (TRUE OR TRUE) AS `t`,
+  (TRUE OR FALSE) AS `t`,
+  (FALSE OR TRUE) AS `t`,
+  NOT (FALSE OR FALSE) AS `t`
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW bool_test AS SELECT * FROM VALUES
+  (TRUE, null, FALSE, null),
+  (FALSE, TRUE, null, null),
+  (null, TRUE, FALSE, null) AS bool_test(b1, b2, b3, b4)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT BOOL_AND(b1) AS n1, BOOL_OR(b3) AS n2 FROM bool_test WHERE 1 = 0
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  BOOL_AND(b1)     AS f1,
+  BOOL_AND(b2)     AS t2,
+  BOOL_AND(b3)     AS f3,
+  BOOL_AND(b4)     AS n4,
+  BOOL_AND(NOT b2) AS f5,
+  BOOL_AND(NOT b3) AS t6
+FROM bool_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  EVERY(b1)     AS f1,
+  EVERY(b2)     AS t2,
+  EVERY(b3)     AS f3,
+  EVERY(b4)     AS n4,
+  EVERY(NOT b2) AS f5,
+  EVERY(NOT b3) AS t6
+FROM bool_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  BOOL_OR(b1)      AS t1,
+  BOOL_OR(b2)      AS t2,
+  BOOL_OR(b3)      AS f3,
+  BOOL_OR(b4)      AS n4,
+  BOOL_OR(NOT b2)  AS f5,
+  BOOL_OR(NOT b3)  AS t6
+FROM bool_test
+-- !outcome ACCEPTED
+
+-- !query
+select min(udf(unique1)) from tenk1
+-- !outcome ACCEPTED
+
+-- !query
+select udf(max(unique1)) from tenk1
+-- !outcome ACCEPTED
+
+-- !query
+select max(unique1) from tenk1 where udf(unique1) < 42
+-- !outcome ACCEPTED
+
+-- !query
+select max(unique1) from tenk1 where unique1 > udf(42)
+-- !outcome ACCEPTED
+
+-- !query
+select max(unique1) from tenk1 where udf(unique1) > 42000
+-- !outcome ACCEPTED
+
+-- !query
+select max(tenthous) from tenk1 where udf(thousand) = 33
+-- !outcome ACCEPTED
+
+-- !query
+select min(tenthous) from tenk1 where udf(thousand) = 33
+-- !outcome ACCEPTED
+
+-- !query
+select distinct max(udf(unique2)) from tenk1
+-- !outcome ACCEPTED
+
+-- !query
+select max(unique2) from tenk1 order by udf(1)
+-- !outcome ACCEPTED
+
+-- !query
+select max(unique2) from tenk1 order by max(udf(unique2))
+-- !outcome ACCEPTED
+
+-- !query
+select udf(max(udf(unique2))) from tenk1 order by udf(max(unique2))+1
+-- !outcome ACCEPTED
+
+-- !query
+select t1.max_unique2, udf(g) from (select max(udf(unique2)) as max_unique2 FROM tenk1) t1 LATERAL VIEW explode(array(1,2,3)) t2 AS g order by g desc
+-- !outcome ACCEPTED
+
+-- !query
+select udf(max(100)) from tenk1
+-- !outcome ACCEPTED

@@ -1,0 +1,275 @@
+-- !query
+SELECT regexp_extract('1a 2b 14m', '\\d+')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '\\d+', 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '\\d+', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '\\d+', 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '\\d+', -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '(\\d+)?', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('a b m', '(\\d+)?', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '(\\d+)([a-z]+)')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '(\\d+)([a-z]+)', 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '(\\d+)([a-z]+)', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '(\\d+)([a-z]+)', 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '(\\d+)([a-z]+)', 3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '(\\d+)([a-z]+)', -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '(\\d+)?([a-z]+)', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('a b m', '(\\d+)?([a-z]+)', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract('1a 2b 14m', '(?l)')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '\\d+')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '\\d+', 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '\\d+', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '\\d+', 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '\\d+', -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '(\\d+)?', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('a 2b 14m', '(\\d+)?', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '(\\d+)([a-z]+)')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '(\\d+)([a-z]+)', 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '(\\d+)([a-z]+)', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '(\\d+)([a-z]+)', 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '(\\d+)([a-z]+)', 3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '(\\d+)([a-z]+)', -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('1a 2b 14m', '(\\d+)?([a-z]+)', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('a 2b 14m', '(\\d+)?([a-z]+)', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_extract_all('abc', col0, 1) FROM VALUES('], [') AS t(col0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_replace('healthy, wealthy, and wise', '\\w+thy', 'something')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_replace('healthy, wealthy, and wise', '\\w+thy', 'something', -2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_replace('healthy, wealthy, and wise', '\\w+thy', 'something', 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_replace('healthy, wealthy, and wise', '\\w+thy', 'something', 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_replace('healthy, wealthy, and wise', '\\w+thy', 'something', 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_replace('healthy, wealthy, and wise', '\\w+thy', 'something', 8)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_replace('healthy, wealthy, and wise', '\\w', 'something', 26)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_replace('healthy, wealthy, and wise', '\\w', 'something', 27)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_replace('healthy, wealthy, and wise', '\\w', 'something', 30)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_replace('healthy, wealthy, and wise', '\\w', 'something', null)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_like('1a 2b 14m', '\\d+b')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_like('1a 2b 14m', '[a-z]+b')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp('1a 2b 14m', '\\d+b')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp('1a 2b 14m', '[a-z]+b')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT rlike('1a 2b 14m', '\\d+b')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT rlike('1a 2b 14m', '[a-z]+b')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_count('1a 2b 14m', '\\d+')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_count('1a 2b 14m', 'mmm')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_count('the fox', 'FOX')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_count('the fox', '(?i)FOX')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_count('passwd7 plain A1234 a1234', '(?=[^ ]*[a-z])(?=[^ ]*[0-9])[^ ]+')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_count(null, 'abc')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_count('abc', null)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_substr('1a 2b 14m', '\\d+')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_substr('1a 2b 14m', '\\d+ ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_substr('1a 2b 14m', '\\d+(a|b|m)')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_substr('1a 2b 14m', '\\d{2}(a|b|m)')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_substr('1a 2b 14m', '')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_substr('Spark', null)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_substr(null, '.*')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_instr('abc', 'b')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_instr('abc', 'x')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_instr('ABC', '(?-i)b')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_instr('1a 2b 14m', '\\d{2}(a|b|m)')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_instr('abc', null)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_instr(null, 'b')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regexp_instr('abc', col0, 1) FROM VALUES(') ?') AS t(col0)
+-- !outcome ACCEPTED

@@ -1,0 +1,77 @@
+-- !query
+create temporary view data as select * from values
+  (0, 1),
+  (0, 2),
+  (1, 3),
+  (1, NULL)
+  as data(g, i)
+-- !outcome ACCEPTED
+
+-- !query
+select g from data order by all
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by all
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by aLl
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by all asc
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by all desc
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by all nulls first
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by all nulls last
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by all asc nulls first
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by all desc nulls first
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by all asc nulls last
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by all desc nulls last
+-- !outcome ACCEPTED
+
+-- !query
+select * from data union all select * from data order by all
+-- !outcome ACCEPTED
+
+-- !query
+select * from data union select * from data order by all
+-- !outcome ACCEPTED
+
+-- !query
+select * from data order by all limit 2
+-- !outcome ACCEPTED
+
+-- !query
+select * from values("z", 1), ("y", 2), ("x", 3) AS T(col1, all) order by all
+-- !outcome ACCEPTED
+
+-- !query
+select name, dept, rank() over (partition by dept order by all) as rank
+from values('Lisa', 'Sales', 10000, 35) as T(name, dept, salary, age)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT all, (SELECT col2 FROM VALUES (2, 2) ORDER BY ALL) FROM VALUES (1) AS t1 (all)
+-- !outcome ACCEPTED

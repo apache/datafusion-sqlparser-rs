@@ -1,0 +1,189 @@
+-- !query
+DROP TABLE IF EXISTS t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS hll_binary_test
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS hll_string_test
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t1 USING JSON AS VALUES (0), (1), (2), (2), (2), (3), (4) as tab(col)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE hll_binary_test (bytes BINARY) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE hll_string_test (s STRING) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO hll_binary_test VALUES (X''), (CAST('  ' AS BINARY)), (X'e280'), (X'c1'), (X'c120')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO hll_string_test VALUES (''), ('  '), (CAST(X'C1' AS STRING)), (CAST(X'80' AS STRING)), ('\uFFFD'), ('Å'), ('å'), ('a\u030A'), ('Å '), ('å  '), ('a\u030A   ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(col)) AS result FROM t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(bytes)) FROM hll_binary_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(s)) utf8_b FROM hll_string_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(s COLLATE UTF8_LCASE)) utf8_lc FROM hll_string_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(s COLLATE UNICODE)) unicode FROM hll_string_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(s COLLATE UNICODE_CI)) unicode_ci FROM hll_string_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(s COLLATE UTF8_BINARY_RTRIM)) utf8_b_rt FROM hll_string_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(s COLLATE UTF8_LCASE_RTRIM)) utf8_lc_rt FROM hll_string_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(s COLLATE UNICODE_RTRIM)) unicode_rt FROM hll_string_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(s COLLATE UNICODE_CI_RTRIM)) unicode_ci_rt FROM hll_string_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(col, 12))
+FROM VALUES (50), (60), (60), (60), (75), (100) tab(col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_sketch_agg(col))
+FROM VALUES ('abc'), ('def'), ('abc'), ('ghi'), ('abc') tab(col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(
+  hll_union(
+    hll_sketch_agg(col1),
+    hll_sketch_agg(col2)))
+  FROM VALUES
+    (1, 4),
+    (1, 4),
+    (2, 5),
+    (2, 5),
+    (3, 6) AS tab(col1, col2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(hll_union_agg(sketch, true))
+    FROM (SELECT hll_sketch_agg(col) as sketch
+            FROM VALUES (1) AS tab(col)
+          UNION ALL
+          SELECT hll_sketch_agg(col, 20) as sketch
+            FROM VALUES (1) AS tab(col))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_agg(col)
+FROM VALUES (ARRAY(1, 2)), (ARRAY(3, 4)) tab(col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_agg(col, 2)
+FROM VALUES (50), (60), (60) tab(col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_agg(col, 40)
+FROM VALUES (50), (60), (60) tab(col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_agg(col, CAST(NULL AS INT)) AS k_is_null
+FROM VALUES (15), (16), (17) tab(col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_agg(col, CAST(col AS INT)) AS k_non_constant
+FROM VALUES (15), (16), (17) tab(col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_agg(col, '15')
+FROM VALUES (50), (60), (60) tab(col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_union(
+    hll_sketch_agg(col1, 12),
+    hll_sketch_agg(col2, 13))
+  FROM VALUES
+    (1, 4),
+    (1, 4),
+    (2, 5),
+    (2, 5),
+    (3, 6) AS tab(col1, col2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_union_agg(sketch, false)
+FROM (SELECT hll_sketch_agg(col, 12) as sketch
+        FROM VALUES (1) AS tab(col)
+      UNION ALL
+      SELECT hll_sketch_agg(col, 20) as sketch
+        FROM VALUES (1) AS tab(col))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_union(1, 2)
+  FROM VALUES
+    (1, 4),
+    (1, 4),
+    (2, 5),
+    (2, 5),
+    (3, 6) AS tab(col1, col2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_sketch_estimate(CAST ('abc' AS BINARY))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_union(CAST ('abc' AS BINARY), CAST ('def' AS BINARY))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT hll_union_agg(buffer, false)
+FROM (SELECT CAST('abc' AS BINARY) AS buffer)
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS hll_binary_test
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS hll_string_test
+-- !outcome ACCEPTED

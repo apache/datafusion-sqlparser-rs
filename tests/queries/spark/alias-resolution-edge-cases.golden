@@ -1,0 +1,39 @@
+-- !query
+CREATE TABLE t1(col1 INT, col2 STRING)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t2(col1 STRUCT<a: STRING>, a STRING)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT LEN(LOWER('X')) AS a, 1 AS b, b AS c GROUP BY LOWER('X') ORDER BY LOWER('X')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT LEN(LOWER('X')) AS a, 1 AS b, b AS c GROUP BY LOWER('X') HAVING LOWER('X') = 'x'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col1.field, field FROM VALUES(named_struct('field', 1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col1.field, field FROM VALUES(map('field', 1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT COUNT(col1) as alias, SUM(col1) + alias FROM t1 GROUP BY ALL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT COUNT(col1) as alias, SUM(col1) + alias, SUM(col1) + col1 FROM t1 GROUP BY ALL
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t2
+-- !outcome ACCEPTED

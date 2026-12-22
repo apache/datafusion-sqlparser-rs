@@ -168,17 +168,38 @@ impl fmt::Display for TriggerExecBodyType {
 pub struct TriggerExecBody {
     /// Whether the body is a `FUNCTION` or `PROCEDURE` invocation.
     pub exec_type: TriggerExecBodyType,
-    /// Description of the function/procedure to execute.
-    pub func_desc: FunctionDesc,
+    /// The function/procedure to execute.
+    pub name: ObjectName,
+    /// Arguments passed to the function/procedure, `None` if written without parentheses.
+    pub args: Option<Vec<TriggerExecArg>>,
 }
 
 impl fmt::Display for TriggerExecBody {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(
-            f,
-            "{exec_type} {func_desc}",
-            exec_type = self.exec_type,
-            func_desc = self.func_desc
-        )
+        write!(f, "{} {}", self.exec_type, self.name)?;
+        if let Some(args) = &self.args {
+            write!(f, "({})", display_comma_separated(args))?;
+        }
+        Ok(())
+    }
+}
+
+/// An argument of a [`TriggerExecBody`], which PostgreSQL passes to the function as a string.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum TriggerExecArg {
+    /// A string or numeric literal, e.g. `'api_key'`
+    Value(ValueWithSpan),
+    /// A bare name, e.g. `api_key`
+    Ident(Ident),
+}
+
+impl fmt::Display for TriggerExecArg {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            TriggerExecArg::Value(value) => write!(f, "{value}"),
+            TriggerExecArg::Ident(ident) => write!(f, "{ident}"),
+        }
     }
 }

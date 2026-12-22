@@ -127,8 +127,8 @@ pub use self::query::{
 };
 
 pub use self::trigger::{
-    TriggerEvent, TriggerExecBody, TriggerExecBodyType, TriggerObject, TriggerPeriod,
-    TriggerReferencing, TriggerReferencingType,
+    TriggerEvent, TriggerExecArg, TriggerExecBody, TriggerExecBodyType, TriggerObject,
+    TriggerPeriod, TriggerReferencing, TriggerReferencingType,
 };
 
 pub use self::value::{

@@ -22,6 +22,7 @@ use sqlparser::dialect::{
     AnsiDialect, BigQueryDialect, ClickHouseDialect, DatabricksDialect, Dialect, DuckDbDialect,
     GenericDialect, HiveDialect, MsSqlDialect, MySqlDialect, OracleDialect, PostgreSqlDialect,
     RedshiftSqlDialect, SQLiteDialect, SnowflakeDialect, SparkSqlDialect, TeradataDialect,
+    TrinoDialect,
 };
 use sqlparser::parser::Parser;
 use sqlparser::tokenizer::Tokenizer;
@@ -89,7 +90,7 @@ fn measure(dialect: &dyn Dialect, sql: &str) -> Option<Costs> {
 }
 
 fuzz_target!(|sql: &str| {
-    let dialects: [(&str, &dyn Dialect); 16] = [
+    let dialects: [(&str, &dyn Dialect); 17] = [
         ("ansi", &AnsiDialect {}),
         ("bigquery", &BigQueryDialect {}),
         ("clickhouse", &ClickHouseDialect {}),
@@ -106,6 +107,7 @@ fuzz_target!(|sql: &str| {
         ("snowflake", &SnowflakeDialect {}),
         ("spark", &SparkSqlDialect {}),
         ("teradata", &TeradataDialect {}),
+        ("trino", &TrinoDialect {}),
     ];
     for (name, dialect) in dialects {
         let Some(costs) = measure(dialect, sql) else {

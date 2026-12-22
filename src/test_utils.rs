@@ -293,6 +293,7 @@ pub fn all_dialects() -> TestedDialects {
         Box::new(ClickHouseDialect {}),
         Box::new(OracleDialect {}),
         Box::new(TeradataDialect {}),
+        Box::new(TrinoDialect {}),
     ])
 }
 

@@ -1,0 +1,1 @@
+SELECT * FROM t MATCH_RECOGNIZE(PATTERN (a b) SUBSET u = (a, b) DEFINE a AS x > 0)

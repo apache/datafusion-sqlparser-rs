@@ -5372,3 +5372,35 @@ fn test_index_constraint_multiple_index_options() {
         ParserError::ParserError("Expected: a data type name, found: 'lookup'".to_string())
     );
 }
+
+#[test]
+fn parse_binary_chain_syntax_error_is_not_exponential() {
+    let minus_chain = format!("SELECT BINARY{}--FIELDS IN", "-BINARY".repeat(20));
+    assert_eq!(
+        mysql().parse_sql_statements(&minus_chain).unwrap_err(),
+        ParserError::ParserError("Expected: (, found: EOF".to_string())
+    );
+
+    let deep_minus_chain = format!("SELECT BINARY{}--FIELDS IN", "-BINARY".repeat(30));
+    assert_eq!(
+        sqlparser::parser::Parser::new(&MySqlDialect {})
+            .with_recursion_limit(100)
+            .try_with_sql(&deep_minus_chain)
+            .unwrap()
+            .parse_statements()
+            .unwrap_err(),
+        ParserError::ParserError("Expected: (, found: EOF".to_string())
+    );
+
+    let plus_chain = format!("SELECT BINARY{}+", "+BINARY".repeat(20));
+    assert_eq!(
+        mysql().parse_sql_statements(&plus_chain).unwrap_err(),
+        ParserError::ParserError("Expected: an expression, found: EOF".to_string())
+    );
+
+    mysql().one_statement_parses_to(
+        "SELECT BINARY-BINARY-1",
+        "SELECT CAST(-CAST(-1 AS BINARY) AS BINARY)",
+    );
+    mysql().verified_stmt("SELECT BINARY * 2 FROM t");
+}

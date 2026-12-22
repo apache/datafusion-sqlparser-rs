@@ -7377,10 +7377,8 @@ fn parse_create_simple_before_insert_trigger() {
         condition: None,
         exec_body: Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            func_desc: FunctionDesc {
-                name: ObjectName::from(vec![Ident::new("check_account_insert")]),
-                args: None,
-            },
+            name: ObjectName::from(vec![Ident::new("check_account_insert")]),
+            args: None,
         }),
         statements_as: false,
         statements: None,
@@ -7416,10 +7414,8 @@ fn parse_create_after_update_trigger_with_condition() {
         }))),
         exec_body: Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            func_desc: FunctionDesc {
-                name: ObjectName::from(vec![Ident::new("check_account_update")]),
-                args: None,
-            },
+            name: ObjectName::from(vec![Ident::new("check_account_update")]),
+            args: None,
         }),
         statements_as: false,
         statements: None,
@@ -7448,10 +7444,8 @@ fn parse_create_instead_of_delete_trigger() {
         condition: None,
         exec_body: Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            func_desc: FunctionDesc {
-                name: ObjectName::from(vec![Ident::new("check_account_deletes")]),
-                args: None,
-            },
+            name: ObjectName::from(vec![Ident::new("check_account_deletes")]),
+            args: None,
         }),
         statements_as: false,
         statements: None,
@@ -7484,10 +7478,8 @@ fn parse_create_trigger_with_multiple_events_and_deferrable() {
         condition: None,
         exec_body: Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            func_desc: FunctionDesc {
-                name: ObjectName::from(vec![Ident::new("check_account_changes")]),
-                args: None,
-            },
+            name: ObjectName::from(vec![Ident::new("check_account_changes")]),
+            args: None,
         }),
         statements_as: false,
         statements: None,
@@ -7531,10 +7523,8 @@ fn parse_create_trigger_with_referencing() {
         condition: None,
         exec_body: Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            func_desc: FunctionDesc {
-                name: ObjectName::from(vec![Ident::new("check_account_referencing")]),
-                args: None,
-            },
+            name: ObjectName::from(vec![Ident::new("check_account_referencing")]),
+            args: None,
         }),
         statements_as: false,
         statements: None,
@@ -7853,10 +7843,8 @@ fn parse_trigger_related_functions() {
             condition: None,
             exec_body: Some(TriggerExecBody {
                 exec_type: TriggerExecBodyType::Function,
-                func_desc: FunctionDesc {
-                    name: ObjectName::from(vec![Ident::new("emp_stamp")]),
-                    args: Some(vec![]),
-                }
+                name: ObjectName::from(vec![Ident::new("emp_stamp")]),
+                args: Some(vec![]),
             }),
             statements_as: false,
             statements: None,
@@ -15337,6 +15325,55 @@ fn parse_alter_database_options() {
             dialects.parse_sql_statements(sql).unwrap_err(),
             ParserError::ParserError(error.to_string()),
             "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_create_trigger_exec_args() {
+    let prefix = "CREATE TRIGGER t AFTER INSERT ON x FOR EACH ROW EXECUTE";
+
+    let Statement::CreateTrigger(CreateTrigger { exec_body, .. }) =
+        pg_and_generic().verified_stmt(&format!("{prefix} FUNCTION audit_row('api_key', 1, abc)"))
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        exec_body,
+        Some(TriggerExecBody {
+            exec_type: TriggerExecBodyType::Function,
+            name: ObjectName::from(vec![Ident::new("audit_row")]),
+            args: Some(vec![
+                TriggerExecArg::Value(Value::SingleQuotedString("api_key".into()).into()),
+                TriggerExecArg::Value(number("1").into()),
+                TriggerExecArg::Ident(Ident::new("abc")),
+            ]),
+        })
+    );
+
+    for args in [
+        "PROCEDURE audit_row('api_key')",
+        "FUNCTION s.audit_row()",
+        r#"FUNCTION f(2.5, "Quoted Id", select, null, true)"#,
+        r"FUNCTION f(E'a\\b', U&'a', $$d$$, $x$y$x$)",
+    ] {
+        pg_and_generic().verified_stmt(&format!("{prefix} {args}"));
+    }
+
+    for (args, error) in [
+        ("(-1)", "Expected: identifier, found: -"),
+        ("(B'101')", "Expected: identifier, found: B'101'"),
+        ("(1 + 1)", "Expected: ), found: +"),
+        ("(a.b)", "Expected: ), found: ."),
+        ("(x int)", "Expected: ), found: int"),
+        ("('a'", "Expected: ), found: EOF"),
+    ] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(&format!("{prefix} FUNCTION f{args}"))
+                .unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{args}"
         );
     }
 }

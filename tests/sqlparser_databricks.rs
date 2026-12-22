@@ -800,3 +800,42 @@ fn parse_databricks_collated_data_types() {
         ))
     );
 }
+
+#[test]
+fn parse_set_query_tags() {
+    databricks_and_generic().verified_stmt("SET QUERY_TAGS['team'] = 'marketing'");
+    databricks_and_generic().verified_stmt("SET QUERY_TAGS['experiment'] = NULL");
+    databricks_and_generic().verified_stmt("SET QUERY_TAGS");
+
+    let tag = |s: &str| Value::SingleQuotedString(s.to_string()).with_empty_span();
+    assert_eq!(
+        databricks().verified_stmt(
+            "SET QUERY_TAGS['team'] = 'engineering', QUERY_TAGS['cost_center'] = UNSET"
+        ),
+        Statement::Set(Set::SetQueryTags {
+            assignments: vec![
+                QueryTagAssignment {
+                    key: tag("team"),
+                    value: QueryTagValue::Value(tag("engineering")),
+                },
+                QueryTagAssignment {
+                    key: tag("cost_center"),
+                    value: QueryTagValue::Unset,
+                },
+            ],
+        })
+    );
+
+    // `SET QUERY_TAGS` takes neither a scope modifier nor a `HIVEVAR:` prefix.
+    for sql in [
+        "SET SESSION QUERY_TAGS['team'] = 'marketing'",
+        "SET HIVEVAR:QUERY_TAGS['team'] = 'marketing'",
+    ] {
+        assert_eq!(
+            databricks().parse_sql_statements(sql),
+            Err(ParserError::ParserError(
+                "Expected: equals sign or TO, found: [".to_string()
+            ))
+        );
+    }
+}

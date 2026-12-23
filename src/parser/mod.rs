@@ -14797,9 +14797,12 @@ impl<'a> Parser<'a> {
                     Ok(DataType::TsQuery)
                 }
                 _ => {
+                    let negative_scale = w.keyword == Keyword::NUMBER
+                        && self.dialect.supports_negative_number_scale();
                     self.prev_token();
                     let type_name = self.parse_object_name(false)?;
-                    if let Some(modifiers) = self.parse_optional_type_modifiers()? {
+                    let negative_scale = negative_scale && type_name.0.len() == 1;
+                    if let Some(modifiers) = self.parse_type_modifiers(negative_scale)? {
                         Ok(DataType::Custom(type_name, modifiers))
                     } else {
                         Ok(DataType::Custom(type_name, vec![]))
@@ -15974,6 +15977,13 @@ impl<'a> Parser<'a> {
     pub fn parse_optional_type_modifiers(
         &mut self,
     ) -> Result<Option<Vec<TypeModifier>>, ParserError> {
+        self.parse_type_modifiers(false)
+    }
+
+    fn parse_type_modifiers(
+        &mut self,
+        negative_scale: bool,
+    ) -> Result<Option<Vec<TypeModifier>>, ParserError> {
         if self.consume_token(&Token::LParen) {
             let mut modifiers = Vec::new();
             loop {
@@ -15983,11 +15993,21 @@ impl<'a> Parser<'a> {
                         modifiers.push(TypeModifier::Identifier(w.to_ident(next_token.span)))
                     }
                     Token::Number(n, long) => modifiers.push(TypeModifier::Number(n, long)),
+                    Token::Minus
+                        if negative_scale
+                            && matches!(modifiers.as_slice(), [TypeModifier::Number(_, false)]) =>
+                    {
+                        let token = self.next_token();
+                        match token.token {
+                            Token::Number(scale, false) if scale.parse::<u64>().is_ok() => {
+                                modifiers.push(TypeModifier::Number(format!("-{scale}"), false));
+                            }
+                            _ => return self.expected("an integer scale", token),
+                        }
+                    }
                     Token::SingleQuotedString(s) => modifiers.push(TypeModifier::String(s)),
 
-                    Token::Comma => {
-                        continue;
-                    }
+                    Token::Comma => {}
                     Token::RParen => {
                         break;
                     }

@@ -2094,6 +2094,11 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Whether `NUMBER(precision, scale)` accepts a negative scale.
+    fn supports_negative_number_scale(&self) -> bool {
+        false
+    }
+
     /// Returns true if this dialect allows an optional `SIGNED` suffix after integer data types.
     ///
     /// Example:

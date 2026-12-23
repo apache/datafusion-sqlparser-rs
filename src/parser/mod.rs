@@ -14694,13 +14694,12 @@ impl<'a> Parser<'a> {
                     Ok(DataType::TsQuery)
                 }
                 _ => {
+                    let negative_scale = w.keyword == Keyword::NUMBER
+                        && self.dialect.supports_negative_number_scale();
                     self.prev_token();
                     let type_name = self.parse_object_name(false)?;
-                    let supports_negative_scale = self.dialect.supports_negative_number_scale()
-                        && matches!(type_name.0.as_slice(), [part] if part.as_ident().is_some_and(
-                            |ident| ident.quote_style.is_none() && ident.value.eq_ignore_ascii_case("NUMBER")
-                        ));
-                    if let Some(modifiers) = self.parse_type_modifiers(supports_negative_scale)? {
+                    let negative_scale = negative_scale && type_name.0.len() == 1;
+                    if let Some(modifiers) = self.parse_type_modifiers(negative_scale)? {
                         Ok(DataType::Custom(type_name, modifiers))
                     } else {
                         Ok(DataType::Custom(type_name, vec![]))
@@ -15880,7 +15879,7 @@ impl<'a> Parser<'a> {
 
     fn parse_type_modifiers(
         &mut self,
-        mut supports_negative_scale: bool,
+        negative_scale: bool,
     ) -> Result<Option<Vec<TypeModifier>>, ParserError> {
         if self.consume_token(&Token::LParen) {
             let mut modifiers = Vec::new();
@@ -15890,24 +15889,17 @@ impl<'a> Parser<'a> {
                     Token::Word(w) => {
                         modifiers.push(TypeModifier::Identifier(w.to_ident(next_token.span)))
                     }
-                    Token::Number(n, long) => {
-                        let is_precision = supports_negative_scale
-                            && !long
-                            && n.bytes().all(|digit| digit.is_ascii_digit());
-                        modifiers.push(TypeModifier::Number(n, long));
-                        if is_precision && self.consume_tokens(&[Token::Comma, Token::Minus]) {
-                            let token = self.next_token();
-                            let scale = match token.token {
-                                Token::Number(scale, false)
-                                    if scale.bytes().all(|digit| digit.is_ascii_digit()) =>
-                                {
-                                    scale
-                                }
-                                _ => return self.expected("an integer scale", token),
-                            };
-                            modifiers.push(TypeModifier::Number(format!("-{scale}"), false));
-                            self.expect_token(&Token::RParen)?;
-                            break;
+                    Token::Number(n, long) => modifiers.push(TypeModifier::Number(n, long)),
+                    Token::Minus
+                        if negative_scale
+                            && matches!(modifiers.as_slice(), [TypeModifier::Number(_, false)]) =>
+                    {
+                        let token = self.next_token();
+                        match token.token {
+                            Token::Number(scale, false) if scale.parse::<u64>().is_ok() => {
+                                modifiers.push(TypeModifier::Number(format!("-{scale}"), false));
+                            }
+                            _ => return self.expected("an integer scale", token),
                         }
                     }
                     Token::SingleQuotedString(s) => modifiers.push(TypeModifier::String(s)),
@@ -15918,7 +15910,6 @@ impl<'a> Parser<'a> {
                     }
                     _ => self.expected("type modifiers", next_token)?,
                 }
-                supports_negative_scale = false;
             }
 
             Ok(Some(modifiers))

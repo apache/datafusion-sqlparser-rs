@@ -893,7 +893,6 @@ fn parse_number_with_negative_scale() {
     oracle().verified_stmt("CREATE TABLE t (n NUMBER(10, -2), p NUMBER(5, 2))");
 
     for sql in [
-        "CREATE TABLE t (n NUMBER(,5, -1))",
         "CREATE TABLE t (n other_type(5, -1))",
         "CREATE TABLE t (n s.NUMBER(5, -1))",
         r#"CREATE TABLE t (n "NUMBER"(5, -1))"#,

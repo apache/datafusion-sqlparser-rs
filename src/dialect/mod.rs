@@ -2764,7 +2764,7 @@ mod tests {
         /// Wrapper for a dialect. In a real-world example, this wrapper
         /// would tweak the behavior of the dialect. For the test case,
         /// it wraps all methods unaltered.
-        #[derive(Debug)]
+        #[derive(waistline::Debug)]
         struct WrappedDialect(MySqlDialect);
 
         impl Dialect for WrappedDialect {

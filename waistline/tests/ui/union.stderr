@@ -1,0 +1,29 @@
+error: `waistline::Clone` cannot be derived for the union `Bits`
+  --> tests/ui/union.rs:25:7
+   |
+25 | union Bits {
+   |       ^^^^
+
+error: `waistline::PartialEq` cannot be derived for the union `Bits`
+  --> tests/ui/union.rs:25:7
+   |
+25 | union Bits {
+   |       ^^^^
+
+error: `waistline::PartialOrd` cannot be derived for the union `Bits`
+  --> tests/ui/union.rs:25:7
+   |
+25 | union Bits {
+   |       ^^^^
+
+error: `waistline::Ord` cannot be derived for the union `Bits`
+  --> tests/ui/union.rs:25:7
+   |
+25 | union Bits {
+   |       ^^^^
+
+error: `waistline::Debug` cannot be derived for the union `Bits`
+  --> tests/ui/union.rs:25:7
+   |
+25 | union Bits {
+   |       ^^^^

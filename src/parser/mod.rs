@@ -53,7 +53,7 @@ use crate::tokenizer::*;
 use sqlparser::parser::ParserState::ColumnDefinition;
 
 /// Errors produced by the SQL parser.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(waistline::Debug, waistline::Clone, waistline::PartialEq, Eq)]
 pub enum ParserError {
     /// Error originating from the tokenizer with a message.
     TokenizerError(String),
@@ -231,7 +231,7 @@ impl From<bool> for MatchedTrailingBracket {
 }
 
 /// Options that control how the [`Parser`] parses SQL text
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(waistline::Debug, waistline::Clone, waistline::PartialEq, Eq)]
 pub struct ParserOptions {
     /// Allow trailing commas in lists (e.g. `a, b,`).
     pub trailing_commas: bool,

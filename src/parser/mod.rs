@@ -10809,6 +10809,13 @@ impl<'a> Parser<'a> {
             Ok(Some(ColumnOption::OnConflict(keyword)))
         } else if self.parse_keyword(Keyword::INVISIBLE) {
             Ok(Some(ColumnOption::Invisible))
+        } else if self.dialect.supports_column_storage() && self.parse_keyword(Keyword::STORAGE) {
+            let storage = if self.parse_keyword(Keyword::DEFAULT) {
+                None
+            } else {
+                Some(self.parse_user_defined_type_storage()?)
+            };
+            Ok(Some(ColumnOption::Storage(storage)))
         } else {
             Ok(None)
         }

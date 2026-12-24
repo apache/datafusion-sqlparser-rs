@@ -15340,3 +15340,53 @@ fn parse_alter_database_options() {
         );
     }
 }
+
+#[test]
+fn parse_create_table_column_storage() {
+    for (input, output, storage) in [
+        ("PLAIN", "plain", Some(UserDefinedTypeStorage::Plain)),
+        (
+            "EXTERNAL",
+            "external",
+            Some(UserDefinedTypeStorage::External),
+        ),
+        (
+            "EXTENDED",
+            "extended",
+            Some(UserDefinedTypeStorage::Extended),
+        ),
+        ("MAIN", "main", Some(UserDefinedTypeStorage::Main)),
+        ("DEFAULT", "DEFAULT", None),
+    ] {
+        let statement = pg_and_generic().one_statement_parses_to(
+            &format!("CREATE TABLE t (a TEXT STORAGE {input})"),
+            &format!("CREATE TABLE t (a TEXT STORAGE {output})"),
+        );
+        let Statement::CreateTable(CreateTable { columns, .. }) = statement else {
+            panic!("expected CREATE TABLE, got {statement:?}")
+        };
+        assert_eq!(columns[0].options[0].option, ColumnOption::Storage(storage));
+    }
+
+    pg_and_generic().verified_stmt("CREATE TABLE t (a TEXT STORAGE external NOT NULL)");
+    pg_and_generic().verified_stmt("ALTER TABLE t ADD COLUMN a TEXT STORAGE main");
+
+    assert_eq!(
+        TestedDialects::new(vec![Box::new(MySqlDialect {})])
+            .parse_sql_statements("CREATE TABLE t (a TEXT STORAGE EXTERNAL)"),
+        Err(ParserError::ParserError(
+            "Expected: ',' or ')' after column definition, found: STORAGE".to_string()
+        ))
+    );
+    for (sql, found) in [
+        ("CREATE TABLE t (a TEXT STORAGE)", ")"),
+        ("CREATE TABLE t (a TEXT STORAGE FAST)", "FAST"),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql),
+            Err(ParserError::ParserError(format!(
+                "Expected: storage value (plain, external, extended, or main), found: {found}"
+            )))
+        );
+    }
+}

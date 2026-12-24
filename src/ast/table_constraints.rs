@@ -20,7 +20,7 @@
 use crate::ast::{
     display_comma_separated, display_separated, ConstraintCharacteristics,
     ConstraintReferenceMatchKind, Expr, Ident, IndexColumn, IndexOption, IndexType,
-    KeyOrIndexDisplay, NullsDistinctOption, ObjectName, ReferentialAction,
+    KeyOrIndexDisplay, NullsDistinctOption, ObjectName, ReferentialAction, SqlOption,
 };
 use crate::keywords::Keyword;
 use crate::tokenizer::Span;
@@ -193,6 +193,29 @@ impl fmt::Display for TableConstraint {
             TableConstraint::NotNull(constraint) => constraint.fmt(f),
         }
     }
+}
+
+/// Display the PostgreSQL `index_parameters` shared by `UNIQUE` and
+/// `PRIMARY KEY` constraints: `[ INCLUDE (...) ] [ WITH (...) ]
+/// [ USING INDEX TABLESPACE tablespace_name ]`.
+///
+/// <https://www.postgresql.org/docs/current/sql-createtable.html>
+pub(crate) fn display_index_parameters(
+    f: &mut fmt::Formatter,
+    include: &[Ident],
+    storage_parameters: &[SqlOption],
+    tablespace: &Option<Ident>,
+) -> fmt::Result {
+    if !include.is_empty() {
+        write!(f, " INCLUDE ({})", display_comma_separated(include))?;
+    }
+    if !storage_parameters.is_empty() {
+        write!(f, " WITH ({})", display_comma_separated(storage_parameters))?;
+    }
+    if let Some(tablespace) = tablespace {
+        write!(f, " USING INDEX TABLESPACE {tablespace}")?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
@@ -520,6 +543,12 @@ pub struct PrimaryKeyConstraint {
     pub columns: Vec<IndexColumn>,
     /// INCLUDE clause: <https://www.postgresql.org/docs/current/sql-createtable.html>
     pub include: Vec<Ident>,
+    /// PostgreSQL storage parameters from `WITH (storage_parameter [= value] [, ...])`.
+    /// <https://www.postgresql.org/docs/current/sql-createtable.html>
+    pub storage_parameters: Vec<SqlOption>,
+    /// PostgreSQL tablespace from `USING INDEX TABLESPACE tablespace_name`.
+    /// <https://www.postgresql.org/docs/current/sql-createtable.html>
+    pub tablespace: Option<Ident>,
     /// Optional index options such as `USING`.
     pub index_options: Vec<IndexOption>,
     /// Optional characteristics like `DEFERRABLE`.
@@ -541,9 +570,7 @@ impl fmt::Display for PrimaryKeyConstraint {
             display_comma_separated(&self.columns),
         )?;
 
-        if !self.include.is_empty() {
-            write!(f, " INCLUDE ({})", display_comma_separated(&self.include))?;
-        }
+        display_index_parameters(f, &self.include, &self.storage_parameters, &self.tablespace)?;
 
         if !self.index_options.is_empty() {
             write!(f, " {}", display_separated(&self.index_options, " "))?;
@@ -570,6 +597,8 @@ impl crate::ast::Spanned for PrimaryKeyConstraint {
                 .chain(self.index_name.iter().map(|i| i.span))
                 .chain(self.columns.iter().map(|i| i.span()))
                 .chain(self.include.iter().map(|i| i.span))
+                .chain(self.storage_parameters.iter().map(|o| o.span()))
+                .chain(self.tablespace.iter().map(|i| i.span))
                 .chain(self.characteristics.iter().map(|i| i.span())),
         )
     }
@@ -596,6 +625,12 @@ pub struct UniqueConstraint {
     pub columns: Vec<IndexColumn>,
     /// INCLUDE clause: <https://www.postgresql.org/docs/current/sql-createtable.html>
     pub include: Vec<Ident>,
+    /// PostgreSQL storage parameters from `WITH (storage_parameter [= value] [, ...])`.
+    /// <https://www.postgresql.org/docs/current/sql-createtable.html>
+    pub storage_parameters: Vec<SqlOption>,
+    /// PostgreSQL tablespace from `USING INDEX TABLESPACE tablespace_name`.
+    /// <https://www.postgresql.org/docs/current/sql-createtable.html>
+    pub tablespace: Option<Ident>,
     /// Optional index options such as `USING`.
     pub index_options: Vec<IndexOption>,
     /// Optional characteristics like `DEFERRABLE`.
@@ -621,9 +656,7 @@ impl fmt::Display for UniqueConstraint {
             display_comma_separated(&self.columns),
         )?;
 
-        if !self.include.is_empty() {
-            write!(f, " INCLUDE ({})", display_comma_separated(&self.include))?;
-        }
+        display_index_parameters(f, &self.include, &self.storage_parameters, &self.tablespace)?;
 
         if !self.index_options.is_empty() {
             write!(f, " {}", display_separated(&self.index_options, " "))?;
@@ -650,6 +683,8 @@ impl crate::ast::Spanned for UniqueConstraint {
                 .chain(self.index_name.iter().map(|i| i.span))
                 .chain(self.columns.iter().map(|i| i.span()))
                 .chain(self.include.iter().map(|i| i.span))
+                .chain(self.storage_parameters.iter().map(|o| o.span()))
+                .chain(self.tablespace.iter().map(|i| i.span))
                 .chain(self.characteristics.iter().map(|i| i.span())),
         )
     }

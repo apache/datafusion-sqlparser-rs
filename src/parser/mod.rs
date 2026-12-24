@@ -4277,6 +4277,8 @@ impl<'a> Parser<'a> {
         } else if let Token::Word(w) = &tok.token {
             match w.keyword {
                 Keyword::IS => {
+                    let supports_floating_point_predicate =
+                        self.dialect.supports_is_floating_point_predicate();
                     if self.parse_keywords(&[Keyword::DISTINCT, Keyword::FROM]) {
                         // The right operand binds no more loosely than `IS`
                         // itself, so that e.g. `a IS DISTINCT FROM b AND c`
@@ -4347,6 +4349,21 @@ impl<'a> Parser<'a> {
                         Ok(Expr::IsUnknown(Box::new(expr)))
                     } else if self.parse_keywords(&[Keyword::NOT, Keyword::UNKNOWN]) {
                         Ok(Expr::IsNotUnknown(Box::new(expr)))
+                    } else if supports_floating_point_predicate && self.parse_keyword(Keyword::NAN)
+                    {
+                        Ok(Expr::IsNan(Box::new(expr)))
+                    } else if supports_floating_point_predicate
+                        && self.parse_keywords(&[Keyword::NOT, Keyword::NAN])
+                    {
+                        Ok(Expr::IsNotNan(Box::new(expr)))
+                    } else if supports_floating_point_predicate
+                        && self.parse_keyword(Keyword::INFINITE)
+                    {
+                        Ok(Expr::IsInfinite(Box::new(expr)))
+                    } else if supports_floating_point_predicate
+                        && self.parse_keywords(&[Keyword::NOT, Keyword::INFINITE])
+                    {
+                        Ok(Expr::IsNotInfinite(Box::new(expr)))
                     } else if self.parse_keyword(Keyword::JSON) {
                         self.parse_is_json_predicate(expr, false)
                     } else if self.parse_keywords(&[Keyword::NOT, Keyword::JSON]) {

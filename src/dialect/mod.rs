@@ -2088,6 +2088,11 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Whether the dialect supports `IS [NOT] NAN` and `IS [NOT] INFINITE`.
+    fn supports_is_floating_point_predicate(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports the `x ISNULL`
     /// operator expression.
     fn supports_isnull_operator(&self) -> bool {

@@ -15340,3 +15340,59 @@ fn parse_alter_database_options() {
         );
     }
 }
+
+#[test]
+fn parse_identity_sequence_name() {
+    let alter_sql = "ALTER TABLE public.t ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (SEQUENCE NAME public.t_id_seq START WITH 1 INCREMENT BY 1)";
+    let alter_canonical = "ALTER TABLE public.t ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY ( SEQUENCE NAME public.t_id_seq START WITH 1 INCREMENT BY 1 )";
+    let alter_stmt = pg().one_statement_parses_to(alter_sql, alter_canonical);
+    pg().verified_stmt(alter_canonical);
+
+    let Statement::AlterTable(AlterTable { operations, .. }) = alter_stmt else {
+        panic!("expected ALTER TABLE");
+    };
+    let AlterTableOperation::AlterColumn {
+        op:
+            AlterColumnOperation::AddGenerated {
+                sequence_options: Some(sequence_options),
+                ..
+            },
+        ..
+    } = &operations[0]
+    else {
+        panic!("expected ADD GENERATED");
+    };
+    assert!(matches!(
+        sequence_options.as_slice(),
+        [
+            SequenceOptions::SequenceName(name),
+            SequenceOptions::StartWith(_, true),
+            SequenceOptions::IncrementBy(_, true),
+        ] if name.to_string() == "public.t_id_seq"
+    ));
+
+    let create_sql = "CREATE TABLE t (id INT GENERATED ALWAYS AS IDENTITY (SEQUENCE NAME my_seq))";
+    let create_canonical =
+        "CREATE TABLE t (id INT GENERATED ALWAYS AS IDENTITY ( SEQUENCE NAME my_seq ))";
+    let create_stmt = pg().one_statement_parses_to(create_sql, create_canonical);
+    pg().verified_stmt(create_canonical);
+
+    let Statement::CreateTable(create_table) = create_stmt else {
+        panic!("expected CREATE TABLE");
+    };
+    let ColumnOptionDef {
+        option:
+            ColumnOption::Generated {
+                sequence_options: Some(sequence_options),
+                ..
+            },
+        ..
+    } = &create_table.columns[0].options[0]
+    else {
+        panic!("expected GENERATED");
+    };
+    assert!(matches!(
+        sequence_options.as_slice(),
+        [SequenceOptions::SequenceName(name)] if name.to_string() == "my_seq"
+    ));
+}

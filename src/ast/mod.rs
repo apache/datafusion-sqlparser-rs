@@ -6813,6 +6813,7 @@ impl fmt::Display for Statement {
 ///     [ MINVALUE minvalue | NO MINVALUE ] [ MAXVALUE maxvalue | NO MAXVALUE ]
 ///     [ START [ WITH ] start ] [ CACHE cache ] [ [ NO ] CYCLE ]
 ///     [ OWNED BY { table_name.column_name | NONE } ]
+///     [ SEQUENCE NAME sequence_name ]
 /// ```
 ///
 /// The options form an unordered list, so they are stored in the order written.
@@ -6838,6 +6839,8 @@ pub enum SequenceOptions {
     Cycle(bool),
     /// `OWNED BY <object_name>`, or `OWNED BY NONE` when no target is given.
     OwnedBy(Option<ObjectName>),
+    /// `SEQUENCE NAME <object_name>` option.
+    SequenceName(ObjectName),
 }
 
 impl fmt::Display for SequenceOptions {
@@ -6885,6 +6888,9 @@ impl fmt::Display for SequenceOptions {
             }
             SequenceOptions::OwnedBy(None) => {
                 write!(f, " OWNED BY NONE")
+            }
+            SequenceOptions::SequenceName(object_name) => {
+                write!(f, " SEQUENCE NAME {object_name}")
             }
         }
     }

@@ -838,6 +838,90 @@ fn parse_constraint_include_columns() {
 }
 
 #[test]
+fn parse_constraint_index_parameters() {
+    // Storage parameters and tablespace on UNIQUE / PRIMARY KEY constraints.
+    // https://www.postgresql.org/docs/current/sql-createtable.html
+    match pg_and_generic()
+        .verified_stmt("ALTER TABLE t ADD CONSTRAINT k UNIQUE (a) WITH (fillfactor = 70)")
+    {
+        Statement::AlterTable(alter_table) => match &alter_table.operations[0] {
+            AlterTableOperation::AddConstraint {
+                constraint: TableConstraint::Unique(constraint),
+                ..
+            } => {
+                assert_eq!(
+                    constraint.storage_parameters,
+                    vec![SqlOption::KeyValue {
+                        key: Ident::new("fillfactor").into(),
+                        value: Expr::value(number("70")),
+                    }]
+                );
+                assert!(constraint.tablespace.is_none());
+            }
+            _ => unreachable!(),
+        },
+        _ => unreachable!(),
+    }
+
+    match pg_and_generic().verified_stmt(
+        "ALTER TABLE t ADD CONSTRAINT k PRIMARY KEY (a) USING INDEX TABLESPACE pg_default",
+    ) {
+        Statement::AlterTable(alter_table) => match &alter_table.operations[0] {
+            AlterTableOperation::AddConstraint {
+                constraint: TableConstraint::PrimaryKey(constraint),
+                ..
+            } => {
+                assert!(constraint.storage_parameters.is_empty());
+                assert_eq!(
+                    constraint.tablespace.as_ref().unwrap().to_string(),
+                    "pg_default"
+                );
+            }
+            _ => unreachable!(),
+        },
+        _ => unreachable!(),
+    }
+
+    // INCLUDE, WITH and USING INDEX TABLESPACE together, before characteristics.
+    pg_and_generic().verified_stmt(
+        "ALTER TABLE t ADD CONSTRAINT k PRIMARY KEY (a) INCLUDE (b) WITH (fillfactor = 70, deduplicate_items = off) USING INDEX TABLESPACE pg_default DEFERRABLE INITIALLY DEFERRED",
+    );
+    pg_and_generic().verified_stmt(
+        "ALTER TABLE t ADD CONSTRAINT k UNIQUE (a) INCLUDE (b) WITH (fillfactor = 70) USING INDEX TABLESPACE pg_default NOT DEFERRABLE",
+    );
+    pg_and_generic().verified_stmt(
+        "CREATE TABLE t (a INT, b INT, CONSTRAINT k UNIQUE (a) WITH (fillfactor = 70) USING INDEX TABLESPACE pg_default)",
+    );
+
+    // A storage parameter value is optional.
+    pg_and_generic().verified_stmt("ALTER TABLE t ADD CONSTRAINT k UNIQUE (a) WITH (fillfactor)");
+
+    // Column level constraints take the same index parameters.
+    pg_and_generic().verified_stmt(
+        "CREATE TABLE t (a INT PRIMARY KEY WITH (fillfactor = 70) USING INDEX TABLESPACE pg_default)",
+    );
+    pg_and_generic().verified_stmt(
+        "CREATE TABLE t (a TEXT UNIQUE NULLS NOT DISTINCT INCLUDE (b) WITH (fillfactor = 70), b INT)",
+    );
+
+    // Empty storage parameters and a missing tablespace name are errors.
+    assert!(pg_and_generic()
+        .parse_sql_statements("ALTER TABLE t ADD CONSTRAINT k UNIQUE (a) WITH ()")
+        .is_err());
+    assert!(pg_and_generic()
+        .parse_sql_statements(
+            "ALTER TABLE t ADD CONSTRAINT k PRIMARY KEY (a) USING INDEX TABLESPACE"
+        )
+        .is_err());
+    // WITH comes before USING INDEX TABLESPACE.
+    assert!(pg_and_generic()
+        .parse_sql_statements(
+            "ALTER TABLE t ADD CONSTRAINT k UNIQUE (a) USING INDEX TABLESPACE pg_default WITH (fillfactor = 70)"
+        )
+        .is_err());
+}
+
+#[test]
 fn parse_alter_table_disable() {
     pg_and_generic().verified_stmt("ALTER TABLE tab DISABLE ROW LEVEL SECURITY");
     pg_and_generic().verified_stmt("ALTER TABLE tab DISABLE RULE rule_name");

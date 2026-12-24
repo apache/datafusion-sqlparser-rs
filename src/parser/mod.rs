@@ -10644,6 +10644,9 @@ impl<'a> Parser<'a> {
                     KeyOrIndexDisplay::None
                 };
             let nulls_distinct = self.parse_optional_nulls_distinct()?;
+            let include = self.parse_optional_include_columns()?;
+            let storage_parameters = self.parse_optional_storage_parameters()?;
+            let tablespace = self.parse_optional_using_index_tablespace()?;
             let characteristics = self.parse_constraint_characteristics()?;
             Ok(Some(
                 UniqueConstraint {
@@ -10652,7 +10655,9 @@ impl<'a> Parser<'a> {
                     index_type_display,
                     index_type: None,
                     columns: vec![],
-                    include: vec![],
+                    include,
+                    storage_parameters,
+                    tablespace,
                     index_options: vec![],
                     characteristics,
                     nulls_distinct,
@@ -10663,6 +10668,9 @@ impl<'a> Parser<'a> {
         } else if self.parse_keywords(&[Keyword::PRIMARY, Keyword::KEY])
             || (self.dialect.supports_key_column_option() && self.parse_keyword(Keyword::KEY))
         {
+            let include = self.parse_optional_include_columns()?;
+            let storage_parameters = self.parse_optional_storage_parameters()?;
+            let tablespace = self.parse_optional_using_index_tablespace()?;
             let characteristics = self.parse_constraint_characteristics()?;
             Ok(Some(
                 PrimaryKeyConstraint {
@@ -10670,7 +10678,9 @@ impl<'a> Parser<'a> {
                     index_name: None,
                     index_type: None,
                     columns: vec![],
-                    include: vec![],
+                    include,
+                    storage_parameters,
+                    tablespace,
                     index_options: vec![],
                     characteristics,
                     on_conflict: None,
@@ -11105,6 +11115,8 @@ impl<'a> Parser<'a> {
 
                 let columns = self.parse_parenthesized_index_column_list()?;
                 let include = self.parse_optional_include_columns()?;
+                let storage_parameters = self.parse_optional_storage_parameters()?;
+                let tablespace = self.parse_optional_using_index_tablespace()?;
                 let index_options = self.parse_index_options()?;
                 let characteristics = self.parse_constraint_characteristics()?;
                 let on_conflict = self.parse_optional_constraint_conflict_clause()?;
@@ -11116,6 +11128,8 @@ impl<'a> Parser<'a> {
                         index_type,
                         columns,
                         include,
+                        storage_parameters,
+                        tablespace,
                         index_options,
                         characteristics,
                         nulls_distinct,
@@ -11142,6 +11156,8 @@ impl<'a> Parser<'a> {
 
                 let columns = self.parse_parenthesized_index_column_list()?;
                 let include = self.parse_optional_include_columns()?;
+                let storage_parameters = self.parse_optional_storage_parameters()?;
+                let tablespace = self.parse_optional_using_index_tablespace()?;
                 let index_options = self.parse_index_options()?;
                 let characteristics = self.parse_constraint_characteristics()?;
                 let on_conflict = self.parse_optional_constraint_conflict_clause()?;
@@ -11152,6 +11168,8 @@ impl<'a> Parser<'a> {
                         index_type,
                         columns,
                         include,
+                        storage_parameters,
+                        tablespace,
                         index_options,
                         characteristics,
                         on_conflict,
@@ -11579,6 +11597,33 @@ impl<'a> Parser<'a> {
             Ok(columns)
         } else {
             Ok(vec![])
+        }
+    }
+
+    /// Parse optional PostgreSQL storage parameters on a `UNIQUE` or
+    /// `PRIMARY KEY` constraint: `WITH (storage_parameter [= value] [, ...])`.
+    ///
+    /// <https://www.postgresql.org/docs/current/sql-createtable.html>
+    pub fn parse_optional_storage_parameters(&mut self) -> Result<Vec<SqlOption>, ParserError> {
+        if self.parse_keyword(Keyword::WITH) {
+            self.expect_token(&Token::LParen)?;
+            let parameters = self.parse_comma_separated(Parser::parse_sql_option)?;
+            self.expect_token(&Token::RParen)?;
+            Ok(parameters)
+        } else {
+            Ok(vec![])
+        }
+    }
+
+    /// Parse an optional PostgreSQL `USING INDEX TABLESPACE tablespace_name`
+    /// clause on a `UNIQUE` or `PRIMARY KEY` constraint.
+    ///
+    /// <https://www.postgresql.org/docs/current/sql-createtable.html>
+    pub fn parse_optional_using_index_tablespace(&mut self) -> Result<Option<Ident>, ParserError> {
+        if self.parse_keywords(&[Keyword::USING, Keyword::INDEX, Keyword::TABLESPACE]) {
+            Ok(Some(self.parse_identifier()?))
+        } else {
+            Ok(None)
         }
     }
 

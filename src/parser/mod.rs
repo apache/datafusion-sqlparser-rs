@@ -10810,7 +10810,12 @@ impl<'a> Parser<'a> {
         } else if self.parse_keyword(Keyword::INVISIBLE) {
             Ok(Some(ColumnOption::Invisible))
         } else if self.dialect.supports_column_storage() && self.parse_keyword(Keyword::STORAGE) {
-            Ok(Some(ColumnOption::Storage(self.parse_column_storage()?)))
+            let storage = if self.parse_keyword(Keyword::DEFAULT) {
+                None
+            } else {
+                Some(self.parse_user_defined_type_storage()?)
+            };
+            Ok(Some(ColumnOption::Storage(storage)))
         } else {
             Ok(None)
         }
@@ -23105,27 +23110,6 @@ impl<'a> Parser<'a> {
                 Ok(UserDefinedTypeSqlDefinitionOption::Collatable(value))
             }
             _ => self.expected_ref("SQL definition option keyword", self.peek_token_ref()),
-        }
-    }
-
-    /// Parses `PLAIN`, `EXTERNAL`, `EXTENDED`, `MAIN` or `DEFAULT`.
-    fn parse_column_storage(&mut self) -> Result<ColumnStorage, ParserError> {
-        match self.parse_one_of_keywords(&[
-            Keyword::PLAIN,
-            Keyword::EXTERNAL,
-            Keyword::EXTENDED,
-            Keyword::MAIN,
-            Keyword::DEFAULT,
-        ]) {
-            Some(Keyword::PLAIN) => Ok(ColumnStorage::Plain),
-            Some(Keyword::EXTERNAL) => Ok(ColumnStorage::External),
-            Some(Keyword::EXTENDED) => Ok(ColumnStorage::Extended),
-            Some(Keyword::MAIN) => Ok(ColumnStorage::Main),
-            Some(Keyword::DEFAULT) => Ok(ColumnStorage::Default),
-            _ => self.expected_ref(
-                "storage value (plain, external, extended, main, or default)",
-                self.peek_token_ref(),
-            ),
         }
     }
 

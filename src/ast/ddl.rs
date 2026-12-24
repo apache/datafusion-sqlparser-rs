@@ -2241,43 +2241,12 @@ pub enum ColumnOption {
     /// ```
     /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/invisible-columns.html
     Invisible,
-    /// PostgreSQL specific: TOAST storage mode of the column.
+    /// PostgreSQL specific: TOAST storage mode of the column, or `None` for `DEFAULT`.
     /// ```sql
     /// CREATE TABLE t (a TEXT STORAGE EXTERNAL);
     /// ```
     /// [PostgreSQL]: https://www.postgresql.org/docs/current/sql-createtable.html
-    Storage(ColumnStorage),
-}
-
-/// Storage mode in a column's `STORAGE` option.
-///
-/// [PostgreSQL](https://www.postgresql.org/docs/current/storage-toast.html)
-#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
-pub enum ColumnStorage {
-    /// `PLAIN`
-    Plain,
-    /// `EXTERNAL`
-    External,
-    /// `EXTENDED`
-    Extended,
-    /// `MAIN`
-    Main,
-    /// `DEFAULT`
-    Default,
-}
-
-impl fmt::Display for ColumnStorage {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(match self {
-            ColumnStorage::Plain => "PLAIN",
-            ColumnStorage::External => "EXTERNAL",
-            ColumnStorage::Extended => "EXTENDED",
-            ColumnStorage::Main => "MAIN",
-            ColumnStorage::Default => "DEFAULT",
-        })
-    }
+    Storage(Option<UserDefinedTypeStorage>),
 }
 
 impl From<UniqueConstraint> for ColumnOption {
@@ -2433,8 +2402,11 @@ impl fmt::Display for ColumnOption {
             Invisible => {
                 write!(f, "INVISIBLE")
             }
-            Storage(storage) => {
+            Storage(Some(storage)) => {
                 write!(f, "STORAGE {storage}")
+            }
+            Storage(None) => {
+                write!(f, "STORAGE DEFAULT")
             }
         }
     }

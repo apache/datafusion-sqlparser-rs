@@ -15340,3 +15340,48 @@ fn parse_alter_database_options() {
         );
     }
 }
+
+#[test]
+fn parse_create_table_column_storage() {
+    for mode in ["PLAIN", "EXTERNAL", "EXTENDED", "MAIN", "DEFAULT"] {
+        pg_and_generic().verified_stmt(&format!("CREATE TABLE t (a TEXT STORAGE {mode})"));
+    }
+    pg_and_generic().verified_stmt("CREATE TABLE t (a TEXT STORAGE EXTERNAL NOT NULL)");
+    pg_and_generic().verified_stmt("ALTER TABLE t ADD COLUMN a TEXT STORAGE MAIN");
+    pg_and_generic().one_statement_parses_to(
+        "CREATE TABLE t (a TEXT storage external)",
+        "CREATE TABLE t (a TEXT STORAGE EXTERNAL)",
+    );
+
+    match pg_and_generic().verified_stmt("CREATE TABLE t (a TEXT STORAGE EXTERNAL)") {
+        Statement::CreateTable(CreateTable { columns, .. }) => {
+            assert_eq!(
+                columns[0].options[0].option,
+                ColumnOption::Storage(ColumnStorage::External)
+            );
+        }
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        TestedDialects::new(vec![Box::new(MySqlDialect {})])
+            .parse_sql_statements("CREATE TABLE t (a TEXT STORAGE EXTERNAL)"),
+        Err(ParserError::ParserError(
+            "Expected: ',' or ')' after column definition, found: STORAGE".to_string()
+        ))
+    );
+    assert_eq!(
+        pg_and_generic().parse_sql_statements("CREATE TABLE t (a TEXT STORAGE)"),
+        Err(ParserError::ParserError(
+            "Expected: storage value (plain, external, extended, main, or default), found: )"
+                .to_string()
+        ))
+    );
+    assert_eq!(
+        pg_and_generic().parse_sql_statements("CREATE TABLE t (a TEXT STORAGE FAST)"),
+        Err(ParserError::ParserError(
+            "Expected: storage value (plain, external, extended, main, or default), found: FAST"
+                .to_string()
+        ))
+    );
+}

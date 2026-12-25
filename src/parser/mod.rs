@@ -23206,36 +23206,62 @@ impl<'a> Parser<'a> {
 
     fn parse_vacuum(&mut self) -> Result<Statement, ParserError> {
         self.expect_keyword(Keyword::VACUUM)?;
-        let full = self.parse_keyword(Keyword::FULL);
-        let sort_only = self.parse_keywords(&[Keyword::SORT, Keyword::ONLY]);
-        let delete_only = self.parse_keywords(&[Keyword::DELETE, Keyword::ONLY]);
-        let reindex = self.parse_keyword(Keyword::REINDEX);
-        let recluster = self.parse_keyword(Keyword::RECLUSTER);
-        let (table_name, threshold, boost) =
-            match self.maybe_parse(|p| p.parse_object_name(false))? {
-                Some(table_name) => {
-                    let threshold = if self.parse_keyword(Keyword::TO) {
-                        let value = self.parse_value()?;
-                        self.expect_keyword(Keyword::PERCENT)?;
-                        Some(value)
-                    } else {
-                        None
-                    };
-                    let boost = self.parse_keyword(Keyword::BOOST);
-                    (Some(table_name), threshold, boost)
-                }
-                _ => (None, None, false),
-            };
+        let mut options = vec![];
+        let (mut full, mut freeze, mut verbose, mut analyze) = (false, false, false, false);
+        let (mut sort_only, mut delete_only, mut reindex, mut recluster) =
+            (false, false, false, false);
+        if self.peek_token_ref().token == Token::LParen {
+            options = self.parse_utility_options()?;
+        } else {
+            full = self.parse_keyword(Keyword::FULL);
+            freeze = self.parse_keyword(Keyword::FREEZE);
+            verbose = self.parse_keyword(Keyword::VERBOSE);
+            analyze = self.parse_keyword(Keyword::ANALYZE);
+            sort_only = self.parse_keywords(&[Keyword::SORT, Keyword::ONLY]);
+            delete_only = self.parse_keywords(&[Keyword::DELETE, Keyword::ONLY]);
+            reindex = self.parse_keyword(Keyword::REINDEX);
+            recluster = self.parse_keyword(Keyword::RECLUSTER);
+        }
+        let tables = match self.peek_token_ref().token {
+            Token::EOF | Token::SemiColon => vec![],
+            _ => self.parse_comma_separated(Parser::parse_vacuum_table)?,
+        };
+        let mut threshold = None;
+        let mut boost = false;
+        if !tables.is_empty() {
+            if self.parse_keyword(Keyword::TO) {
+                threshold = Some(self.parse_value()?);
+                self.expect_keyword(Keyword::PERCENT)?;
+            }
+            boost = self.parse_keyword(Keyword::BOOST);
+        }
         Ok(Statement::Vacuum(VacuumStatement {
+            options,
             full,
+            freeze,
+            verbose,
+            analyze,
             sort_only,
             delete_only,
             reindex,
             recluster,
-            table_name,
+            tables,
             threshold,
             boost,
         }))
+    }
+
+    fn parse_vacuum_table(&mut self) -> Result<VacuumTable, ParserError> {
+        let only = self.parse_keyword(Keyword::ONLY);
+        let name = self.parse_object_name(false)?;
+        let has_asterisk = !only && self.consume_token(&Token::Mul);
+        let columns = self.parse_parenthesized_column_list(IsOptional::Optional, false)?;
+        Ok(VacuumTable {
+            name,
+            only,
+            has_asterisk,
+            columns,
+        })
     }
 
     /// Consume the parser and return its underlying token buffer

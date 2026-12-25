@@ -359,17 +359,14 @@ fn parse_vacuum() {
     match stmt {
         Statement::Vacuum(v) => {
             assert!(v.full);
-            assert_eq!(v.table_name, None);
+            assert!(v.tables.is_empty());
         }
         _ => unreachable!(),
     }
     let stmt = redshift().verified_stmt("VACUUM tbl");
     match stmt {
         Statement::Vacuum(v) => {
-            assert_eq!(
-                v.table_name,
-                Some(ObjectName::from(vec![Ident::new("tbl"),]))
-            );
+            assert_eq!(v.tables[0].name, ObjectName::from(vec![Ident::new("tbl")]));
         }
         _ => unreachable!(),
     }
@@ -384,12 +381,12 @@ fn parse_vacuum() {
             assert!(v.reindex);
             assert!(v.recluster);
             assert_eq!(
-                v.table_name,
-                Some(ObjectName::from(vec![
+                v.tables[0].name,
+                ObjectName::from(vec![
                     Ident::new("db1"),
                     Ident::new("sc1"),
                     Ident::new("tbl1"),
-                ]))
+                ])
             );
             assert_eq!(v.threshold, Some(number("20").with_empty_span()));
             assert!(v.boost);

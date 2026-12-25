@@ -5283,6 +5283,11 @@ pub enum Statement {
     /// ```
     /// [Redshift](https://docs.aws.amazon.com/redshift/latest/dg/r_VACUUM_command.html)
     Vacuum(VacuumStatement),
+    /// ```sql
+    /// CLUSTER [ ( option [, ...] ) ] [ table_name [ USING index_name ] ]
+    /// ```
+    /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-cluster.html)
+    Cluster(ClusterStatement),
     /// Restore the value of a run-time parameter to the default value.
     ///
     /// ```sql
@@ -6799,6 +6804,7 @@ impl fmt::Display for Statement {
             Statement::ExportData(e) => write!(f, "{e}"),
             Statement::CreateUser(s) => write!(f, "{s}"),
             Statement::AlterSchema(s) => write!(f, "{s}"),
+            Statement::Cluster(s) => write!(f, "{s}"),
             Statement::Vacuum(s) => write!(f, "{s}"),
             Statement::AlterUser(s) => write!(f, "{s}"),
             Statement::Reset(s) => write!(f, "{s}"),
@@ -12695,6 +12701,86 @@ impl fmt::Display for VacuumStatement {
     }
 }
 
+/// A `CLUSTER` statement.
+///
+/// ```sql
+/// CLUSTER [ VERBOSE ] [ table_name [ USING index_name ] ]
+/// CLUSTER ( option [, ...] ) [ table_name [ USING index_name ] ]
+/// CLUSTER [ VERBOSE ] index_name ON table_name
+/// ```
+/// [PostgreSQL](https://www.postgresql.org/docs/17/sql-cluster.html)
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct ClusterStatement {
+    /// Whether the unparenthesized `VERBOSE` keyword was specified.
+    pub verbose: bool,
+    /// Parenthesized options.
+    pub options: Option<Vec<UtilityOption>>,
+    /// What to cluster. `None` reclusters all previously clustered tables.
+    pub target: Option<ClusterTarget>,
+}
+
+impl fmt::Display for ClusterStatement {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "CLUSTER")?;
+        if self.verbose {
+            write!(f, " VERBOSE")?;
+        }
+        if let Some(options) = &self.options {
+            write!(f, " ({})", display_comma_separated(options))?;
+        }
+        if let Some(target) = &self.target {
+            write!(f, " {target}")?;
+        }
+        Ok(())
+    }
+}
+
+/// The table of a [`ClusterStatement`].
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum ClusterTarget {
+    /// `table_name [ USING index_name ]`
+    Table {
+        /// Table to cluster.
+        #[cfg_attr(feature = "visitor", visit(with = "visit_relation"))]
+        table_name: ObjectName,
+        /// Index to cluster by.
+        index_name: Option<Ident>,
+    },
+    /// `index_name ON table_name`, the syntax predating PostgreSQL 8.3.
+    IndexOnTable {
+        /// Index to cluster by.
+        index_name: Ident,
+        /// Table to cluster.
+        #[cfg_attr(feature = "visitor", visit(with = "visit_relation"))]
+        table_name: ObjectName,
+    },
+}
+
+impl fmt::Display for ClusterTarget {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            ClusterTarget::Table {
+                table_name,
+                index_name,
+            } => {
+                write!(f, "{table_name}")?;
+                if let Some(index_name) = index_name {
+                    write!(f, " USING {index_name}")?;
+                }
+                Ok(())
+            }
+            ClusterTarget::IndexOnTable {
+                index_name,
+                table_name,
+            } => write!(f, "{index_name} ON {table_name}"),
+        }
+    }
+}
+
 /// Resets a session parameter to its default value.
 /// ```sql
 /// RESET { ALL | TIME ZONE | TRANSACTION ISOLATION LEVEL | SESSION AUTHORIZATION | <configuration_parameter> }
@@ -13169,6 +13255,12 @@ impl From<CreateUser> for Statement {
 impl From<CreateWarehouse> for Statement {
     fn from(c: CreateWarehouse) -> Self {
         Self::CreateWarehouse(c)
+    }
+}
+
+impl From<ClusterStatement> for Statement {
+    fn from(c: ClusterStatement) -> Self {
+        Self::Cluster(c)
     }
 }
 

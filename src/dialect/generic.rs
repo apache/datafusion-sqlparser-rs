@@ -243,6 +243,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_cluster_statement(&self) -> bool {
+        true
+    }
+
     fn supports_comment_on(&self) -> bool {
         true
     }

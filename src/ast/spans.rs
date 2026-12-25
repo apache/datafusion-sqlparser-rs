@@ -1382,6 +1382,7 @@ impl Spanned for AlterTableOperation {
             }
             AlterTableOperation::SetLogged => Span::empty(),
             AlterTableOperation::SetUnlogged => Span::empty(),
+            AlterTableOperation::SetTablespace { tablespace_name } => tablespace_name.span,
             AlterTableOperation::OwnerTo { .. } => Span::empty(),
             AlterTableOperation::ClusterBy { exprs } => union_spans(exprs.iter().map(|e| e.span())),
             AlterTableOperation::DropClusteringKey => Span::empty(),

@@ -24473,3 +24473,38 @@ fn parse_rlike_and_regexp_null() {
         );
     }
 }
+
+#[test]
+fn parse_group_by_parenthesized_element() {
+    let dialects = all_dialects_where(|d| d.supports_group_by_expr());
+
+    for sql in [
+        "SELECT a FROM t GROUP BY ROLLUP (a, (SELECT 1))",
+        "SELECT a FROM t GROUP BY CUBE (a, (SELECT 1))",
+        "SELECT a FROM t GROUP BY ROLLUP (a, ((b)))",
+        "SELECT a FROM t GROUP BY CUBE (a, ((b)))",
+        "SELECT a FROM t GROUP BY ROLLUP ((SELECT 1) + 1)",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+    dialects.one_statement_parses_to(
+        "SELECT a FROM t GROUP BY GROUPING SETS (a, (SELECT 1))",
+        "SELECT a FROM t GROUP BY GROUPING SETS ((a), ((SELECT 1)))",
+    );
+
+    let select = dialects.verified_only_select("SELECT a FROM t GROUP BY ROLLUP (a, (SELECT 1))");
+    let GroupByExpr::Expressions(exprs, _) = select.group_by else {
+        panic!("expected GROUP BY expressions");
+    };
+    let [Expr::Rollup(sets)] = exprs.as_slice() else {
+        panic!("expected ROLLUP");
+    };
+    assert_matches!(sets[1].as_slice(), [Expr::Subquery(_)]);
+
+    assert_eq!(
+        dialects
+            .parse_sql_statements("SELECT a FROM t GROUP BY ROLLUP (a, (SELECT 1)")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: ), found: EOF".to_string()),
+    );
+}

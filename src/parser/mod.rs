@@ -2975,7 +2975,16 @@ impl<'a> Parser<'a> {
         allow_empty: bool,
     ) -> Result<Vec<Expr>, ParserError> {
         if lift_singleton {
-            if self.consume_token(&Token::LParen) {
+            if self.peek_token_ref().token == Token::LParen
+                && !matches!(
+                    self.peek_nth_token_ref(1).token,
+                    Token::Word(Word {
+                        keyword: Keyword::SELECT | Keyword::WITH,
+                        ..
+                    })
+                )
+                && self.consume_token(&Token::LParen)
+            {
                 let result = if allow_empty && self.consume_token(&Token::RParen) {
                     vec![]
                 } else {

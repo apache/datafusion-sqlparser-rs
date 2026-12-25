@@ -2262,8 +2262,12 @@ impl fmt::Display for Expr {
                 for set in sets {
                     write!(f, "{sep}")?;
                     sep = ", ";
-                    if set.len() == 1 {
-                        write!(f, "{}", set[0])?;
+                    if let [expr] = set.as_slice() {
+                        if matches!(expr, Expr::Nested(_) | Expr::Tuple(_)) {
+                            write!(f, "({expr})")?;
+                        } else {
+                            write!(f, "{expr}")?;
+                        }
                     } else {
                         write!(f, "({})", display_comma_separated(set))?;
                     }
@@ -2276,8 +2280,12 @@ impl fmt::Display for Expr {
                 for set in sets {
                     write!(f, "{sep}")?;
                     sep = ", ";
-                    if set.len() == 1 {
-                        write!(f, "{}", set[0])?;
+                    if let [expr] = set.as_slice() {
+                        if matches!(expr, Expr::Nested(_) | Expr::Tuple(_)) {
+                            write!(f, "({expr})")?;
+                        } else {
+                            write!(f, "{expr}")?;
+                        }
                     } else {
                         write!(f, "({})", display_comma_separated(set))?;
                     }

@@ -15340,3 +15340,62 @@ fn parse_alter_database_options() {
         );
     }
 }
+
+#[test]
+fn parse_rows_from() {
+    for sql in [
+        "SELECT * FROM ROWS FROM(generate_series(1, 2), generate_series(1, 3)) AS r (a, b)",
+        "SELECT * FROM ROWS FROM(generate_series(1, 2))",
+        "SELECT * FROM ROWS FROM(pg_catalog.generate_series(1, 2)) WITH ORDINALITY AS r (a, o)",
+        "SELECT * FROM ROWS FROM(json_to_record(j) AS (a INT, b TEXT), unnest(x, y)) WITH ORDINALITY r",
+        "SELECT * FROM ROWS FROM(json_to_record(j)) AS r (a INT)",
+        "SELECT * FROM t, LATERAL ROWS FROM(generate_series(1, t.n)) AS r",
+        "SELECT * FROM t CROSS JOIN LATERAL ROWS FROM(generate_series(1, t.n)) AS r",
+        "SELECT * FROM (ROWS FROM(f()) AS a CROSS JOIN ROWS FROM(g()) AS b)",
+        "SELECT * FROM rows AS r, rows",
+    ] {
+        pg_and_generic().verified_stmt(sql);
+    }
+
+    let select = pg_and_generic()
+        .verified_only_select("SELECT * FROM ROWS FROM(f(), g() AS (a INT)) WITH ORDINALITY AS r");
+    match &select.from[0].relation {
+        TableFactor::RowsFrom {
+            lateral,
+            functions,
+            with_ordinality,
+            alias,
+        } => {
+            assert!(!lateral);
+            assert!(with_ordinality);
+            assert_eq!("r", alias.as_ref().unwrap().name.value);
+            assert_eq!(2, functions.len());
+            assert!(functions[0].column_defs.is_empty());
+            assert_eq!(
+                vec![TableAliasColumnDef {
+                    name: Ident::new("a"),
+                    data_type: Some(DataType::Int(None)),
+                }],
+                functions[1].column_defs
+            );
+        }
+        other => panic!("unexpected table factor: {other:?}"),
+    }
+
+    for sql in [
+        "SELECT * FROM ROWS FROM()",
+        "SELECT * FROM ROWS FROM(f)",
+        "SELECT * FROM ROWS FROM(f(),)",
+        "SELECT * FROM ROWS FROM f()",
+        "SELECT * FROM ROWS FROM(f() WITH ORDINALITY)",
+        "SELECT * FROM ROWS FROM(f() AS g)",
+        "SELECT * FROM ROWS FROM(f() g)",
+        "SELECT * FROM ROWS FROM(f() (a INT))",
+        "SELECT * FROM ROWS FROM(f() AS ())",
+        "SELECT * FROM ROWS FROM(f() AS (a))",
+    ] {
+        for dialect in [pg(), TestedDialects::new(vec![Box::new(GenericDialect {})])] {
+            assert!(dialect.parse_sql_statements(sql).is_err(), "{sql}");
+        }
+    }
+}

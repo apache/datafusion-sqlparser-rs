@@ -16088,6 +16088,11 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        let returning_into = if returning.is_some() {
+            self.maybe_parse_returning_into()?
+        } else {
+            None
+        };
         let order_by = if self.parse_keywords(&[Keyword::ORDER, Keyword::BY]) {
             self.parse_comma_separated(Parser::parse_order_by_expr)?
         } else {
@@ -16113,6 +16118,7 @@ impl<'a> Parser<'a> {
             using,
             selection,
             returning,
+            returning_into,
             output,
             order_by,
             limit,
@@ -20621,6 +20627,11 @@ impl<'a> Parser<'a> {
             } else {
                 None
             };
+            let returning_into = if returning.is_some() {
+                self.maybe_parse_returning_into()?
+            } else {
+                None
+            };
 
             Ok(Insert {
                 insert_token: insert_token.into(),
@@ -20641,6 +20652,7 @@ impl<'a> Parser<'a> {
                 has_table_keyword: table,
                 on,
                 returning,
+                returning_into,
                 output,
                 replace_into,
                 priority,
@@ -20814,6 +20826,11 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        let returning_into = if returning.is_some() {
+            self.maybe_parse_returning_into()?
+        } else {
+            None
+        };
         let order_by = if self.dialect.supports_update_order_by()
             && self.parse_keywords(&[Keyword::ORDER, Keyword::BY])
         {
@@ -20836,6 +20853,7 @@ impl<'a> Parser<'a> {
             from,
             selection,
             returning,
+            returning_into,
             output,
             or,
             order_by,
@@ -22212,6 +22230,14 @@ impl<'a> Parser<'a> {
             with,
             options,
         })
+    }
+
+    pub(super) fn maybe_parse_returning_into(&mut self) -> Result<Option<Vec<Expr>>, ParserError> {
+        if self.dialect.supports_returning_into() && self.parse_keyword(Keyword::INTO) {
+            self.parse_comma_separated(Parser::parse_expr).map(Some)
+        } else {
+            Ok(None)
+        }
     }
 
     fn parse_select_into(&mut self) -> Result<SelectInto, ParserError> {

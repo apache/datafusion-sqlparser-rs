@@ -2788,6 +2788,7 @@ fn parse_update_with_joins() {
             from: _from,
             selection,
             returning,
+            returning_into: _,
             or: None,
             order_by: _,
             limit: None,

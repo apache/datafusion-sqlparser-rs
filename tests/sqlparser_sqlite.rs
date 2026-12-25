@@ -541,6 +541,7 @@ fn parse_update_tuple_row_values() {
             on_cluster: None,
             from: None,
             returning: None,
+            returning_into: None,
             settings: None,
             output: None,
             order_by: vec![],

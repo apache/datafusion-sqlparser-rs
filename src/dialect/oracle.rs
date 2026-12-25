@@ -186,4 +186,9 @@ impl Dialect for OracleDialect {
     fn supports_for_update_wait(&self) -> bool {
         true
     }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/INSERT.html>
+    fn supports_returning_into(&self) -> bool {
+        true
+    }
 }

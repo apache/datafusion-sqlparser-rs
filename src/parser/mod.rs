@@ -6162,6 +6162,19 @@ impl<'a> Parser<'a> {
             None
         };
 
+        let elements_start = self.peek_token_ref().span.start;
+        let schema_elements = if self.dialect.supports_create_schema_elements() {
+            self.parse_schema_elements()?
+        } else {
+            vec![]
+        };
+        if if_not_exists && !schema_elements.is_empty() {
+            return parser_err!(
+                "CREATE SCHEMA IF NOT EXISTS cannot include schema elements",
+                elements_start
+            );
+        }
+
         Ok(Statement::CreateSchema {
             schema_name,
             or_replace,
@@ -6170,7 +6183,38 @@ impl<'a> Parser<'a> {
             options,
             default_collate_spec,
             clone,
+            schema_elements,
         })
+    }
+
+    /// Parses the `CREATE` and `GRANT` statements that follow `CREATE SCHEMA` without a
+    /// delimiter. Stops before the first statement that cannot be a schema element.
+    fn parse_schema_elements(&mut self) -> Result<Vec<Statement>, ParserError> {
+        let mut elements = vec![];
+        while self
+            .peek_one_of_keywords(&[Keyword::CREATE, Keyword::GRANT])
+            .is_some()
+            // Parsing a following `CREATE SCHEMA` here would recurse once per statement.
+            && !self.peek_keywords(&[Keyword::CREATE, Keyword::SCHEMA])
+        {
+            let index = self.index;
+            match self.parse_statement()? {
+                element @ (Statement::CreateTable(CreateTable { query: None, .. })
+                | Statement::CreateView(CreateView {
+                    materialized: false,
+                    ..
+                })
+                | Statement::CreateIndex(_)
+                | Statement::CreateSequence { .. }
+                | Statement::CreateTrigger(_)
+                | Statement::Grant(_)) => elements.push(element),
+                _ => {
+                    self.index = index;
+                    break;
+                }
+            }
+        }
+        Ok(elements)
     }
 
     fn parse_schema_name(&mut self) -> Result<SchemaName, ParserError> {

@@ -465,6 +465,14 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if `CREATE SCHEMA` accepts schema elements, such as
+    /// `CREATE SCHEMA s CREATE TABLE t (a INT)`.
+    ///
+    /// <https://www.postgresql.org/docs/current/sql-createschema.html>
+    fn supports_create_schema_elements(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports `CREATE GROUP`.
     ///
     /// <https://www.postgresql.org/docs/current/sql-creategroup.html>

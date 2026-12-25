@@ -120,6 +120,9 @@ pub struct Insert {
     pub on: Option<OnInsert>,
     /// RETURNING
     pub returning: Option<Vec<SelectItem>>,
+    /// `INTO` targets of the `RETURNING` clause
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/INSERT.html>
+    pub returning_into: Option<Vec<Expr>>,
     /// OUTPUT (MSSQL)
     /// See <https://learn.microsoft.com/en-us/sql/t-sql/queries/output-clause-transact-sql>
     pub output: Option<OutputClause>,
@@ -321,6 +324,11 @@ impl Display for Insert {
             f.write_str("RETURNING")?;
             indented_list(f, returning)?;
         }
+        if let Some(returning_into) = &self.returning_into {
+            SpaceOrNewline.fmt(f)?;
+            f.write_str("INTO")?;
+            indented_list(f, returning_into)?;
+        }
 
         Ok(())
     }
@@ -350,6 +358,9 @@ pub struct Delete {
     pub selection: Option<Expr>,
     /// RETURNING
     pub returning: Option<Vec<SelectItem>>,
+    /// `INTO` targets of the `RETURNING` clause
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/DELETE.html>
+    pub returning_into: Option<Vec<Expr>>,
     /// OUTPUT (MSSQL)
     /// See <https://learn.microsoft.com/en-us/sql/t-sql/queries/output-clause-transact-sql>
     pub output: Option<OutputClause>,
@@ -403,6 +414,11 @@ impl Display for Delete {
             f.write_str("RETURNING")?;
             indented_list(f, returning)?;
         }
+        if let Some(returning_into) = &self.returning_into {
+            SpaceOrNewline.fmt(f)?;
+            f.write_str("INTO")?;
+            indented_list(f, returning_into)?;
+        }
         if !self.order_by.is_empty() {
             SpaceOrNewline.fmt(f)?;
             f.write_str("ORDER BY")?;
@@ -447,6 +463,9 @@ pub struct Update {
     pub selection: Option<Expr>,
     /// RETURNING
     pub returning: Option<Vec<SelectItem>>,
+    /// `INTO` targets of the `RETURNING` clause
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/UPDATE.html>
+    pub returning_into: Option<Vec<Expr>>,
     /// OUTPUT (MSSQL)
     /// See <https://learn.microsoft.com/en-us/sql/t-sql/queries/output-clause-transact-sql>
     pub output: Option<OutputClause>,
@@ -506,6 +525,11 @@ impl Display for Update {
             SpaceOrNewline.fmt(f)?;
             f.write_str("RETURNING")?;
             indented_list(f, returning)?;
+        }
+        if let Some(returning_into) = &self.returning_into {
+            SpaceOrNewline.fmt(f)?;
+            f.write_str("INTO")?;
+            indented_list(f, returning_into)?;
         }
         if !self.order_by.is_empty() {
             SpaceOrNewline.fmt(f)?;
@@ -904,6 +928,8 @@ pub enum OutputClause {
         returning_token: AttachedToken,
         /// The select items to return
         select_items: Vec<SelectItem>,
+        /// Optional `INTO` targets receiving the returned values
+        into_targets: Option<Vec<Expr>>,
     },
 }
 
@@ -926,9 +952,14 @@ impl fmt::Display for OutputClause {
             OutputClause::Returning {
                 returning_token: _,
                 select_items,
+                into_targets,
             } => {
                 f.write_str("RETURNING ")?;
-                display_comma_separated(select_items).fmt(f)
+                display_comma_separated(select_items).fmt(f)?;
+                if let Some(into_targets) = into_targets {
+                    write!(f, " INTO {}", display_comma_separated(into_targets))?;
+                }
+                Ok(())
             }
         }
     }

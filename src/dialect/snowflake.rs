@@ -1926,6 +1926,7 @@ fn parse_multi_table_insert(
         has_table_keyword: false,
         on: None,
         returning: None,
+        returning_into: None,
         output: None,
         replace_into: false,
         priority: None,

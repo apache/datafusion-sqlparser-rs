@@ -599,6 +599,7 @@ fn parse_update_set_from() {
                 ])),
             }),
             returning: None,
+            returning_into: None,
             output: None,
             or: None,
             order_by: vec![],
@@ -621,6 +622,7 @@ fn parse_update_with_table_alias() {
             from: _from,
             selection,
             returning,
+            returning_into: _,
             or: None,
             order_by: _,
             limit: None,
@@ -24472,4 +24474,45 @@ fn parse_rlike_and_regexp_null() {
             "{sql}"
         );
     }
+}
+
+#[test]
+fn parse_returning_into() {
+    let dialects = all_dialects_where(|d| d.supports_returning_into());
+    for sql in [
+        "INSERT INTO t (a) VALUES (1) RETURNING id INTO :1",
+        "UPDATE t SET a = 1 WHERE b = 2 RETURNING a, b INTO :a, :b",
+        "DELETE FROM t WHERE a = 1 RETURNING a + 1, b INTO x, r.y",
+        "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET t.a = s.a RETURNING t.a INTO :1",
+    ] {
+        dialects.verified_stmt(sql);
+
+        assert!(
+            all_dialects_where(|d| !d.supports_returning_into())
+                .parse_sql_statements(sql)
+                .is_err(),
+            "{sql}"
+        );
+    }
+
+    match dialects.verified_stmt("DELETE FROM t RETURNING a INTO :x") {
+        Statement::Delete(Delete {
+            returning_into: Some(targets),
+            ..
+        }) => assert_eq!(targets, vec![Expr::value(Value::Placeholder(":x".into()))]),
+        stmt => panic!("unexpected statement: {stmt:?}"),
+    }
+
+    for sql in [
+        "INSERT INTO t VALUES (1) RETURNING id INTO",
+        "UPDATE t SET a = 1 RETURNING a INTO :1,",
+    ] {
+        assert!(dialects.parse_sql_statements(sql).is_err(), "{sql}");
+    }
+    assert_eq!(
+        dialects.parse_sql_statements("UPDATE t SET a = 1 INTO :1"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: INTO".to_string()
+        ))
+    );
 }

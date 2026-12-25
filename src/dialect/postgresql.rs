@@ -687,4 +687,8 @@ impl Dialect for PostgreSqlDialect {
     fn supports_create_view_check_option(&self) -> bool {
         true
     }
+
+    fn supports_rows_from_table_factor(&self) -> bool {
+        true
+    }
 }

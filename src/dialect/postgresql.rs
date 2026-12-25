@@ -35,6 +35,9 @@ use crate::tokenizer::Token;
 
 use super::keywords::{self, RESERVED_FOR_IDENTIFIER};
 
+/// Reserved words that start a schema element, so they cannot be an alias without `AS`.
+const STATEMENT_KEYWORDS: &[Keyword] = &[Keyword::CREATE, Keyword::GRANT];
+
 /// Keywords in [`keywords::RESERVED_FOR_TABLE_ALIAS`] because of other dialects, yet are safe for aliasing in PostgreSQL.
 /// See <https://www.postgresql.org/docs/current/sql-keywords-appendix.html>.
 const RESERVED_EXCLUSIONS_FOR_TABLE_ALIAS: &[Keyword] = &[
@@ -266,9 +269,14 @@ impl Dialect for PostgreSqlDialect {
         }
     }
 
+    fn is_column_alias(&self, kw: &Keyword, _parser: &mut Parser) -> bool {
+        !keywords::RESERVED_FOR_COLUMN_ALIAS.contains(kw) && !STATEMENT_KEYWORDS.contains(kw)
+    }
+
     fn is_table_alias(&self, kw: &Keyword, _parser: &mut Parser) -> bool {
-        !keywords::RESERVED_FOR_TABLE_ALIAS.contains(kw)
-            || RESERVED_EXCLUSIONS_FOR_TABLE_ALIAS.contains(kw)
+        (!keywords::RESERVED_FOR_TABLE_ALIAS.contains(kw)
+            || RESERVED_EXCLUSIONS_FOR_TABLE_ALIAS.contains(kw))
+            && !STATEMENT_KEYWORDS.contains(kw)
     }
 
     /// Aliases are identifiers, see `output_name` and `alias` in
@@ -358,6 +366,10 @@ impl Dialect for PostgreSqlDialect {
     }
 
     fn supports_alter_user_as_alter_role(&self) -> bool {
+        true
+    }
+
+    fn supports_create_schema_elements(&self) -> bool {
         true
     }
 

@@ -4671,6 +4671,14 @@ pub enum Statement {
         ///
         /// [Snowflake](https://docs.snowflake.com/en/sql-reference/sql/create-clone#databases-schemas)
         clone: Option<ObjectName>,
+        /// Statements creating objects inside the new schema, not separated by semicolons.
+        ///
+        /// ```sql
+        /// CREATE SCHEMA myschema CREATE TABLE t (a INT) GRANT SELECT ON t TO r;
+        /// ```
+        ///
+        /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-createschema.html)
+        schema_elements: Vec<Statement>,
     },
     /// ```sql
     /// CREATE DATABASE
@@ -6342,6 +6350,7 @@ impl fmt::Display for Statement {
                 options,
                 default_collate_spec,
                 clone,
+                schema_elements,
             } => {
                 write!(
                     f,
@@ -6365,6 +6374,11 @@ impl fmt::Display for Statement {
 
                 if let Some(clone) = clone {
                     write!(f, " CLONE {clone}")?;
+                }
+
+                for element in schema_elements {
+                    SpaceOrNewline.fmt(f)?;
+                    element.fmt(f)?;
                 }
                 Ok(())
             }

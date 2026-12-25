@@ -15340,3 +15340,108 @@ fn parse_alter_database_options() {
         );
     }
 }
+
+#[test]
+fn parse_create_schema_elements() {
+    for sql in [
+        "CREATE SCHEMA s CREATE TABLE t (a INT)",
+        "CREATE SCHEMA s AUTHORIZATION r CREATE TABLE t (a INT) CREATE UNLOGGED TABLE u (a INT)",
+        "CREATE SCHEMA AUTHORIZATION CURRENT_USER CREATE OR REPLACE VIEW v AS SELECT 1",
+        "CREATE SCHEMA s CREATE INDEX i ON t(a) CREATE UNIQUE INDEX ON t(a) CREATE SEQUENCE q",
+        "CREATE SCHEMA s CREATE TRIGGER tg BEFORE INSERT ON t EXECUTE FUNCTION f()",
+        "CREATE SCHEMA s GRANT SELECT ON t TO r GRANT ALL ON ALL TABLES IN SCHEMA s TO PUBLIC",
+        // `CREATE` and `GRANT` are reserved, so they are not implicit aliases.
+        "CREATE SCHEMA s CREATE VIEW v AS SELECT 1 CREATE TABLE t (a INT)",
+        "CREATE SCHEMA s CREATE VIEW v AS SELECT a GRANT SELECT ON v TO r",
+        "CREATE SCHEMA s CREATE VIEW v AS SELECT * FROM t CREATE TABLE u (a INT)",
+        "CREATE SCHEMA s CREATE VIEW v AS SELECT * FROM t GRANT SELECT ON v TO r",
+    ] {
+        pg().verified_stmt(sql);
+    }
+
+    match pg().verified_stmt("CREATE SCHEMA s CREATE TABLE t (a INT) GRANT SELECT ON t TO r") {
+        Statement::CreateSchema {
+            schema_elements, ..
+        } => assert!(matches!(
+            schema_elements.as_slice(),
+            [Statement::CreateTable(_), Statement::Grant(_)]
+        )),
+        _ => unreachable!(),
+    }
+}
+
+#[test]
+fn parse_create_schema_elements_end_at_semicolon() {
+    let statements = pg()
+        .parse_sql_statements(
+            "CREATE SCHEMA s CREATE TABLE t (a INT) CREATE SEQUENCE q; CREATE TABLE u (a INT)",
+        )
+        .unwrap();
+    assert_eq!(
+        statements
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>(),
+        [
+            "CREATE SCHEMA s CREATE TABLE t (a INT) CREATE SEQUENCE q",
+            "CREATE TABLE u (a INT)",
+        ]
+    );
+}
+
+#[test]
+fn parse_create_schema_rejects_non_elements() {
+    for (sql, found) in [
+        ("CREATE SCHEMA s CREATE TYPE ty AS ENUM ('a')", "CREATE"),
+        ("CREATE SCHEMA s CREATE TABLE t AS SELECT 1", "CREATE"),
+        (
+            "CREATE SCHEMA s CREATE MATERIALIZED VIEW v AS SELECT 1",
+            "CREATE",
+        ),
+        ("CREATE SCHEMA s CREATE SCHEMA z", "CREATE"),
+        ("CREATE SCHEMA s GRANT r TO u", "GRANT"),
+    ] {
+        let err = pg().parse_sql_statements(sql).unwrap_err().to_string();
+        assert!(
+            err.contains(&format!("Expected: end of statement, found: {found}")),
+            "{sql}: {err}"
+        );
+    }
+
+    for sql in [
+        "CREATE SCHEMA IF NOT EXISTS s CREATE TABLE t (a INT)",
+        "CREATE SCHEMA IF NOT EXISTS AUTHORIZATION r GRANT SELECT ON t TO u",
+    ] {
+        let err = pg().parse_sql_statements(sql).unwrap_err().to_string();
+        assert!(
+            err.contains("CREATE SCHEMA IF NOT EXISTS cannot include schema elements"),
+            "{sql}: {err}"
+        );
+    }
+}
+
+#[test]
+fn parse_create_schema_elements_unsupported_dialects() {
+    let dialects = all_dialects_where(|d| !d.supports_create_schema_elements());
+    let err = dialects
+        .parse_sql_statements("CREATE SCHEMA s CREATE TABLE t (a INT)")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("Expected: end of statement, found: CREATE"),
+        "{err}"
+    );
+}
+
+#[test]
+fn parse_statement_keywords_are_not_implicit_aliases() {
+    for sql in [
+        "SELECT 1 create",
+        "SELECT 1 grant",
+        "SELECT * FROM t create",
+        "SELECT * FROM t grant",
+    ] {
+        assert!(pg().parse_sql_statements(sql).is_err(), "{sql}");
+    }
+    pg().verified_stmt("SELECT 1 AS create, 2 AS grant");
+}

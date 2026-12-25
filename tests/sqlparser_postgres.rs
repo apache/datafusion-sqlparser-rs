@@ -15340,3 +15340,80 @@ fn parse_alter_database_options() {
         );
     }
 }
+
+#[test]
+fn parse_vacuum_with_options() {
+    pg_and_generic().verified_stmt("VACUUM (VERBOSE, ANALYZE ON, PARALLEL 2) t");
+    pg_and_generic().verified_stmt("VACUUM (INDEX_CLEANUP AUTO, INDEX_CLEANUP OFF) t");
+    pg_and_generic().verified_stmt("VACUUM (FULL false, BUFFER_USAGE_LIMIT '1MB') t, u");
+    match pg().verified_stmt("VACUUM (FULL, PARALLEL 2)") {
+        Statement::Vacuum(v) => {
+            assert_eq!(
+                v.options,
+                vec![
+                    UtilityOption {
+                        name: Ident::new("FULL"),
+                        arg: None,
+                    },
+                    UtilityOption {
+                        name: Ident::new("PARALLEL"),
+                        arg: Some(Expr::value(number("2"))),
+                    },
+                ]
+            );
+            assert!(!v.full);
+            assert!(v.tables.is_empty());
+        }
+        stmt => panic!("unexpected statement: {stmt}"),
+    }
+}
+
+#[test]
+fn parse_vacuum_keywords_and_tables() {
+    pg_and_generic().verified_stmt("VACUUM");
+    pg_and_generic().verified_stmt("VACUUM FREEZE");
+    pg_and_generic().verified_stmt("VACUUM VERBOSE t");
+    pg_and_generic().verified_stmt("VACUUM ANALYZE t (a, b), s.u (c)");
+    pg_and_generic().verified_stmt("VACUUM ONLY t, u *");
+    match pg().verified_stmt("VACUUM FULL FREEZE VERBOSE ANALYZE ONLY t (a), u *") {
+        Statement::Vacuum(v) => {
+            assert!(v.full && v.freeze && v.verbose && v.analyze);
+            assert_eq!(
+                v.tables,
+                vec![
+                    VacuumTable {
+                        name: ObjectName::from(vec![Ident::new("t")]),
+                        only: true,
+                        has_asterisk: false,
+                        columns: vec![Ident::new("a")],
+                    },
+                    VacuumTable {
+                        name: ObjectName::from(vec![Ident::new("u")]),
+                        only: false,
+                        has_asterisk: true,
+                        columns: vec![],
+                    },
+                ]
+            );
+        }
+        stmt => panic!("unexpected statement: {stmt}"),
+    }
+}
+
+#[test]
+fn parse_vacuum_errors() {
+    for sql in [
+        "VACUUM ()",
+        "VACUUM (FULL) FREEZE t",
+        "VACUUM FREEZE FULL t",
+        "VACUUM t,",
+        "VACUUM t ()",
+        "VACUUM ONLY",
+        "VACUUM ONLY t *",
+    ] {
+        assert!(
+            pg().parse_sql_statements(sql).is_err(),
+            "should not parse: {sql}"
+        );
+    }
+}

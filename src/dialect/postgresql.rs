@@ -414,6 +414,11 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    /// see <https://www.postgresql.org/docs/current/sql-cluster.html>
+    fn supports_cluster_statement(&self) -> bool {
+        true
+    }
+
     /// see <https://www.postgresql.org/docs/current/sql-listen.html>
     /// see <https://www.postgresql.org/docs/current/sql-unlisten.html>
     /// see <https://www.postgresql.org/docs/current/sql-notify.html>

@@ -15340,3 +15340,100 @@ fn parse_alter_database_options() {
         );
     }
 }
+
+#[test]
+fn parse_cluster() {
+    let dialects = all_dialects_where(|d| d.supports_cluster_statement());
+
+    for sql in [
+        "CLUSTER",
+        "CLUSTER VERBOSE",
+        "CLUSTER t",
+        "CLUSTER s.t",
+        "CLUSTER t USING i",
+        "CLUSTER VERBOSE s.t USING i",
+        r#"CLUSTER "verbose" USING "using""#,
+        "CLUSTER (VERBOSE)",
+        "CLUSTER (VERBOSE) t",
+        "CLUSTER (VERBOSE true, VERBOSE false) s.t USING i",
+        "CLUSTER (VERBOSE ON) t",
+        "CLUSTER (VERBOSE off) t",
+        "CLUSTER (VERBOSE 0) t",
+        "CLUSTER i ON t",
+        "CLUSTER VERBOSE i ON s.t",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+    assert_eq!(
+        dialects
+            .parse_sql_statements("CLUSTER; CLUSTER VERBOSE;")
+            .unwrap()
+            .len(),
+        2
+    );
+
+    assert_eq!(
+        dialects.verified_stmt("CLUSTER VERBOSE s.t USING i"),
+        Statement::Cluster(ClusterStatement {
+            verbose: true,
+            options: None,
+            target: Some(ClusterTarget::Table {
+                table_name: ObjectName::from(vec![Ident::new("s"), Ident::new("t")]),
+                index_name: Some(Ident::new("i")),
+            }),
+        })
+    );
+    assert_eq!(
+        dialects.verified_stmt("CLUSTER i ON t"),
+        Statement::Cluster(ClusterStatement {
+            verbose: false,
+            options: None,
+            target: Some(ClusterTarget::IndexOnTable {
+                index_name: Ident::new("i"),
+                table_name: ObjectName::from(vec![Ident::new("t")]),
+            }),
+        })
+    );
+    assert_eq!(
+        dialects.verified_stmt("CLUSTER (VERBOSE)"),
+        Statement::Cluster(ClusterStatement {
+            verbose: false,
+            options: Some(vec![UtilityOption {
+                name: Ident::new("VERBOSE"),
+                arg: None,
+            }]),
+            target: None,
+        })
+    );
+
+    for (sql, error) in [
+        ("CLUSTER ()", "Expected: identifier, found: )"),
+        ("CLUSTER t USING", "Expected: identifier, found: EOF"),
+        ("CLUSTER i ON", "Expected: identifier, found: EOF"),
+        (
+            "CLUSTER t USING s.i",
+            "Expected: end of statement, found: .",
+        ),
+        ("CLUSTER s.i ON t", "Expected: end of statement, found: ON"),
+        (
+            "CLUSTER (VERBOSE) i ON t",
+            "Expected: end of statement, found: ON",
+        ),
+        ("CLUSTER t, u", "Expected: end of statement, found: ,"),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_cluster_statement())
+            .parse_sql_statements("CLUSTER t")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: an SQL statement, found: CLUSTER".to_string())
+    );
+
+    all_dialects().verified_stmt("SELECT cluster FROM cluster");
+}

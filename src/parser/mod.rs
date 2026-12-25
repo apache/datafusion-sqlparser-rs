@@ -778,6 +778,9 @@ impl<'a> Parser<'a> {
                     self.prev_token();
                     self.parse_export_data()
                 }
+                Keyword::CLUSTER if self.dialect.supports_cluster_statement() => {
+                    self.parse_cluster().map(Into::into)
+                }
                 Keyword::VACUUM => {
                     self.prev_token();
                     self.parse_vacuum()
@@ -23202,6 +23205,47 @@ impl<'a> Parser<'a> {
             query,
             connection,
         }))
+    }
+
+    fn parse_cluster(&mut self) -> Result<ClusterStatement, ParserError> {
+        let mut verbose = false;
+        let mut options = None;
+        if self.peek_token_ref().token == Token::LParen {
+            options = Some(self.parse_utility_options()?);
+        } else {
+            verbose = self.parse_keyword(Keyword::VERBOSE);
+        }
+
+        let target = if matches!(self.peek_token_ref().token, Token::SemiColon | Token::EOF) {
+            None
+        } else if options.is_none()
+            && matches!(&self.peek_nth_token_ref(1).token, Token::Word(w) if w.keyword == Keyword::ON)
+        {
+            let index_name = self.parse_identifier()?;
+            self.expect_keyword_is(Keyword::ON)?;
+            let table_name = self.parse_object_name(false)?;
+            Some(ClusterTarget::IndexOnTable {
+                index_name,
+                table_name,
+            })
+        } else {
+            let table_name = self.parse_object_name(false)?;
+            let index_name = if self.parse_keyword(Keyword::USING) {
+                Some(self.parse_identifier()?)
+            } else {
+                None
+            };
+            Some(ClusterTarget::Table {
+                table_name,
+                index_name,
+            })
+        };
+
+        Ok(ClusterStatement {
+            verbose,
+            options,
+            target,
+        })
     }
 
     fn parse_vacuum(&mut self) -> Result<Statement, ParserError> {

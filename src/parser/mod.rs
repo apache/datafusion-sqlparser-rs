@@ -15003,6 +15003,44 @@ impl<'a> Parser<'a> {
         }
     }
 
+    fn parse_rows_from_keywords(&mut self) -> bool {
+        self.dialect.supports_rows_from_table_factor()
+            && self.parse_keywords(&[Keyword::ROWS, Keyword::FROM])
+    }
+
+    fn parse_rows_from_table_factor(&mut self, lateral: bool) -> Result<TableFactor, ParserError> {
+        self.expect_token(&Token::LParen)?;
+        let functions = self.parse_comma_separated(Parser::parse_rows_from_function)?;
+        self.expect_token(&Token::RParen)?;
+        let with_ordinality = self.parse_keywords(&[Keyword::WITH, Keyword::ORDINALITY]);
+        let alias = self.maybe_parse_table_alias()?;
+        Ok(TableFactor::RowsFrom {
+            lateral,
+            functions,
+            with_ordinality,
+            alias,
+        })
+    }
+
+    fn parse_rows_from_function(&mut self) -> Result<RowsFromFunction, ParserError> {
+        let name = self.parse_object_name(false)?;
+        let expr = self.parse_function(name)?;
+        let column_defs = if self.parse_keyword(Keyword::AS) {
+            self.expect_token(&Token::LParen)?;
+            let column_defs = self.parse_comma_separated(|p| {
+                Ok(TableAliasColumnDef {
+                    name: p.parse_identifier()?,
+                    data_type: Some(p.parse_data_type()?),
+                })
+            })?;
+            self.expect_token(&Token::RParen)?;
+            column_defs
+        } else {
+            vec![]
+        };
+        Ok(RowsFromFunction { expr, column_defs })
+    }
+
     fn parse_table_index_hints(&mut self) -> Result<Vec<TableIndexDirective>, ParserError> {
         let mut hints = vec![];
         while let Some(hint_type) =
@@ -18187,6 +18225,8 @@ impl<'a> Parser<'a> {
             // LATERAL must always be followed by a subquery or table function.
             if self.consume_token(&Token::LParen) {
                 self.parse_derived_table_factor(Lateral)
+            } else if self.parse_rows_from_keywords() {
+                self.parse_rows_from_table_factor(true)
             } else {
                 let name = self.parse_object_name(false)?;
                 self.expect_token(&Token::LParen)?;
@@ -18201,6 +18241,8 @@ impl<'a> Parser<'a> {
                     alias,
                 })
             }
+        } else if self.parse_rows_from_keywords() {
+            self.parse_rows_from_table_factor(false)
         } else if self.parse_keyword(Keyword::TABLE) {
             // parse table function (SELECT * FROM TABLE (<expr>) [ AS <alias> ])
             self.expect_token(&Token::LParen)?;
@@ -18313,6 +18355,7 @@ impl<'a> Parser<'a> {
                         | TableFactor::XmlTable { alias, .. }
                         | TableFactor::OpenJsonTable { alias, .. }
                         | TableFactor::TableFunction { alias, .. }
+                        | TableFactor::RowsFrom { alias, .. }
                         | TableFactor::Pivot { alias, .. }
                         | TableFactor::Unpivot { alias, .. }
                         | TableFactor::MatchRecognize { alias, .. }

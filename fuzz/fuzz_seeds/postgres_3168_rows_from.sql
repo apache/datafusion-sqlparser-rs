@@ -1,0 +1,1 @@
+SELECT * FROM t, LATERAL ROWS FROM (f(t.x) AS (a int), g()) WITH ORDINALITY AS r

@@ -477,6 +477,13 @@ pub enum AlterTableOperation {
     ///
     /// Note: this is PostgreSQL-specific.
     SetUnlogged,
+    /// `SET TABLESPACE new_tablespace`
+    ///
+    /// Note: this is PostgreSQL-specific <https://www.postgresql.org/docs/current/sql-altertable.html>
+    SetTablespace {
+        /// Target tablespace name.
+        tablespace_name: Ident,
+    },
     /// `OWNER TO { <new_owner> | CURRENT_ROLE | CURRENT_USER | SESSION_USER }`
     ///
     /// Note: this is PostgreSQL-specific <https://www.postgresql.org/docs/current/sql-altertable.html>
@@ -1110,6 +1117,9 @@ impl fmt::Display for AlterTableOperation {
             }
             AlterTableOperation::SetUnlogged => {
                 write!(f, "SET UNLOGGED")
+            }
+            AlterTableOperation::SetTablespace { tablespace_name } => {
+                write!(f, "SET TABLESPACE {tablespace_name}")
             }
             AlterTableOperation::FreezePartition {
                 partition,

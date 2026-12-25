@@ -12242,6 +12242,10 @@ impl<'a> Parser<'a> {
             AlterTableOperation::SetLogged
         } else if self.parse_keywords(&[Keyword::SET, Keyword::UNLOGGED]) {
             AlterTableOperation::SetUnlogged
+        } else if self.parse_keywords(&[Keyword::SET, Keyword::TABLESPACE]) {
+            AlterTableOperation::SetTablespace {
+                tablespace_name: self.parse_identifier()?,
+            }
         } else if self.parse_keywords(&[Keyword::SET, Keyword::SCHEMA]) {
             AlterTableOperation::SetSchema {
                 schema_name: self.parse_object_name(false)?,

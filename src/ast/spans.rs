@@ -1039,6 +1039,7 @@ impl Spanned for Delete {
             using,
             selection,
             returning,
+            returning_into,
             output,
             order_by,
             limit,
@@ -1059,6 +1060,7 @@ impl Spanned for Delete {
                     )
                     .chain(selection.iter().map(|i| i.span()))
                     .chain(returning.iter().flat_map(|i| i.iter().map(|k| k.span())))
+                    .chain(returning_into.iter().flatten().map(Spanned::span))
                     .chain(output.iter().map(|i| i.span()))
                     .chain(order_by.iter().map(|i| i.span()))
                     .chain(limit.iter().map(|i| i.span()))
@@ -1079,6 +1081,7 @@ impl Spanned for Update {
             from,
             selection,
             returning,
+            returning_into,
             output,
             or: _,
             order_by,
@@ -1094,6 +1097,7 @@ impl Spanned for Update {
                 .chain(from.iter().map(|i| i.span()))
                 .chain(selection.iter().map(|i| i.span()))
                 .chain(returning.iter().flat_map(|i| i.iter().map(|k| k.span())))
+                .chain(returning_into.iter().flatten().map(Spanned::span))
                 .chain(output.iter().map(|i| i.span()))
                 .chain(order_by.iter().map(|i| i.span()))
                 .chain(limit.iter().map(|i| i.span()))
@@ -1524,6 +1528,7 @@ impl Spanned for Insert {
             has_table_keyword: _, // bool
             on,
             returning,
+            returning_into,
             output,
             replace_into: _, // bool
             priority: _,     // todo, mysql specific
@@ -1548,6 +1553,7 @@ impl Spanned for Insert {
                 .chain(after_columns.iter().map(|i| i.span))
                 .chain(on.as_ref().map(|i| i.span()))
                 .chain(returning.iter().flat_map(|i| i.iter().map(|k| k.span())))
+                .chain(returning_into.iter().flatten().map(Spanned::span))
                 .chain(output.iter().map(|i| i.span())),
         )
     }
@@ -2864,9 +2870,11 @@ impl Spanned for OutputClause {
             OutputClause::Returning {
                 returning_token,
                 select_items,
+                into_targets,
             } => union_spans(
                 core::iter::once(returning_token.0.span)
-                    .chain(select_items.iter().map(Spanned::span)),
+                    .chain(select_items.iter().map(Spanned::span))
+                    .chain(into_targets.iter().flatten().map(Spanned::span)),
             ),
         }
     }

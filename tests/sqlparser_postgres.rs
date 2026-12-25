@@ -15340,3 +15340,42 @@ fn parse_alter_database_options() {
         );
     }
 }
+
+#[test]
+fn parse_alter_table_set_tablespace() {
+    let dialects = pg_and_generic();
+    assert_eq!(
+        alter_table_op_with_name(
+            dialects.verified_stmt("ALTER TABLE t SET TABLESPACE ts"),
+            "t"
+        ),
+        AlterTableOperation::SetTablespace {
+            tablespace_name: Ident::new("ts"),
+        }
+    );
+
+    for sql in [
+        r#"ALTER TABLE IF EXISTS ONLY s.t SET TABLESPACE "My Space""#,
+        "ALTER TABLE t SET TABLESPACE ts, SET LOGGED",
+        "ALTER TABLE t ADD COLUMN c INT, SET TABLESPACE ts",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+
+    for (sql, error) in [
+        (
+            "ALTER TABLE t SET TABLESPACE",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER TABLE t SET TABLESPACE ts NOWAIT",
+            "Expected: end of statement, found: NOWAIT",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}

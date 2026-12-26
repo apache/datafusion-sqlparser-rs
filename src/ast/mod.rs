@@ -3587,11 +3587,13 @@ pub enum Set {
     /// SET TRANSACTION ...
     /// ```
     SetTransaction {
+        /// Optional scope written before `TRANSACTION`, as in `SET GLOBAL TRANSACTION`.
+        scope: Option<ContextModifier>,
         /// Transaction modes (e.g., ISOLATION LEVEL, READ ONLY).
         modes: Vec<TransactionMode>,
         /// Optional snapshot value for transaction snapshot control.
         snapshot: Option<ValueWithSpan>,
-        /// `true` when the `SESSION` keyword was used.
+        /// `true` for `SET SESSION CHARACTERISTICS AS TRANSACTION`.
         session: bool,
     },
 }
@@ -3622,6 +3624,7 @@ impl Display for Set {
             Self::SetSessionAuthorization(kind) => write!(f, "SET SESSION AUTHORIZATION {kind}"),
             Self::SetSessionParam(kind) => write!(f, "SET {kind}"),
             Self::SetTransaction {
+                scope,
                 modes,
                 snapshot,
                 session,
@@ -3629,7 +3632,8 @@ impl Display for Set {
                 if *session {
                     write!(f, "SET SESSION CHARACTERISTICS AS TRANSACTION")?;
                 } else {
-                    write!(f, "SET TRANSACTION")?;
+                    let scope = scope.map(|s| s.to_string()).unwrap_or_default();
+                    write!(f, "SET {scope}TRANSACTION")?;
                 }
                 if !modes.is_empty() {
                     write!(f, " {}", display_comma_separated(modes))?;

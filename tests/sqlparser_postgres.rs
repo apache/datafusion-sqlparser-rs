@@ -4102,6 +4102,7 @@ fn test_transaction_statement() {
     assert_eq!(
         statement,
         Statement::Set(Set::SetTransaction {
+            scope: None,
             modes: vec![],
             snapshot: Some(Value::SingleQuotedString(String::from("000003A1-1")).with_empty_span()),
             session: false
@@ -4111,6 +4112,7 @@ fn test_transaction_statement() {
     assert_eq!(
         statement,
         Statement::Set(Set::SetTransaction {
+            scope: None,
             modes: vec![
                 TransactionMode::AccessMode(TransactionAccessMode::ReadOnly),
                 TransactionMode::AccessMode(TransactionAccessMode::ReadWrite),

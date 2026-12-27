@@ -21690,8 +21690,10 @@ fn parse_xmlparse() {
     dialects.verified_stmt("SELECT xmlparse(document x) OVER (PARTITION BY y)");
 
     // On dialects without XML support, `xmlparse` stays a regular function
-    // and the special `CONTENT <expr>` syntax is rejected.
-    let others = all_dialects_except(|d| d.supports_xml_expressions());
+    // and the special `CONTENT <expr>` syntax is rejected. Redshift accepts
+    // the input as a generic typed string instead.
+    let others =
+        all_dialects_except(|d| d.supports_xml_expressions() || d.is::<RedshiftSqlDialect>());
     others.verified_only_select("SELECT xmlparse(1)");
     assert_eq!(
         ParserError::ParserError("Expected: ), found: '<a/>'".to_string()),

@@ -518,3 +518,17 @@ fn parse_approximate_percentile_disc() {
         "SELECT APPROXIMATE AS PERCENTILE_DISC FROM t",
     );
 }
+
+#[test]
+fn parse_redshift_generic_typed_strings() {
+    redshift().verified_stmt("SELECT regtype 'int4'");
+    redshift().verified_stmt("SELECT regproc 'version'");
+    redshift().verified_stmt("SELECT pg_catalog.regtype 'int4'");
+    redshift().verified_stmt(r#"SELECT "regtype" 'int4'"#);
+
+    let select = redshift().verified_only_select("SELECT regtype");
+    assert!(matches!(
+        select.projection.as_slice(),
+        [SelectItem::UnnamedExpr(Expr::Identifier(_))]
+    ));
+}

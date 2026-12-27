@@ -161,6 +161,12 @@ impl Dialect for RedshiftSqlDialect {
         true
     }
 
+    /// Redshift accepts PostgreSQL's generic typed string literal syntax, such
+    /// as `regtype 'int4'`.
+    fn is_custom_type_typed_string(&self, first_keyword: Keyword, qualified: bool) -> bool {
+        PostgreSqlDialect {}.is_custom_type_typed_string(first_keyword, qualified)
+    }
+
     fn supports_select_wildcard_exclude(&self) -> bool {
         true
     }

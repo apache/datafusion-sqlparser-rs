@@ -264,7 +264,7 @@ progress of your improvements as you continue working on the feature branch.
 
 ## Licensing
 
-All code in this repository is licensed under the [Apache Software License 2.0](LICENSE.txt).
+All code in this repository is licensed under the [Apache Software License 2.0](LICENSE.TXT).
 
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in the work by you, as defined in the Apache-2.0 license, shall be

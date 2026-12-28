@@ -12100,8 +12100,21 @@ fn parse_offset_and_limit() {
     let ast = verified_query(sql);
     assert_eq!(ast.limit_clause, expected_limit_clause);
 
-    // different order is OK
-    one_statement_parses_to("SELECT foo FROM bar OFFSET 2 LIMIT 1", sql);
+    // `OFFSET` before `LIMIT` keeps its order when printed, as some
+    // dialects (e.g. Trino) only accept that order
+    let ast = verified_query("SELECT foo FROM bar OFFSET 2 LIMIT 1");
+    assert_eq!(
+        ast.limit_clause,
+        Some(LimitClause::OffsetLimit {
+            offset: Offset {
+                value: Expr::value(number("2")),
+                rows: OffsetRows::None,
+            },
+            limit: Expr::value(number("1")),
+            limit_by: vec![],
+        })
+    );
+    verified_stmt("SELECT foo FROM bar OFFSET 2 ROWS LIMIT 1");
 
     // mysql syntax is ok for some dialects
     all_dialects_where(|d| d.supports_limit_comma())

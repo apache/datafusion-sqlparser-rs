@@ -989,6 +989,8 @@ fn parse_limit_by() {
     clickhouse_and_generic()
         .parse_sql_statements("SELECT * FROM T OFFSET 5 BY foo")
         .expect_err("BY with OFFSET but without LIMIT");
+    clickhouse_and_generic().verified_stmt("SELECT * FROM T LIMIT 1 BY asset OFFSET 5");
+    clickhouse_and_generic().verified_stmt("SELECT * FROM T OFFSET 5 LIMIT 1 BY asset");
 }
 
 #[test]

@@ -3198,6 +3198,8 @@ pub enum LimitClause {
         offset: Option<Offset>,
         /// Optional `BY { <expr>,... }` list used by some dialects (ClickHouse).
         limit_by: Vec<Expr>,
+        /// `true` if `OFFSET` was written before `LIMIT`, e.g. `OFFSET 5 LIMIT 10`.
+        offset_before_limit: bool,
     },
     /// MySQL-specific syntax: `LIMIT <offset>, <limit>` (order reversed).
     OffsetCommaLimit {
@@ -3215,12 +3217,20 @@ impl fmt::Display for LimitClause {
                 limit,
                 limit_by,
                 offset,
+                offset_before_limit,
             } => {
+                if *offset_before_limit {
+                    if let Some(ref offset) = offset {
+                        write!(f, " {offset}")?;
+                    }
+                }
                 if let Some(ref limit) = limit {
                     write!(f, " LIMIT {limit}")?;
                 }
-                if let Some(ref offset) = offset {
-                    write!(f, " {offset}")?;
+                if !*offset_before_limit {
+                    if let Some(ref offset) = offset {
+                        write!(f, " {offset}")?;
+                    }
                 }
                 if !limit_by.is_empty() {
                     debug_assert!(limit.is_some());

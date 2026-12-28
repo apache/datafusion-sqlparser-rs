@@ -148,6 +148,7 @@ impl Spanned for LimitClause {
                 limit,
                 offset,
                 limit_by,
+                offset_before_limit: _,
             } => union_spans(
                 limit
                     .iter()

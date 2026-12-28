@@ -1016,6 +1016,7 @@ fn parse_simple_select() {
         limit: Some(Expr::value(number("5"))),
         offset: None,
         limit_by: vec![],
+        offset_before_limit: false,
     };
     assert_eq!(Some(expected_limit_clause), select.limit_clause);
 }
@@ -1040,6 +1041,7 @@ fn parse_limit_is_not_an_alias() {
         limit: Some(Expr::value(number("1"))),
         offset: None,
         limit_by: vec![],
+        offset_before_limit: false,
     };
     assert_eq!(Some(expected_limit_clause), ast.limit_clause);
 
@@ -1048,6 +1050,7 @@ fn parse_limit_is_not_an_alias() {
         limit: Some(Expr::value(number("5"))),
         offset: None,
         limit_by: vec![],
+        offset_before_limit: false,
     };
     assert_eq!(Some(expected_limit_clause), ast.limit_clause);
 }
@@ -3245,6 +3248,7 @@ fn parse_select_order_by_limit() {
         limit: Some(Expr::value(number("2"))),
         offset: None,
         limit_by: vec![],
+        offset_before_limit: false,
     };
     assert_eq!(Some(expected_limit_clause), select.limit_clause);
 }
@@ -3411,6 +3415,7 @@ fn parse_select_order_by_nulls_order() {
         limit: Some(Expr::value(number("2"))),
         offset: None,
         limit_by: vec![],
+        offset_before_limit: false,
     };
     assert_eq!(Some(expected_limit_clause), select.limit_clause);
 }
@@ -9978,6 +9983,7 @@ fn parse_offset() {
             rows: OffsetRows::Rows,
         }),
         limit_by: vec![],
+        offset_before_limit: false,
     });
     let ast = dialects.verified_query("SELECT foo FROM bar OFFSET 2 ROWS");
     assert_eq!(&ast.limit_clause, expected_limit_clause);
@@ -10007,6 +10013,7 @@ fn parse_offset() {
             rows: OffsetRows::Rows,
         }),
         limit_by: vec![],
+        offset_before_limit: false,
     };
     let ast = dialects.verified_query("SELECT 'foo' OFFSET 0 ROWS");
     assert_eq!(ast.limit_clause, Some(expected_limit_clause));
@@ -10017,6 +10024,7 @@ fn parse_offset() {
             rows: OffsetRows::Row,
         }),
         limit_by: vec![],
+        offset_before_limit: false,
     };
     let ast = dialects.verified_query("SELECT 'foo' OFFSET 1 ROW");
     assert_eq!(ast.limit_clause, Some(expected_limit_clause));
@@ -10027,6 +10035,7 @@ fn parse_offset() {
             rows: OffsetRows::None,
         }),
         limit_by: vec![],
+        offset_before_limit: false,
     };
     let ast = dialects.verified_query("SELECT 'foo' OFFSET 2");
     assert_eq!(ast.limit_clause, Some(expected_limit_clause));
@@ -10087,6 +10096,7 @@ fn parse_fetch() {
             rows: OffsetRows::Rows,
         }),
         limit_by: vec![],
+        offset_before_limit: false,
     });
     assert_eq!(ast.limit_clause, expected_limit_clause);
     assert_eq!(ast.fetch, fetch_first_two_rows_only);
@@ -10111,6 +10121,7 @@ fn parse_fetch() {
             rows: OffsetRows::Rows,
         }),
         limit_by: vec![],
+        offset_before_limit: false,
     });
     assert_eq!(&ast.limit_clause, expected_limit_clause);
     assert_eq!(ast.fetch, fetch_first_two_rows_only);
@@ -12004,6 +12015,7 @@ fn test_placeholder() {
             rows: OffsetRows::None,
         }),
         limit_by: vec![],
+        offset_before_limit: false,
     };
     assert_eq!(ast.limit_clause, Some(expected_limit_clause));
 
@@ -12096,12 +12108,25 @@ fn parse_offset_and_limit() {
             rows: OffsetRows::None,
         }),
         limit_by: vec![],
+        offset_before_limit: false,
     });
     let ast = verified_query(sql);
     assert_eq!(ast.limit_clause, expected_limit_clause);
 
-    // different order is OK
-    one_statement_parses_to("SELECT foo FROM bar OFFSET 2 LIMIT 1", sql);
+    // different order is OK, and is kept
+    let ast = verified_query("SELECT foo FROM bar OFFSET 2 LIMIT 1");
+    assert_eq!(
+        ast.limit_clause,
+        Some(LimitClause::LimitOffset {
+            limit: Some(Expr::value(number("1"))),
+            offset: Some(Offset {
+                value: Expr::value(number("2")),
+                rows: OffsetRows::None,
+            }),
+            limit_by: vec![],
+            offset_before_limit: true,
+        })
+    );
 
     // mysql syntax is ok for some dialects
     all_dialects_where(|d| d.supports_limit_comma())
@@ -12125,6 +12150,7 @@ fn parse_offset_and_limit() {
             rows: OffsetRows::None,
         }),
         limit_by: vec![],
+        offset_before_limit: false,
     };
     assert_eq!(ast.limit_clause, Some(expected_limit_clause),);
 
@@ -24472,4 +24498,21 @@ fn parse_rlike_and_regexp_null() {
             "{sql}"
         );
     }
+}
+
+#[test]
+fn parse_offset_before_limit() {
+    verified_stmt("SELECT foo FROM bar OFFSET 2 LIMIT 1");
+    verified_stmt("SELECT foo FROM bar OFFSET 2 ROWS LIMIT 1 + 2");
+    verified_stmt("SELECT foo FROM bar ORDER BY foo OFFSET (SELECT 1) LIMIT 2 * 3");
+    verified_stmt("SELECT * FROM (SELECT foo FROM bar OFFSET 2 LIMIT 1) LIMIT 3 OFFSET 4");
+    verified_stmt("SELECT foo FROM bar UNION SELECT foo FROM baz OFFSET 2 LIMIT 1");
+    all_dialects_where(|d| d.supports_limit_by())
+        .verified_stmt("SELECT * FROM t OFFSET 1 LIMIT 2 BY a");
+
+    // `LIMIT ALL` sets no limit, so there is no order to keep
+    one_statement_parses_to(
+        "SELECT foo FROM bar OFFSET 2 LIMIT ALL",
+        "SELECT foo FROM bar OFFSET 2",
+    );
 }

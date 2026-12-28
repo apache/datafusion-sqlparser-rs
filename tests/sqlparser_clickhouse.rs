@@ -1223,7 +1223,8 @@ fn parse_select_order_by_with_fill_interpolate() {
         Some(LimitClause::LimitOffset {
             limit: Some(Expr::value(number("2"))),
             offset: None,
-            limit_by: vec![]
+            limit_by: vec![],
+            offset_before_limit: false,
         })
     );
 }

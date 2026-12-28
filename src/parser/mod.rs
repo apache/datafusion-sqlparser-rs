@@ -15255,6 +15255,8 @@ impl<'a> Parser<'a> {
             (None, None)
         };
 
+        let offset_before_limit = offset.is_some() && matches!(limit, Some(Some(_)));
+
         if offset.is_none() && limit.is_some() && self.parse_keyword(Keyword::OFFSET) {
             offset = Some(self.parse_offset()?);
         }
@@ -15264,6 +15266,7 @@ impl<'a> Parser<'a> {
                 limit: limit.unwrap_or_default(),
                 offset,
                 limit_by: limit_by.unwrap_or_default(),
+                offset_before_limit,
             }))
         } else {
             Ok(None)

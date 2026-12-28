@@ -1,0 +1,1 @@
+SELECT foo FROM bar OFFSET 2 LIMIT 1;

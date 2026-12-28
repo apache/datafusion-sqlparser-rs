@@ -20872,6 +20872,7 @@ impl<'a> Parser<'a> {
     }
 
     /// Parse a single function argument, handling named and unnamed variants.
+    #[cfg_attr(feature = "recursive-protection", recursive::recursive)]
     pub fn parse_function_args(&mut self) -> Result<FunctionArg, ParserError> {
         // Parse the argument expression once, then check for a named-arg
         // operator. Parsing it speculatively and re-parsing on the unnamed

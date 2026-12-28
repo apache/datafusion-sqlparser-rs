@@ -22400,7 +22400,8 @@ impl<'a> Parser<'a> {
     /// columns. The options form an unordered list, each allowed at most once.
     ///
     /// `AS <data_type>` and `OWNED BY` are options of `CREATE SEQUENCE` only, so
-    /// `allow_type_and_owner` gates them off for an identity column.
+    /// `allow_type_and_owner` gates them off for an identity column, and
+    /// `SEQUENCE NAME` is an identity column option only.
     fn parse_sequence_options(
         &mut self,
         allow_type_and_owner: bool,
@@ -22445,6 +22446,13 @@ impl<'a> Parser<'a> {
                 (SequenceOptions::Cycle(true), "CYCLE | NO CYCLE")
             } else if self.parse_keyword(Keyword::CYCLE) {
                 (SequenceOptions::Cycle(false), "CYCLE | NO CYCLE")
+            } else if !allow_type_and_owner
+                && self.parse_keywords(&[Keyword::SEQUENCE, Keyword::NAME])
+            {
+                (
+                    SequenceOptions::SequenceName(self.parse_object_name(false)?),
+                    "SEQUENCE NAME",
+                )
             } else if allow_type_and_owner && self.parse_keyword(Keyword::AS) {
                 //[ AS data_type ]
                 (SequenceOptions::DataType(self.parse_data_type()?), "AS")

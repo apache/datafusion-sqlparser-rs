@@ -24473,3 +24473,20 @@ fn parse_rlike_and_regexp_null() {
         );
     }
 }
+
+#[test]
+#[cfg(feature = "recursive-protection")]
+fn nested_table_function_arguments_do_not_overflow_the_stack() {
+    let sql = (0..6).fold("SELECT 1".to_owned(), |inner, _| {
+        format!("SELECT * FROM f(({inner}))")
+    });
+    for stack_kib in (256..=2048).step_by(4) {
+        let sql = sql.clone();
+        std::thread::Builder::new()
+            .stack_size(stack_kib * 1024)
+            .spawn(move || Parser::parse_sql(&GenericDialect {}, &sql).unwrap())
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+}

@@ -1120,7 +1120,10 @@ impl<'a> Parser<'a> {
                         self.prev_token();
                         tables = self.parse_comma_separated(|p| p.parse_object_name(false))?;
                     }
-                    _ => break,
+                    _ => {
+                        self.prev_token();
+                        break;
+                    }
                 }
             }
 

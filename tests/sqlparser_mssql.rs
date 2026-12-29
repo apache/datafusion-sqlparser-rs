@@ -2997,3 +2997,63 @@ fn parse_quoted_statement_keyword_aliases() {
     ms().verified_stmt("SELECT * FROM t [PRINT]");
     ms().verified_stmt("SELECT * FROM t AS [PRINT]");
 }
+
+/// Parse `sql` under MSSQL on a helper thread, failing the test if it takes over 5 seconds.
+fn parse_mssql_within_timeout(sql: String) -> Result<Vec<Statement>, ParserError> {
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
+
+    let (tx, rx) = mpsc::channel();
+    // Deep nesting needs more than the default thread stack in debug builds.
+    thread::Builder::new()
+        .stack_size(64 * 1024 * 1024)
+        .spawn(move || {
+            let _ = tx.send(
+                Parser::new(&MsSqlDialect {})
+                    .with_recursion_limit(256)
+                    .try_with_sql(&sql)
+                    .and_then(|mut p| p.parse_statements()),
+            );
+        })
+        .unwrap();
+    rx.recv_timeout(Duration::from_secs(5))
+        .expect("parser should finish quickly, not loop exponentially")
+}
+
+#[test]
+fn parse_nested_describe_in_if_block_no_exponential_blowup() {
+    // Every `DESC DESC` pair falls back to describing a table named `desc` after parsing the
+    // rest of the input as a statement; the blocks are never closed, so all of them fail.
+    let sql = "IF [a] BEGIN DESC DESC DESC DESC DESC ".repeat(24);
+    parse_mssql_within_timeout(sql).unwrap_err();
+
+    let mut sql = "SELECT 1".to_string();
+    for _ in 0..32 {
+        sql = format!("IF [a] BEGIN DESC DESC DESC {sql} END");
+    }
+    let statements = parse_mssql_within_timeout(sql).unwrap();
+    assert_eq!(statements.len(), 1);
+}
+
+#[test]
+fn parse_nested_describe_outcomes() {
+    // A nested explain is still rejected, and a nested `DESC` that cannot start a statement
+    // still names a table.
+    assert_eq!(
+        ms().parse_sql_statements("DESC DESC t"),
+        Err(ParserError::ParserError(
+            "Explain must be root of the plan".to_string()
+        ))
+    );
+    match ms().verified_stmt("DESCRIBE describe") {
+        Statement::ExplainTable { table_name, .. } => {
+            assert_eq!(table_name.to_string(), "describe")
+        }
+        other => panic!("expected ExplainTable, got {other:?}"),
+    }
+    ms().one_statement_parses_to(
+        "IF 1 = 1 BEGIN DESC DESC DESC t END",
+        "IF 1 = 1 BEGIN DESC DESC; DESC t; END",
+    );
+}

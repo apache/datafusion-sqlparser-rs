@@ -24473,3 +24473,73 @@ fn parse_rlike_and_regexp_null() {
         );
     }
 }
+
+#[test]
+fn parse_table_version_qualifiers_need_parens() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+
+    for sql in [
+        "SELECT * FROM t AT(TIMESTAMP => '2024-01-01')",
+        "SELECT * FROM t BEFORE(STATEMENT => 'x')",
+        "SELECT * FROM t CHANGES(INFORMATION => DEFAULT) AT(TIMESTAMP => 1)",
+        "SELECT * FROM t FOR SYSTEM_TIME AS OF '2024-01-01'",
+        "SELECT * FROM t TIMESTAMP AS OF '2024-01-01'",
+        "SELECT * FROM t VERSION AS OF 1",
+    ] {
+        let select = generic.verified_only_select(sql);
+        assert_matches!(
+            &select.from[0].relation,
+            TableFactor::Table {
+                version: Some(_),
+                alias: None,
+                ..
+            }
+        );
+    }
+
+    // CHANGES requires a following AT or BEFORE qualifier.
+    assert_eq!(
+        generic
+            .parse_sql_statements("SELECT * FROM t CHANGES(INFORMATION => DEFAULT)")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: identifier, found: EOF"
+    );
+
+    // Without a following `(`, these words remain bare table aliases.
+    let versioning = all_dialects_where(|d| d.supports_table_versioning());
+    for alias in ["at", "before", "changes"] {
+        for sql in [
+            format!("SELECT * FROM t {alias}"),
+            format!("SELECT * FROM t {alias} WHERE {alias}.a = 1"),
+        ] {
+            let select = versioning.verified_only_select(&sql);
+            match &select.from[0].relation {
+                TableFactor::Table {
+                    version: None,
+                    alias: Some(table_alias),
+                    ..
+                } => assert_eq!(table_alias.name.value, alias, "{sql}"),
+                other => panic!("{sql}: unexpected relation {other:?}"),
+            }
+        }
+    }
+
+    let select = versioning.verified_only_select("SELECT * FROM t AS at (a, b)");
+    match &select.from[0].relation {
+        TableFactor::Table {
+            version: None,
+            alias: Some(table_alias),
+            ..
+        } => {
+            assert_eq!(table_alias.name.value, "at");
+            let columns: Vec<&str> = table_alias
+                .columns
+                .iter()
+                .map(|c| c.name.value.as_str())
+                .collect();
+            assert_eq!(columns, vec!["a", "b"]);
+        }
+        other => panic!("unexpected relation {other:?}"),
+    }
+}

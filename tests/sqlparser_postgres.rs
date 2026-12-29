@@ -5966,6 +5966,7 @@ fn parse_drop_function() {
     assert_eq!(
         pg().verified_stmt(sql),
         Statement::DropFunction(DropFunction {
+            temporary: false,
             if_exists: true,
             func_desc: vec![FunctionDesc {
                 name: ObjectName::from(vec![Ident {
@@ -5983,6 +5984,7 @@ fn parse_drop_function() {
     assert_eq!(
         pg().verified_stmt(sql),
         Statement::DropFunction(DropFunction {
+            temporary: false,
             if_exists: true,
             func_desc: vec![FunctionDesc {
                 name: ObjectName::from(vec![Ident {
@@ -6010,6 +6012,7 @@ fn parse_drop_function() {
     assert_eq!(
         pg().verified_stmt(sql),
         Statement::DropFunction(DropFunction {
+            temporary: false,
             if_exists: true,
             func_desc: vec![
                 FunctionDesc {

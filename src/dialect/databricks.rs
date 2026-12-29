@@ -161,4 +161,9 @@ impl Dialect for DatabricksDialect {
     fn supports_pipe_operator(&self) -> bool {
         true
     }
+
+    /// See <https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-drop-function>
+    fn supports_drop_temporary_function(&self) -> bool {
+        true
+    }
 }

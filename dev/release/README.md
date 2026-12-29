@@ -185,3 +185,13 @@ crates.io homepage: https://crates.io/crates/sqlparser_derive
 ```shell
 (cd derive && cargo publish
 ```
+
+### Update the download page
+
+Wait at least an hour after uploading the release with `release-tarball.sh`, as required by the [ASF release policy](https://www.apache.org/legal/release-policy.html#release-announcements), then open a pull request against [apache/datafusion](https://github.com/apache/datafusion) that updates the `DataFusion SQL Parser` entry in `docs/source/download.md`, replacing the previous release's source archive, `.asc` signature, and `.sha512` checksum links with the new release (for example, `0.52.0`):
+
+- Source archive: `https://www.apache.org/dyn/closer.lua/datafusion/datafusion-sqlparser-rs-0.52.0/apache-datafusion-sqlparser-rs-0.52.0.tar.gz?action=download`
+- Signature (`.asc`): `https://downloads.apache.org/datafusion/datafusion-sqlparser-rs-0.52.0/apache-datafusion-sqlparser-rs-0.52.0.tar.gz.asc`
+- Checksum (`.sha512`): `https://downloads.apache.org/datafusion/datafusion-sqlparser-rs-0.52.0/apache-datafusion-sqlparser-rs-0.52.0.tar.gz.sha512`
+
+Wait for the pull request to merge and the site to deploy, then check that <https://datafusion.apache.org/download> shows the new release and that all three links work.

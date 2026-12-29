@@ -24473,3 +24473,29 @@ fn parse_rlike_and_regexp_null() {
         );
     }
 }
+
+#[test]
+fn parse_show_create_database_and_schema() {
+    for sql in [
+        "SHOW CREATE DATABASE d",
+        "SHOW CREATE SCHEMA s",
+        "SHOW CREATE SCHEMA c.s",
+        "SHOW CREATE DATABASE IF NOT EXISTS d",
+        "SHOW CREATE SCHEMA IF NOT EXISTS s",
+    ] {
+        all_dialects().verified_stmt(sql);
+    }
+
+    for (sql, error) in [
+        ("SHOW CREATE SCHEMA", "Expected: identifier, found: EOF"),
+        (
+            "SHOW CREATE TABLE IF NOT EXISTS t",
+            "Expected: end of statement, found: NOT",
+        ),
+    ] {
+        assert_eq!(
+            all_dialects().parse_sql_statements(sql),
+            Err(ParserError::ParserError(error.to_string()))
+        );
+    }
+}

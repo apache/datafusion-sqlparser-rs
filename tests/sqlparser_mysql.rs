@@ -567,15 +567,27 @@ fn parse_show_create() {
         ShowCreateObject::Function,
         ShowCreateObject::Procedure,
         ShowCreateObject::View,
+        ShowCreateObject::Database,
+        ShowCreateObject::Schema,
     ] {
         assert_eq!(
             mysql_and_generic().verified_stmt(format!("SHOW CREATE {obj_type} myident").as_str()),
             Statement::ShowCreate {
                 obj_type: *obj_type,
+                if_not_exists: false,
                 obj_name: obj_name.clone(),
             }
         );
     }
+
+    assert_eq!(
+        mysql_and_generic().verified_stmt("SHOW CREATE DATABASE IF NOT EXISTS myident"),
+        Statement::ShowCreate {
+            obj_type: ShowCreateObject::Database,
+            if_not_exists: true,
+            obj_name,
+        }
+    );
 }
 
 #[test]

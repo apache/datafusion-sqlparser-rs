@@ -17825,6 +17825,8 @@ impl<'a> Parser<'a> {
             Keyword::PROCEDURE,
             Keyword::EVENT,
             Keyword::VIEW,
+            Keyword::DATABASE,
+            Keyword::SCHEMA,
         ])? {
             Keyword::TABLE => Ok(ShowCreateObject::Table),
             Keyword::TRIGGER => Ok(ShowCreateObject::Trigger),
@@ -17832,14 +17834,24 @@ impl<'a> Parser<'a> {
             Keyword::PROCEDURE => Ok(ShowCreateObject::Procedure),
             Keyword::EVENT => Ok(ShowCreateObject::Event),
             Keyword::VIEW => Ok(ShowCreateObject::View),
+            Keyword::DATABASE => Ok(ShowCreateObject::Database),
+            Keyword::SCHEMA => Ok(ShowCreateObject::Schema),
             keyword => Err(ParserError::ParserError(format!(
                 "Unable to map keyword to ShowCreateObject: {keyword:?}"
             ))),
         }?;
 
+        let if_not_exists = matches!(
+            obj_type,
+            ShowCreateObject::Database | ShowCreateObject::Schema
+        ) && self.parse_keywords(&[Keyword::IF, Keyword::NOT, Keyword::EXISTS]);
         let obj_name = self.parse_object_name(false)?;
 
-        Ok(Statement::ShowCreate { obj_type, obj_name })
+        Ok(Statement::ShowCreate {
+            obj_type,
+            if_not_exists,
+            obj_name,
+        })
     }
 
     /// Parse `SHOW COLUMNS`/`SHOW FIELDS` and return a `ShowColumns` statement.

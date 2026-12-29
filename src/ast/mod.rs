@@ -2683,12 +2683,16 @@ impl fmt::Display for AddDropSync {
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 /// Object kinds supported by `SHOW CREATE` statements.
 pub enum ShowCreateObject {
+    /// A database object for `SHOW CREATE DATABASE`.
+    Database,
     /// An event object for `SHOW CREATE EVENT`.
     Event,
     /// A function object for `SHOW CREATE FUNCTION`.
     Function,
     /// A procedure object for `SHOW CREATE PROCEDURE`.
     Procedure,
+    /// A schema object for `SHOW CREATE SCHEMA`.
+    Schema,
     /// A table object for `SHOW CREATE TABLE`.
     Table,
     /// A trigger object for `SHOW CREATE TRIGGER`.
@@ -2700,9 +2704,11 @@ pub enum ShowCreateObject {
 impl fmt::Display for ShowCreateObject {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
+            ShowCreateObject::Database => f.write_str("DATABASE"),
             ShowCreateObject::Event => f.write_str("EVENT"),
             ShowCreateObject::Function => f.write_str("FUNCTION"),
             ShowCreateObject::Procedure => f.write_str("PROCEDURE"),
+            ShowCreateObject::Schema => f.write_str("SCHEMA"),
             ShowCreateObject::Table => f.write_str("TABLE"),
             ShowCreateObject::Trigger => f.write_str("TRIGGER"),
             ShowCreateObject::View => f.write_str("VIEW"),
@@ -4426,11 +4432,11 @@ pub enum Statement {
     /// ```sql
     /// SHOW CREATE TABLE
     /// ```
-    ///
-    /// Note: this is a MySQL-specific statement.
     ShowCreate {
         /// The kind of object being shown (TABLE, VIEW, etc.).
         obj_type: ShowCreateObject,
+        /// `true` when MySQL's `IF NOT EXISTS` was present (`DATABASE` and `SCHEMA` only).
+        if_not_exists: bool,
         /// The name of the object to show create statement for.
         obj_name: ObjectName,
     },
@@ -6141,9 +6147,16 @@ impl fmt::Display for Statement {
                 }
                 Ok(())
             }
-            Statement::ShowCreate { obj_type, obj_name } => {
-                write!(f, "SHOW CREATE {obj_type} {obj_name}",)?;
-                Ok(())
+            Statement::ShowCreate {
+                obj_type,
+                if_not_exists,
+                obj_name,
+            } => {
+                write!(
+                    f,
+                    "SHOW CREATE {obj_type} {if_not_exists}{obj_name}",
+                    if_not_exists = if *if_not_exists { "IF NOT EXISTS " } else { "" },
+                )
             }
             Statement::ShowColumns {
                 extended,

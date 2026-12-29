@@ -1,0 +1,1 @@
+SELECT TRIM(s, 'x')

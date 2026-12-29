@@ -7099,14 +7099,7 @@ impl<'a> Parser<'a> {
                     format!("Internal parser error: unexpected keyword `{unexpected_keyword}` in trigger exec body"),
                 )),
             },
-            name: self.parse_object_name(false)?,
-            args: if self.consume_token(&Token::LParen) {
-                let args = self.parse_comma_separated0(Self::parse_trigger_exec_arg, Token::RParen)?;
-                self.expect_token(&Token::RParen)?;
-                Some(args)
-            } else {
-                None
-            },
+            func_desc: self.parse_function_desc_with(Self::parse_trigger_exec_arg)?,
         })
     }
 
@@ -8705,13 +8698,20 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_function_desc(&mut self) -> Result<FunctionDesc, ParserError> {
+        self.parse_function_desc_with(Parser::parse_function_arg)
+    }
+
+    fn parse_function_desc_with<Arg>(
+        &mut self,
+        parse_arg: impl FnMut(&mut Self) -> Result<Arg, ParserError>,
+    ) -> Result<FunctionDesc<Arg>, ParserError> {
         let name = self.parse_object_name(false)?;
 
         let args = if self.consume_token(&Token::LParen) {
             if self.consume_token(&Token::RParen) {
                 Some(vec![])
             } else {
-                let args = self.parse_comma_separated(Parser::parse_function_arg)?;
+                let args = self.parse_comma_separated(parse_arg)?;
                 self.expect_token(&Token::RParen)?;
                 Some(args)
             }

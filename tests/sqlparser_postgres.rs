@@ -7377,8 +7377,10 @@ fn parse_create_simple_before_insert_trigger() {
         condition: None,
         exec_body: Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            name: ObjectName::from(vec![Ident::new("check_account_insert")]),
-            args: None,
+            func_desc: FunctionDesc {
+                name: ObjectName::from(vec![Ident::new("check_account_insert")]),
+                args: None,
+            },
         }),
         statements_as: false,
         statements: None,
@@ -7414,8 +7416,10 @@ fn parse_create_after_update_trigger_with_condition() {
         }))),
         exec_body: Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            name: ObjectName::from(vec![Ident::new("check_account_update")]),
-            args: None,
+            func_desc: FunctionDesc {
+                name: ObjectName::from(vec![Ident::new("check_account_update")]),
+                args: None,
+            },
         }),
         statements_as: false,
         statements: None,
@@ -7444,8 +7448,10 @@ fn parse_create_instead_of_delete_trigger() {
         condition: None,
         exec_body: Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            name: ObjectName::from(vec![Ident::new("check_account_deletes")]),
-            args: None,
+            func_desc: FunctionDesc {
+                name: ObjectName::from(vec![Ident::new("check_account_deletes")]),
+                args: None,
+            },
         }),
         statements_as: false,
         statements: None,
@@ -7478,8 +7484,10 @@ fn parse_create_trigger_with_multiple_events_and_deferrable() {
         condition: None,
         exec_body: Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            name: ObjectName::from(vec![Ident::new("check_account_changes")]),
-            args: None,
+            func_desc: FunctionDesc {
+                name: ObjectName::from(vec![Ident::new("check_account_changes")]),
+                args: None,
+            },
         }),
         statements_as: false,
         statements: None,
@@ -7523,8 +7531,10 @@ fn parse_create_trigger_with_referencing() {
         condition: None,
         exec_body: Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            name: ObjectName::from(vec![Ident::new("check_account_referencing")]),
-            args: None,
+            func_desc: FunctionDesc {
+                name: ObjectName::from(vec![Ident::new("check_account_referencing")]),
+                args: None,
+            },
         }),
         statements_as: false,
         statements: None,
@@ -7843,8 +7853,10 @@ fn parse_trigger_related_functions() {
             condition: None,
             exec_body: Some(TriggerExecBody {
                 exec_type: TriggerExecBodyType::Function,
-                name: ObjectName::from(vec![Ident::new("emp_stamp")]),
-                args: Some(vec![]),
+                func_desc: FunctionDesc {
+                    name: ObjectName::from(vec![Ident::new("emp_stamp")]),
+                    args: Some(vec![]),
+                }
             }),
             statements_as: false,
             statements: None,
@@ -15342,12 +15354,14 @@ fn parse_create_trigger_exec_args() {
         exec_body,
         Some(TriggerExecBody {
             exec_type: TriggerExecBodyType::Function,
-            name: ObjectName::from(vec![Ident::new("audit_row")]),
-            args: Some(vec![
-                TriggerExecArg::Value(Value::SingleQuotedString("api_key".into()).into()),
-                TriggerExecArg::Value(number("1").into()),
-                TriggerExecArg::Ident(Ident::new("abc")),
-            ]),
+            func_desc: FunctionDesc {
+                name: ObjectName::from(vec![Ident::new("audit_row")]),
+                args: Some(vec![
+                    TriggerExecArg::Value(Value::SingleQuotedString("api_key".into()).into()),
+                    TriggerExecArg::Value(number("1").into()),
+                    TriggerExecArg::Ident(Ident::new("abc")),
+                ])
+            },
         })
     );
 

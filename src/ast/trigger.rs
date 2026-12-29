@@ -169,18 +169,12 @@ pub struct TriggerExecBody {
     /// Whether the body is a `FUNCTION` or `PROCEDURE` invocation.
     pub exec_type: TriggerExecBodyType,
     /// The function/procedure to execute.
-    pub name: ObjectName,
-    /// Arguments passed to the function/procedure, `None` if written without parentheses.
-    pub args: Option<Vec<TriggerExecArg>>,
+    pub func_desc: FunctionDesc<TriggerExecArg>,
 }
 
 impl fmt::Display for TriggerExecBody {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(f, "{} {}", self.exec_type, self.name)?;
-        if let Some(args) = &self.args {
-            write!(f, "({})", display_comma_separated(args))?;
-        }
-        Ok(())
+        write!(f, "{} {}", self.exec_type, self.func_desc)
     }
 }
 

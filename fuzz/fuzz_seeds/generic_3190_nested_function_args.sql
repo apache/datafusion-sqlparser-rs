@@ -1,0 +1,1 @@
+SELECT * FROM f((SELECT * FROM f((SELECT 1))));

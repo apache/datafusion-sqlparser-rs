@@ -127,8 +127,8 @@ pub use self::query::{
 };
 
 pub use self::trigger::{
-    TriggerEvent, TriggerExecBody, TriggerExecBodyType, TriggerObject, TriggerPeriod,
-    TriggerReferencing, TriggerReferencingType,
+    TriggerEvent, TriggerExecArg, TriggerExecBody, TriggerExecBodyType, TriggerObject,
+    TriggerPeriod, TriggerReferencing, TriggerReferencingType,
 };
 
 pub use self::value::{
@@ -10486,14 +10486,14 @@ impl fmt::Display for DropFunctionOption {
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
-pub struct FunctionDesc {
+pub struct FunctionDesc<Arg = OperateFunctionArg> {
     /// The function name.
     pub name: ObjectName,
     /// Optional list of function arguments.
-    pub args: Option<Vec<OperateFunctionArg>>,
+    pub args: Option<Vec<Arg>>,
 }
 
-impl fmt::Display for FunctionDesc {
+impl<Arg: fmt::Display> fmt::Display for FunctionDesc<Arg> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}", self.name)?;
         if let Some(args) = &self.args {

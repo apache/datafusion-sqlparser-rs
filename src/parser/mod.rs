@@ -15714,6 +15714,20 @@ impl<'a> Parser<'a> {
         }
 
         self.parse_parenthesized_column_list_inner(Mandatory, false, |p| {
+            // A bare column name still goes through the identifier parser.
+            // Keywords such as `exists` are valid column names but not expressions.
+            // NULL, TRUE and FALSE are reserved in PostgreSQL and stay on the expression path.
+            if let Token::Word(word) = &p.peek_token_ref().token {
+                let bare = matches!(p.peek_nth_token_ref(1).token, Token::Comma | Token::RParen);
+                let literal = matches!(word.keyword, Keyword::NULL | Keyword::TRUE | Keyword::FALSE);
+                if bare && !literal {
+                    if let Some(column) =
+                        p.maybe_parse(|p| p.parse_identifier().map(IndexColumn::from))?
+                    {
+                        return Ok(column);
+                    }
+                }
+            }
             let location = p.peek_token_ref().span.start;
             let column = p.parse_create_index_expr()?;
             let order = &column.column;

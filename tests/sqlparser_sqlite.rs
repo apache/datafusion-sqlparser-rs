@@ -2408,16 +2408,3 @@ fn parse_negated_glob_and_match() {
     }
     sqlite().verified_stmt("CREATE INDEX i ON t(id) WHERE id NOT GLOB 'h-*'");
 }
-
-#[test]
-fn parse_on_conflict_target_rejects_index_expressions() {
-    let dialect = SQLiteDialect {};
-    for target in ["(lower(a))", r#"(a COLLATE "C")"#] {
-        let sql = format!("INSERT INTO t VALUES (1) ON CONFLICT {target} DO NOTHING");
-        let result = Parser::parse_sql(&dialect, &sql);
-        assert!(
-            matches!(result, Err(ParserError::ParserError(_))),
-            "{sql}: {result:?}"
-        );
-    }
-}

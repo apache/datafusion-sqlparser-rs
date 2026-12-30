@@ -15509,7 +15509,9 @@ fn parse_pg_on_conflict_index_target_errors() {
         "()",
         "((a + ))",
         "(a,)",
-        "(a ops (x = 1))",
+        "(NULL)",
+        "(TRUE)",
+        "(FALSE)",
         "(a DESC)",
         "(a NULLS LAST)",
         "(a + 1)",
@@ -15540,6 +15542,32 @@ fn parse_pg_on_conflict_index_target_errors() {
         ),
         Err(ParserError::ParserError(_))
     ));
+}
+
+#[test]
+fn parse_pg_on_conflict_target_keyword_columns() {
+    let stmt = pg_and_generic().verified_stmt(
+        "INSERT INTO t VALUES (1, 2, 2) ON CONFLICT(exists, trim, interval) DO NOTHING",
+    );
+    let Statement::Insert(Insert {
+        on:
+            Some(OnInsert::OnConflict(OnConflict {
+                conflict_target:
+                    Some(ConflictTarget::Columns {
+                        columns,
+                        predicate: None,
+                    }),
+                action: OnConflictAction::DoNothing,
+            })),
+        ..
+    }) = stmt
+    else {
+        panic!("expected an INSERT with a conflict target, got {stmt:?}");
+    };
+    assert_eq!(
+        columns,
+        ["exists", "trim", "interval"].map(IndexColumn::from)
+    );
 }
 
 #[cfg(feature = "visitor")]

@@ -1,0 +1,1 @@
+SELECT c.id, c.contact_name FROM customers SAMPLE (2) c WHERE c.id >= 0

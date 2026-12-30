@@ -459,6 +459,7 @@ impl Spanned for Statement {
             Statement::AlterTable(alter_table) => alter_table.span(),
             Statement::AlterIndex { name, operation } => name.span().union(&operation.span()),
             Statement::AlterView(alter_view) => alter_view.span(),
+            Statement::AlterDatabase(alter_database) => alter_database.span(),
             // These statements need to be implemented
             Statement::AlterFunction { .. } => Span::empty(),
             Statement::AlterType { .. } => Span::empty(),
@@ -1756,6 +1757,7 @@ impl Spanned for Expr {
                 pattern,
                 escape_char: _,
                 any: _,
+                kind: _,
             } => expr.span().union(&pattern.span()),
             Expr::ILike {
                 negated: _,
@@ -1985,6 +1987,7 @@ impl Spanned for Function {
             null_treatment: _, // enum
             over: _,           // todo
             within_group,
+            keep,
         } = self;
 
         union_spans(
@@ -1994,7 +1997,11 @@ impl Spanned for Function {
                 .chain(iter::once(args.span()))
                 .chain(iter::once(parameters.span()))
                 .chain(filter.iter().map(|i| i.span()))
-                .chain(within_group.iter().map(|i| i.span())),
+                .chain(within_group.iter().map(|i| i.span()))
+                .chain(
+                    keep.iter()
+                        .flat_map(|k| k.order_by.iter().map(|i| i.span())),
+                ),
         )
     }
 }
@@ -3099,6 +3106,18 @@ pub mod tests {
         assert_eq!(
             test.get_source(expr_span),
             "CASE 1 WHEN 2 THEN 3 ELSE 4 END"
+        );
+    }
+
+    #[test]
+    fn test_function_keep_clause_span() {
+        let dialect = &GenericDialect;
+        let mut test = SpanTest::new(dialect, "MAX(a) KEEP (DENSE_RANK LAST ORDER BY b)");
+        let expr = test.0.parse_expr().unwrap();
+        // The KEEP ordering extends the span past the argument list
+        assert_eq!(
+            test.get_source(expr.span()),
+            "MAX(a) KEEP (DENSE_RANK LAST ORDER BY b"
         );
     }
 

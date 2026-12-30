@@ -828,6 +828,35 @@ fn parse_sample_as_table_alias() {
 }
 
 #[test]
+fn parse_floating_point_predicates() {
+    let select = oracle().verified_only_select(
+        "SELECT 1 FROM dual WHERE CAST(2 AS BINARY_DOUBLE) IS NOT INFINITE AND BINARY_DOUBLE_NAN IS NAN",
+    );
+    let Some(Expr::BinaryOp {
+        left,
+        op: BinaryOperator::And,
+        right,
+    }) = select.selection
+    else {
+        panic!("expected AND joining the floating-point predicates");
+    };
+    assert!(matches!(*left, Expr::IsNotInfinite(_)));
+    assert!(matches!(*right, Expr::IsNan(_)));
+
+    oracle().verified_stmt("SELECT 1 FROM dual WHERE x IS NOT NAN OR y IS INFINITE");
+    oracle().verified_stmt("SELECT nan, infinite FROM t");
+
+    use sqlparser::dialect::GenericDialect;
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect)]);
+    assert_eq!(
+        generic.parse_sql_statements("SELECT x IS NAN"),
+        Err(ParserError::ParserError(
+            "Expected: [NOT] NULL | TRUE | FALSE | DISTINCT | [NOT] JSON [VALUE | SCALAR | ARRAY | OBJECT] [WITH | WITHOUT UNIQUE [KEYS]] | [form] NORMALIZED FROM after IS, found: NAN".into()
+        ))
+    );
+}
+
+#[test]
 fn parse_non_reserved_keyword_table_names() {
     oracle().verified_stmt("SELECT * FROM limit");
     oracle().verified_stmt("SELECT * FROM t JOIN limit ON TRUE");

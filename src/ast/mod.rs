@@ -1100,6 +1100,14 @@ pub enum Expr {
     IsUnknown(Box<Expr>),
     /// `IS NOT UNKNOWN` operator
     IsNotUnknown(Box<Expr>),
+    /// `IS NAN` predicate
+    IsNan(Box<Expr>),
+    /// `IS NOT NAN` predicate
+    IsNotNan(Box<Expr>),
+    /// `IS INFINITE` predicate
+    IsInfinite(Box<Expr>),
+    /// `IS NOT INFINITE` predicate
+    IsNotInfinite(Box<Expr>),
     /// `IS DISTINCT FROM` operator
     IsDistinctFrom(Box<Expr>, Box<Expr>),
     /// `IS NOT DISTINCT FROM` operator
@@ -1913,6 +1921,10 @@ impl fmt::Display for Expr {
             Expr::IsNotNull { expr, syntax } => write!(f, "{expr} {syntax}"),
             Expr::IsUnknown(ast) => write!(f, "{ast} IS UNKNOWN"),
             Expr::IsNotUnknown(ast) => write!(f, "{ast} IS NOT UNKNOWN"),
+            Expr::IsNan(expr) => write!(f, "{expr} IS NAN"),
+            Expr::IsNotNan(expr) => write!(f, "{expr} IS NOT NAN"),
+            Expr::IsInfinite(expr) => write!(f, "{expr} IS INFINITE"),
+            Expr::IsNotInfinite(expr) => write!(f, "{expr} IS NOT INFINITE"),
             Expr::IsJson {
                 expr,
                 kind,

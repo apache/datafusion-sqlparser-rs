@@ -71,6 +71,10 @@ impl Dialect for OracleDialect {
         }
     }
 
+    fn supports_is_floating_point_predicate(&self) -> bool {
+        true
+    }
+
     fn supports_outer_join_operator(&self) -> bool {
         true
     }

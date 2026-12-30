@@ -1672,6 +1672,10 @@ impl Spanned for Expr {
             Expr::IsNotNull { expr, syntax: _ } => expr.span(),
             Expr::IsUnknown(expr) => expr.span(),
             Expr::IsNotUnknown(expr) => expr.span(),
+            Expr::IsNan(expr)
+            | Expr::IsNotNan(expr)
+            | Expr::IsInfinite(expr)
+            | Expr::IsNotInfinite(expr) => expr.span(),
             Expr::IsJson {
                 expr,
                 kind: _,

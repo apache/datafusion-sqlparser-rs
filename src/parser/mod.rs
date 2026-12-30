@@ -371,6 +371,9 @@ pub struct Parser<'a> {
     /// every level, taking 2^N time. Maps the arm's start to where a parsed
     /// query lacked its `)`.
     failed_in_subquery_positions: BTreeMap<usize, Option<usize>>,
+    /// Cached failures of the speculative `(<params>) -> <body>` arm. See
+    /// [`Parser::try_parse_lambda`] for the 2^N pattern this guards.
+    failed_lambda_positions: BTreeSet<(usize, ParserState)>,
 }
 
 /// Whether an alias names a select item or a table.
@@ -426,6 +429,7 @@ impl<'a> Parser<'a> {
             failed_derived_table_factor_positions: BTreeSet::new(),
             failed_position_syntax_positions: BTreeSet::new(),
             failed_in_subquery_positions: BTreeMap::new(),
+            failed_lambda_positions: BTreeSet::new(),
         }
     }
 
@@ -496,6 +500,7 @@ impl<'a> Parser<'a> {
         self.failed_derived_table_factor_positions.clear();
         self.failed_position_syntax_positions.clear();
         self.failed_in_subquery_positions.clear();
+        self.failed_lambda_positions.clear();
         self
     }
 
@@ -2540,7 +2545,13 @@ impl<'a> Parser<'a> {
         if !self.dialect.supports_lambda_functions() {
             return Ok(None);
         }
-        self.maybe_parse(|p| {
+        // Memoize a failed lambda: the fallback parses `(x)` as a nested expression and `->` as
+        // a binary operator, so a chain `(x)->(x)->...` would retry each lambda 2^N times.
+        let memo_key = (self.index, self.state);
+        if self.failed_lambda_positions.contains(&memo_key) {
+            return Ok(None);
+        }
+        let lambda = self.maybe_parse(|p| {
             let params = p.parse_comma_separated(|p| p.parse_lambda_function_parameter())?;
             p.expect_token(&Token::RParen)?;
             p.expect_token(&Token::Arrow)?;
@@ -2550,7 +2561,11 @@ impl<'a> Parser<'a> {
                 body: Box::new(expr),
                 syntax: LambdaSyntax::Arrow,
             }))
-        })
+        })?;
+        if lambda.is_none() {
+            self.failed_lambda_positions.insert(memo_key);
+        }
+        Ok(lambda)
     }
 
     /// Parses a lambda expression following the `LAMBDA` keyword syntax.
@@ -7109,8 +7124,20 @@ impl<'a> Parser<'a> {
                     format!("Internal parser error: unexpected keyword `{unexpected_keyword}` in trigger exec body"),
                 )),
             },
-            func_desc: self.parse_function_desc()?,
+            func_desc: self.parse_function_desc_with(Self::parse_trigger_exec_arg)?,
         })
+    }
+
+    /// Parse a [`TriggerExecArg`]. PostgreSQL accepts literals and names here, not expressions.
+    fn parse_trigger_exec_arg(&mut self) -> Result<TriggerExecArg, ParserError> {
+        match self.peek_token_ref().token {
+            Token::Number(..)
+            | Token::SingleQuotedString(_)
+            | Token::EscapedStringLiteral(_)
+            | Token::UnicodeStringLiteral(_)
+            | Token::DollarQuotedString(_) => Ok(TriggerExecArg::Value(self.parse_value()?)),
+            _ => Ok(TriggerExecArg::Ident(self.parse_identifier()?)),
+        }
     }
 
     /// Parse a `CREATE MACRO` statement.
@@ -8696,13 +8723,20 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_function_desc(&mut self) -> Result<FunctionDesc, ParserError> {
+        self.parse_function_desc_with(Parser::parse_function_arg)
+    }
+
+    fn parse_function_desc_with<Arg>(
+        &mut self,
+        parse_arg: impl FnMut(&mut Self) -> Result<Arg, ParserError>,
+    ) -> Result<FunctionDesc<Arg>, ParserError> {
         let name = self.parse_object_name(false)?;
 
         let args = if self.consume_token(&Token::LParen) {
             if self.consume_token(&Token::RParen) {
                 Some(vec![])
             } else {
-                let args = self.parse_comma_separated(Parser::parse_function_arg)?;
+                let args = self.parse_comma_separated(parse_arg)?;
                 self.expect_token(&Token::RParen)?;
                 Some(args)
             }

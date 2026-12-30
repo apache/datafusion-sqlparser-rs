@@ -15340,3 +15340,54 @@ fn parse_alter_database_options() {
         );
     }
 }
+
+#[test]
+fn parse_create_trigger_exec_args() {
+    let prefix = "CREATE TRIGGER t AFTER INSERT ON x FOR EACH ROW EXECUTE";
+
+    let Statement::CreateTrigger(CreateTrigger { exec_body, .. }) =
+        pg_and_generic().verified_stmt(&format!("{prefix} FUNCTION audit_row('api_key', 1, abc)"))
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        exec_body,
+        Some(TriggerExecBody {
+            exec_type: TriggerExecBodyType::Function,
+            func_desc: FunctionDesc {
+                name: ObjectName::from(vec![Ident::new("audit_row")]),
+                args: Some(vec![
+                    TriggerExecArg::Value(Value::SingleQuotedString("api_key".into()).into()),
+                    TriggerExecArg::Value(number("1").into()),
+                    TriggerExecArg::Ident(Ident::new("abc")),
+                ])
+            },
+        })
+    );
+
+    for args in [
+        "PROCEDURE audit_row('api_key')",
+        "FUNCTION s.audit_row()",
+        r#"FUNCTION f(2.5, "Quoted Id", select, null, true)"#,
+        r"FUNCTION f(E'a\\b', U&'a', $$d$$, $x$y$x$)",
+    ] {
+        pg_and_generic().verified_stmt(&format!("{prefix} {args}"));
+    }
+
+    for (args, error) in [
+        ("(-1)", "Expected: identifier, found: -"),
+        ("(B'101')", "Expected: identifier, found: B'101'"),
+        ("(1 + 1)", "Expected: ), found: +"),
+        ("(a.b)", "Expected: ), found: ."),
+        ("(x int)", "Expected: ), found: int"),
+        ("('a'", "Expected: ), found: EOF"),
+    ] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(&format!("{prefix} FUNCTION f{args}"))
+                .unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{args}"
+        );
+    }
+}

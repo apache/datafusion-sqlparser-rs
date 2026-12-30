@@ -1,0 +1,1 @@
+SELECT 1 FROM dual WHERE N'a%' NOT LIKEC N'b!%' ESCAPE N'!'

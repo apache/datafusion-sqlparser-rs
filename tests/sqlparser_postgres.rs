@@ -1068,6 +1068,13 @@ fn parse_drop_extension() {
             cascade_or_restrict: Some(ReferentialAction::Restrict),
         })
     );
+
+    let stmt = pg_and_generic().verified_stmt("DROP EXTENSION extension_name");
+    if let Statement::DropExtension(drop_extension) = stmt {
+        assert_eq!(Span::empty(), drop_extension.span());
+    } else {
+        unreachable!("expected DROP EXTENSION statement");
+    }
 }
 
 #[test]
@@ -1202,6 +1209,7 @@ fn parse_drop_and_comment_collation_ast() {
         Statement::Comment {
             object_type: CommentObject::Collation,
             object_name: ObjectName::from(vec![Ident::new("test0")]),
+            parent_name: None,
             comment: Some("US English".to_string()),
             if_exists: false,
         }
@@ -1252,6 +1260,7 @@ fn parse_alter_table_alter_column() {
                 op,
                 AlterColumnOperation::SetDataType {
                     data_type: DataType::Text,
+                    collation: None,
                     using: Some(using_expr),
                     had_set: true,
                 }
@@ -1259,6 +1268,35 @@ fn parse_alter_table_alter_column() {
         }
         _ => unreachable!(),
     }
+
+    match alter_table_op(pg().verified_stmt(
+        r#"ALTER TABLE tab ALTER COLUMN a SET DATA TYPE TEXT COLLATE pg_catalog."C" USING a::TEXT"#,
+    )) {
+        AlterTableOperation::AlterColumn {
+            op:
+                AlterColumnOperation::SetDataType {
+                    collation, using, ..
+                },
+            ..
+        } => {
+            assert_eq!(
+                collation,
+                Some(ObjectName::from(vec![
+                    Ident::new("pg_catalog"),
+                    Ident::with_quote('"', "C"),
+                ]))
+            );
+            assert_eq!(using.unwrap().to_string(), "a::TEXT");
+        }
+        _ => unreachable!(),
+    }
+    pg().verified_stmt(r#"ALTER TABLE tab ALTER COLUMN a TYPE TEXT COLLATE "C""#);
+
+    assert_eq!(
+        pg().parse_sql_statements("ALTER TABLE tab ALTER COLUMN a TYPE TEXT COLLATE")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
 }
 
 #[test]
@@ -3369,6 +3407,7 @@ fn parse_create_index() {
     match pg().verified_stmt(sql) {
         Statement::CreateIndex(CreateIndex {
             name: Some(ObjectName(name)),
+            only: false,
             table_name: ObjectName(table_name),
             using,
             columns,
@@ -3406,6 +3445,7 @@ fn parse_create_anonymous_index() {
     match pg().verified_stmt(sql) {
         Statement::CreateIndex(CreateIndex {
             name,
+            only: false,
             table_name: ObjectName(table_name),
             using,
             columns,
@@ -3513,6 +3553,7 @@ fn parse_create_indices_with_operator_classes() {
                         null_treatment: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     }),
                     options: OrderByOptions {
                         sort: None,
@@ -3526,6 +3567,7 @@ fn parse_create_indices_with_operator_classes() {
             match pg().verified_stmt(&single_column_sql_statement) {
                 Statement::CreateIndex(CreateIndex {
                     name: Some(ObjectName(name)),
+                    only: false,
                     table_name: ObjectName(table_name),
                     using: Some(using),
                     columns,
@@ -3555,6 +3597,7 @@ fn parse_create_indices_with_operator_classes() {
             match pg().verified_stmt(&multi_column_sql_statement) {
                 Statement::CreateIndex(CreateIndex {
                     name: Some(ObjectName(name)),
+                    only: false,
                     table_name: ObjectName(table_name),
                     using: Some(using),
                     columns,
@@ -3639,6 +3682,7 @@ fn parse_create_bloom() {
     match pg().verified_stmt(sql) {
         Statement::CreateIndex(CreateIndex {
             name: Some(ObjectName(name)),
+            only: false,
             table_name: ObjectName(table_name),
             using: Some(using),
             columns,
@@ -3696,6 +3740,7 @@ fn parse_create_brin() {
     match pg().verified_stmt(sql) {
         Statement::CreateIndex(CreateIndex {
             name: Some(ObjectName(name)),
+            only: false,
             table_name: ObjectName(table_name),
             using: Some(using),
             columns,
@@ -3764,6 +3809,7 @@ fn parse_create_index_concurrently() {
     match pg().verified_stmt(sql) {
         Statement::CreateIndex(CreateIndex {
             name: Some(ObjectName(name)),
+            only: false,
             table_name: ObjectName(table_name),
             using,
             columns,
@@ -3801,6 +3847,7 @@ fn parse_create_index_with_predicate() {
     match pg().verified_stmt(sql) {
         Statement::CreateIndex(CreateIndex {
             name: Some(ObjectName(name)),
+            only: false,
             table_name: ObjectName(table_name),
             using,
             columns,
@@ -3838,6 +3885,7 @@ fn parse_create_index_with_include() {
     match pg().verified_stmt(sql) {
         Statement::CreateIndex(CreateIndex {
             name: Some(ObjectName(name)),
+            only: false,
             table_name: ObjectName(table_name),
             using,
             columns,
@@ -3875,6 +3923,7 @@ fn parse_create_index_with_nulls_distinct() {
     match pg().verified_stmt(sql) {
         Statement::CreateIndex(CreateIndex {
             name: Some(ObjectName(name)),
+            only: false,
             table_name: ObjectName(table_name),
             using,
             columns,
@@ -3910,6 +3959,7 @@ fn parse_create_index_with_nulls_distinct() {
     match pg().verified_stmt(sql) {
         Statement::CreateIndex(CreateIndex {
             name: Some(ObjectName(name)),
+            only: false,
             table_name: ObjectName(table_name),
             using,
             columns,
@@ -4025,7 +4075,8 @@ fn parse_array_subquery_expr() {
             filter: None,
             null_treatment: None,
             over: None,
-            within_group: vec![]
+            within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection)),
     );
@@ -4469,6 +4520,7 @@ fn test_composite_value() {
                 filter: None,
                 over: None,
                 within_group: vec![],
+                keep: None,
             })))),
             access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("n")))],
         },
@@ -4698,6 +4750,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[0])
     );
@@ -4711,6 +4764,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[1])
     );
@@ -4724,6 +4778,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[2])
     );
@@ -4737,6 +4792,7 @@ fn parse_current_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[3])
     );
@@ -5075,98 +5131,50 @@ fn parse_alter_role() {
     assert_eq!(
         pg().verified_stmt(sql),
         Statement::AlterRole {
-            name: Ident {
-                value: "role_name".into(),
-                quote_style: None,
-                span: Span::empty(),
-            },
+            name: Ident::new("role_name"),
             operation: AlterRoleOperation::Set {
-                config_name: ObjectName::from(vec![Ident {
-                    value: "maintenance_work_mem".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]),
-                config_value: SetConfigValue::FromCurrent,
+                config: ConfigurationSet::Parameter(FunctionDefinitionSetParam {
+                    name: ObjectName::from(vec![Ident::new("maintenance_work_mem")]),
+                    value: FunctionSetValue::FromCurrent,
+                }),
                 in_database: None
             },
         }
     );
 
     let sql = "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem = 100000";
+    let expected = Statement::AlterRole {
+        name: Ident::new("role_name"),
+        operation: AlterRoleOperation::Set {
+            config: ConfigurationSet::Parameter(FunctionDefinitionSetParam {
+                name: ObjectName::from(vec![Ident::new("maintenance_work_mem")]),
+                value: FunctionSetValue::Values(vec![Expr::value(number("100000"))]),
+            }),
+            in_database: Some(ObjectName::from(vec![Ident::new("database_name")])),
+        },
+    };
+    assert_eq!(pg().verified_stmt(sql), expected);
     assert_eq!(
-        pg().parse_sql_statements(sql).unwrap(),
-        [Statement::AlterRole {
-            name: Ident {
-                value: "role_name".into(),
-                quote_style: None,
-                span: Span::empty(),
-            },
-            operation: AlterRoleOperation::Set {
-                config_name: ObjectName::from(vec![Ident {
-                    value: "maintenance_work_mem".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]),
-                config_value: SetConfigValue::Value(Expr::Value(
-                    (number("100000")).with_empty_span()
-                )),
-                in_database: Some(ObjectName::from(vec![Ident {
-                    value: "database_name".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]))
-            },
-        }]
+        pg().one_statement_parses_to(
+            "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem TO 100000",
+            sql
+        ),
+        expected
     );
 
-    let sql = "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem TO 100000";
     assert_eq!(
-        pg().verified_stmt(sql),
+        pg().one_statement_parses_to(
+            "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem TO DEFAULT",
+            "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem = DEFAULT"
+        ),
         Statement::AlterRole {
-            name: Ident {
-                value: "role_name".into(),
-                quote_style: None,
-                span: Span::empty(),
-            },
+            name: Ident::new("role_name"),
             operation: AlterRoleOperation::Set {
-                config_name: ObjectName::from(vec![Ident {
-                    value: "maintenance_work_mem".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]),
-                config_value: SetConfigValue::Value(Expr::Value(
-                    (number("100000")).with_empty_span()
-                )),
-                in_database: Some(ObjectName::from(vec![Ident {
-                    value: "database_name".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]))
-            },
-        }
-    );
-
-    let sql = "ALTER ROLE role_name IN DATABASE database_name SET maintenance_work_mem TO DEFAULT";
-    assert_eq!(
-        pg().verified_stmt(sql),
-        Statement::AlterRole {
-            name: Ident {
-                value: "role_name".into(),
-                quote_style: None,
-                span: Span::empty(),
-            },
-            operation: AlterRoleOperation::Set {
-                config_name: ObjectName::from(vec![Ident {
-                    value: "maintenance_work_mem".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]),
-                config_value: SetConfigValue::Default,
-                in_database: Some(ObjectName::from(vec![Ident {
-                    value: "database_name".into(),
-                    quote_style: None,
-                    span: Span::empty(),
-                }]))
+                config: ConfigurationSet::Parameter(FunctionDefinitionSetParam {
+                    name: ObjectName::from(vec![Ident::new("maintenance_work_mem")]),
+                    value: FunctionSetValue::Default,
+                }),
+                in_database: Some(ObjectName::from(vec![Ident::new("database_name")])),
             },
         }
     );
@@ -5249,13 +5257,15 @@ fn parse_alter_user() {
     assert_eq!(
         pg().one_statement_parses_to(
             "ALTER USER bob SET search_path TO public",
-            "ALTER ROLE bob SET search_path TO public"
+            "ALTER ROLE bob SET search_path = public"
         ),
         Statement::AlterRole {
             name: Ident::new("bob"),
             operation: AlterRoleOperation::Set {
-                config_name: ObjectName::from(vec![Ident::new("search_path")]),
-                config_value: SetConfigValue::Value(Expr::Identifier(Ident::new("public"))),
+                config: ConfigurationSet::Parameter(FunctionDefinitionSetParam {
+                    name: ObjectName::from(vec![Ident::new("search_path")]),
+                    value: FunctionSetValue::Values(vec![Expr::Identifier(Ident::new("public"))]),
+                }),
                 in_database: None,
             },
         }
@@ -5499,6 +5509,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5547,6 +5558,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5599,6 +5611,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5651,6 +5664,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5696,6 +5710,7 @@ $$"#;
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5747,6 +5762,7 @@ fn parse_create_function() {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -5858,6 +5874,13 @@ fn parse_create_function_with_set_params() {
         }
         _ => panic!("Expected CreateFunction"),
     }
+
+    assert_eq!(
+        pg_and_generic()
+            .parse_sql_statements("CREATE FUNCTION test_fn() RETURNS void LANGUAGE sql SET x")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: = or TO, found: EOF".to_string())
+    );
 }
 
 #[test]
@@ -5894,6 +5917,7 @@ fn parse_create_function_c_with_module_pathname() {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -6023,11 +6047,11 @@ fn parse_drop_domain() {
         pg().verified_stmt(sql),
         Statement::DropDomain(DropDomain {
             if_exists: true,
-            name: ObjectName::from(vec![Ident {
+            names: vec![ObjectName::from(vec![Ident {
                 value: "jpeg_domain".to_string(),
                 quote_style: None,
                 span: Span::empty(),
-            }]),
+            }])],
             drop_behavior: None
         })
     );
@@ -6037,11 +6061,11 @@ fn parse_drop_domain() {
         pg().verified_stmt(sql),
         Statement::DropDomain(DropDomain {
             if_exists: false,
-            name: ObjectName::from(vec![Ident {
+            names: vec![ObjectName::from(vec![Ident {
                 value: "jpeg_domain".to_string(),
                 quote_style: None,
                 span: Span::empty(),
-            }]),
+            }])],
             drop_behavior: None
         })
     );
@@ -6051,11 +6075,11 @@ fn parse_drop_domain() {
         pg().verified_stmt(sql),
         Statement::DropDomain(DropDomain {
             if_exists: true,
-            name: ObjectName::from(vec![Ident {
+            names: vec![ObjectName::from(vec![Ident {
                 value: "jpeg_domain".to_string(),
                 quote_style: None,
                 span: Span::empty(),
-            }]),
+            }])],
             drop_behavior: Some(DropBehavior::Cascade)
         })
     );
@@ -6066,13 +6090,32 @@ fn parse_drop_domain() {
         pg().verified_stmt(sql),
         Statement::DropDomain(DropDomain {
             if_exists: true,
-            name: ObjectName::from(vec![Ident {
+            names: vec![ObjectName::from(vec![Ident {
                 value: "jpeg_domain".to_string(),
                 quote_style: None,
                 span: Span::empty(),
-            }]),
+            }])],
             drop_behavior: Some(DropBehavior::Restrict)
         })
+    );
+
+    assert_eq!(
+        pg().verified_stmt("DROP DOMAIN IF EXISTS s2.span, d2 CASCADE"),
+        Statement::DropDomain(DropDomain {
+            if_exists: true,
+            names: vec![
+                ObjectName::from(vec![Ident::new("s2"), Ident::new("span")]),
+                ObjectName::from(vec![Ident::new("d2")]),
+            ],
+            drop_behavior: Some(DropBehavior::Cascade)
+        })
+    );
+
+    assert_eq!(
+        pg().parse_sql_statements("DROP DOMAIN d1,")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: identifier, found: EOF"
     );
 }
 
@@ -7182,6 +7225,7 @@ fn parse_create_domain() {
     let sql1 = "CREATE DOMAIN my_domain AS INTEGER CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: None,
         default: None,
@@ -7194,6 +7238,7 @@ fn parse_create_domain() {
             }),
             no_inherit: false,
             enforced: None,
+            on_conflict: None,
         }
         .into()],
     });
@@ -7203,6 +7248,7 @@ fn parse_create_domain() {
     let sql2 = "CREATE DOMAIN my_domain AS INTEGER COLLATE \"en_US\" CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: Some(Ident::with_quote('"', "en_US")),
         default: None,
@@ -7215,6 +7261,7 @@ fn parse_create_domain() {
             }),
             no_inherit: false,
             enforced: None,
+            on_conflict: None,
         }
         .into()],
     });
@@ -7224,6 +7271,7 @@ fn parse_create_domain() {
     let sql3 = "CREATE DOMAIN my_domain AS INTEGER DEFAULT 1 CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: None,
         default: Some(Expr::Value(test_utils::number("1").into())),
@@ -7236,6 +7284,7 @@ fn parse_create_domain() {
             }),
             no_inherit: false,
             enforced: None,
+            on_conflict: None,
         }
         .into()],
     });
@@ -7245,6 +7294,7 @@ fn parse_create_domain() {
     let sql4 = "CREATE DOMAIN my_domain AS INTEGER COLLATE \"en_US\" DEFAULT 1 CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: Some(Ident::with_quote('"', "en_US")),
         default: Some(Expr::Value(test_utils::number("1").into())),
@@ -7257,6 +7307,7 @@ fn parse_create_domain() {
             }),
             no_inherit: false,
             enforced: None,
+            on_conflict: None,
         }
         .into()],
     });
@@ -7266,6 +7317,7 @@ fn parse_create_domain() {
     let sql5 = "CREATE DOMAIN my_domain AS INTEGER CONSTRAINT my_constraint CHECK (VALUE > 0)";
     let expected = Statement::CreateDomain(CreateDomain {
         name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: true,
         data_type: DataType::Integer(None),
         collation: None,
         default: None,
@@ -7278,11 +7330,32 @@ fn parse_create_domain() {
             }),
             no_inherit: false,
             enforced: None,
+            on_conflict: None,
         }
         .into()],
     });
 
     assert_eq!(pg().verified_stmt(sql5), expected);
+
+    let sql6 = "CREATE DOMAIN my_domain INTEGER";
+    let expected = Statement::CreateDomain(CreateDomain {
+        name: ObjectName::from(vec![Ident::new("my_domain")]),
+        as_keyword: false,
+        data_type: DataType::Integer(None),
+        collation: None,
+        default: None,
+        constraints: vec![],
+    });
+
+    assert_eq!(pg().verified_stmt(sql6), expected);
+
+    for sql in ["CREATE DOMAIN my_domain", "CREATE DOMAIN my_domain AS"] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: a data type name, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
 }
 
 #[test]
@@ -7680,6 +7753,7 @@ fn parse_trigger_related_functions() {
             inherits: None,
             partition_of: None,
             for_values: None,
+            of_type: None,
             copy_grants: false,
             enable_schema_evolution: None,
             change_tracking: None,
@@ -7746,6 +7820,7 @@ fn parse_trigger_related_functions() {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -9229,7 +9304,7 @@ fn parse_alter_function_and_aggregate() {
         assert!(matches!(
             statement,
             Statement::AlterFunction(AlterFunction {
-                kind: AlterFunctionKind::Aggregate,
+                signature: AlterFunctionSignature::Aggregate(_),
                 ..
             })
         ));
@@ -9369,7 +9444,7 @@ fn parse_alter_function_and_aggregate() {
         assert!(matches!(
             statement,
             Statement::AlterFunction(AlterFunction {
-                kind: AlterFunctionKind::Function,
+                signature: AlterFunctionSignature::Function(_),
                 ..
             })
         ));
@@ -9399,6 +9474,10 @@ fn parse_alter_function_and_aggregate() {
         (
             "ALTER AGGREGATE alt_func1(INT) IMMUTABLE",
             "Expected: RENAME TO, OWNER TO, or SET SCHEMA after ALTER AGGREGATE, found: IMMUTABLE",
+        ),
+        (
+            "ALTER FUNCTION alt_func1(INT) SET work_mem",
+            "Expected: = or TO, found: EOF",
         ),
     ] {
         assert_eq!(
@@ -10754,23 +10833,29 @@ fn parse_quoted_argument_names_in_function_signatures() {
     pg_and_generic().verified_stmt(r#"ALTER FUNCTION f("Role" TEXT) RENAME TO g"#);
     pg_and_generic().verified_stmt(r#"ALTER AGGREGATE my_agg("Role" TEXT) RENAME TO other_agg"#);
 
-    // An aggregate's `ORDER BY` arguments are parsed by the same reader as its
-    // direct ones.
+    // Aggregate arguments preserve quoted names in both lists.
     let sql = r#"ALTER AGGREGATE my_agg("A" INT ORDER BY "B" INT) OWNER TO some_role"#;
     let Statement::AlterFunction(alter) = pg_and_generic().verified_stmt(sql) else {
         panic!("expected an ALTER AGGREGATE statement");
     };
+    let AlterFunctionSignature::Aggregate(AggregateSignature {
+        args: AggregateArgs::List { args, order_by },
+        ..
+    }) = alter.signature
+    else {
+        panic!("expected an aggregate argument list");
+    };
     assert_eq!(
-        alter.function.args,
-        Some(vec![OperateFunctionArg {
+        args,
+        vec![OperateFunctionArg {
             mode: None,
             name: Some(Ident::with_quote('"', "A")),
             data_type: DataType::Int(None),
             default_expr: None,
-        }])
+        }]
     );
     assert_eq!(
-        alter.aggregate_order_by,
+        order_by,
         Some(vec![OperateFunctionArg {
             mode: None,
             name: Some(Ident::with_quote('"', "B")),
@@ -10798,6 +10883,7 @@ fn parse_alter_table_constraint_check_no_inherit() {
                         }),
                         no_inherit: true,
                         enforced: None,
+                        on_conflict: None,
                     }
                     .into(),
                     not_valid: true,
@@ -11047,6 +11133,47 @@ fn parse_stage_table_factor_rejected() {
 fn parse_bitstring_literal_escaping() {
     pg_and_generic().verified_stmt("SELECT B''''");
     pg_and_generic().verified_stmt("SELECT B'it''s'");
+}
+
+#[test]
+fn parse_window_frame_exclusion() {
+    let dialects = pg_and_generic();
+    for sql in [
+        "SELECT sum(1) OVER (ROWS BETWEEN 1 PRECEDING AND 1 FOLLOWING EXCLUDE TIES)",
+        "SELECT sum(1) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE CURRENT ROW)",
+        "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE GROUP)",
+        "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE NO OTHERS)",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+    dialects.one_statement_parses_to(
+        "SELECT sum(1) OVER (ROWS CURRENT ROW exclude no others)",
+        "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE NO OTHERS)",
+    );
+
+    for (sql, found) in [
+        ("SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE ALL)", "ALL"),
+        (
+            "SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE NO TIES)",
+            "NO",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql),
+            Err(ParserError::ParserError(format!(
+                "Expected: CURRENT ROW, GROUP, TIES, or NO OTHERS, found: {found}"
+            ))),
+            "{sql}"
+        );
+    }
+
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_window_frame_exclusion())
+            .parse_sql_statements("SELECT sum(1) OVER (ROWS CURRENT ROW EXCLUDE TIES)"),
+        Err(ParserError::ParserError(
+            "Expected: ), found: EXCLUDE".to_string()
+        ))
+    );
 }
 
 #[test]
@@ -11638,6 +11765,7 @@ fn parse_comment_on_foreign_table() {
         Statement::Comment {
             object_type,
             object_name,
+            parent_name: None,
             comment,
             if_exists,
         } => {
@@ -12178,12 +12306,11 @@ fn parse_table_inheritance_markers() {
         ),
         ("SELECT * FROM \"only\"", "\"only\"", None, None),
     ] {
-        let select = pg_and_generic().verified_only_select(sql);
+        let select = pg().verified_only_select(sql);
         assert_relation(&select.from[0].relation, name, alias, inheritance);
     }
 
-    let select =
-        pg_and_generic().verified_only_select("SELECT * FROM ONLY a JOIN b * ON a.id = b.id");
+    let select = pg().verified_only_select("SELECT * FROM ONLY a JOIN b * ON a.id = b.id");
     assert_relation(&select.from[0].relation, "a", None, only);
     assert_relation(&select.from[0].joins[0].relation, "b", None, descendants);
 
@@ -12192,7 +12319,7 @@ fn parse_table_inheritance_markers() {
         ("UPDATE ONLY (t) SET id = 1", only_parenthesized),
         ("UPDATE t * SET id = 1", descendants),
     ] {
-        match pg_and_generic().verified_stmt(sql) {
+        match pg().verified_stmt(sql) {
             Statement::Update(Update { table, .. }) => {
                 assert_relation(&table.relation, "t", None, inheritance)
             }
@@ -12205,7 +12332,7 @@ fn parse_table_inheritance_markers() {
         ("DELETE FROM ONLY (t)", only_parenthesized),
         ("DELETE FROM t *", descendants),
     ] {
-        match pg_and_generic().verified_stmt(sql) {
+        match pg().verified_stmt(sql) {
             Statement::Delete(Delete {
                 from: FromTable::WithFromKeyword(from),
                 ..
@@ -12214,19 +12341,23 @@ fn parse_table_inheritance_markers() {
         }
     }
 
-    pg_and_generic().one_statement_parses_to("SELECT * FROM t*", "SELECT * FROM t *");
-    pg_and_generic().one_statement_parses_to("SELECT * FROM ONLY(t)", "SELECT * FROM ONLY (t)");
-    pg_and_generic().one_statement_parses_to("UPDATE t* SET id = 1", "UPDATE t * SET id = 1");
-    pg_and_generic().one_statement_parses_to("DELETE FROM t*", "DELETE FROM t *");
+    pg().one_statement_parses_to("SELECT * FROM t*", "SELECT * FROM t *");
+    pg().one_statement_parses_to("SELECT * FROM ONLY(t)", "SELECT * FROM ONLY (t)");
+    pg().one_statement_parses_to("UPDATE t* SET id = 1", "UPDATE t * SET id = 1");
+    pg().one_statement_parses_to("DELETE FROM t*", "DELETE FROM t *");
+
+    assert_eq!(
+        pg().parse_sql_statements("SELECT * FROM ONLY").unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
 
     for sql in [
-        "SELECT * FROM ONLY",
         "SELECT * FROM ONLY t *",
         "SELECT * FROM ONLY (t *)",
         "SELECT * FROM ONLY (t",
         "SELECT * FROM ONLY ()",
     ] {
-        assert!(pg_and_generic().parse_sql_statements(sql).is_err(), "{sql}");
+        assert!(pg().parse_sql_statements(sql).is_err(), "{sql}");
     }
 
     let other_dialects = all_dialects_where(|d| !d.supports_table_inheritance_markers());
@@ -12266,7 +12397,7 @@ fn display_table_inheritance_propagates_write_errors() {
         ("SELECT * FROM t *", " *"),
         ("SELECT * FROM t", "t"),
     ] {
-        let stmt = pg_and_generic().verified_stmt(sql);
+        let stmt = pg().verified_stmt(sql);
         let mut writer = RejectingWriter(rejected);
         assert_eq!(write!(writer, "{stmt}"), Err(fmt::Error), "{sql}");
     }
@@ -13201,6 +13332,51 @@ fn parse_alter_table_no_inherit() {
 }
 
 #[test]
+fn parse_pg_prefix_operator_before_multiplication() {
+    for sql in ["SELECT ~ 1 * 2", "SELECT |/ 25 * 4", "SELECT # 1 * 2"] {
+        let select = pg().verified_only_select(sql);
+        let Expr::UnaryOp { expr, .. } = expr_from_projection(&select.projection[0]) else {
+            panic!("Expected prefix operator expression in {sql}")
+        };
+        assert!(
+            matches!(
+                expr.as_ref(),
+                Expr::BinaryOp {
+                    op: BinaryOperator::Multiply,
+                    ..
+                }
+            ),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_unary_plus_minus_before_pg_exponentiation() {
+    for (sql, unary_op, operand, exponent) in [
+        ("SELECT -1 ^ 0", UnaryOperator::Minus, "1", "0"),
+        ("SELECT +2 ^ 2", UnaryOperator::Plus, "2", "2"),
+    ] {
+        let select = pg().verified_only_select(sql);
+        let Expr::BinaryOp { left, op, right } = expr_from_projection(&select.projection[0]) else {
+            panic!("Expected exponentiation expression")
+        };
+        assert_eq!(*op, BinaryOperator::PGExp);
+        assert_eq!(
+            right.as_ref(),
+            &Expr::Value(number(exponent).with_empty_span())
+        );
+        assert_eq!(
+            left.as_ref(),
+            &Expr::UnaryOp {
+                op: unary_op,
+                expr: Box::new(Expr::Value(number(operand).with_empty_span())),
+            }
+        );
+    }
+}
+
+#[test]
 fn parse_create_function_cost() {
     let stmt = pg_and_generic()
         .verified_stmt("CREATE FUNCTION f() RETURNS INT LANGUAGE sql STABLE COST 2.5 RETURN 1");
@@ -13350,6 +13526,44 @@ fn parse_create_function_rows() {
 }
 
 #[test]
+fn parse_unary_minus_before_pg_at_time_zone() {
+    let select = pg().verified_only_select("SELECT -ts AT TIME ZONE 'UTC'");
+    let Expr::AtTimeZone { timestamp, .. } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected AT TIME ZONE expression")
+    };
+    assert_eq!(
+        timestamp.as_ref(),
+        &Expr::UnaryOp {
+            op: UnaryOperator::Minus,
+            expr: Box::new(Expr::Identifier(Ident::new("ts"))),
+        }
+    );
+}
+
+#[test]
+fn parse_generic_unary_minus_before_caret() {
+    let statements = Parser::parse_sql(&GenericDialect {}, "SELECT -1 ^ 0").unwrap();
+    let Statement::Query(query) = &statements[0] else {
+        panic!("Expected query")
+    };
+    let SetExpr::Select(select) = query.body.as_ref() else {
+        panic!("Expected select")
+    };
+    let Expr::BinaryOp { left, op, right } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected bitwise expression")
+    };
+    assert_eq!(*op, BinaryOperator::BitwiseXor);
+    assert_eq!(
+        left.as_ref(),
+        &Expr::UnaryOp {
+            op: UnaryOperator::Minus,
+            expr: Box::new(Expr::Value(number("1").with_empty_span())),
+        }
+    );
+    assert_eq!(right.as_ref(), &Expr::Value(number("0").with_empty_span()));
+}
+
+#[test]
 fn parse_create_function_support() {
     let stmt = pg_and_generic().verified_stmt(
         "CREATE FUNCTION f(INT) RETURNS INT LANGUAGE c IMMUTABLE STRICT SUPPORT public.f_support AS 'obj', 'f'",
@@ -13387,6 +13601,210 @@ fn parse_create_function_support() {
             "{sql}"
         );
     }
+}
+
+#[test]
+fn parse_create_table_of_type() {
+    let create_table = |sql: &str| match pg_and_generic().verified_stmt(sql) {
+        Statement::CreateTable(create_table) => create_table,
+        stmt => panic!("unexpected statement: {stmt:?}"),
+    };
+
+    let stmt = create_table("CREATE TABLE c OF t");
+    assert_eq!(stmt.of_type, Some(ObjectName::from(vec![Ident::new("t")])));
+    assert_eq!(stmt.partition_of, None);
+    assert!(stmt.columns.is_empty());
+
+    let stmt = create_table(
+        "CREATE UNLOGGED TABLE IF NOT EXISTS s.c OF s.t (a NOT NULL, b DEFAULT 1, CONSTRAINT pk PRIMARY KEY (a)) WITH (fillfactor = 70)",
+    );
+    assert_eq!(
+        stmt.of_type,
+        Some(ObjectName::from(vec![Ident::new("s"), Ident::new("t")]))
+    );
+    assert_eq!(
+        stmt.columns,
+        vec![
+            ColumnDef {
+                name: Ident::new("a"),
+                data_type: DataType::Unspecified,
+                options: vec![ColumnOptionDef {
+                    name: None,
+                    option: ColumnOption::NotNull,
+                }],
+            },
+            ColumnDef {
+                name: Ident::new("b"),
+                data_type: DataType::Unspecified,
+                options: vec![ColumnOptionDef {
+                    name: None,
+                    option: ColumnOption::Default(Expr::value(number("1"))),
+                }],
+            },
+        ]
+    );
+    assert_eq!(stmt.constraints.len(), 1);
+
+    pg_and_generic().verified_stmt(
+        "CREATE TEMPORARY TABLE c OF t (CONSTRAINT positive CHECK (a > 0)) ON COMMIT DROP",
+    );
+    pg_and_generic().verified_stmt("CREATE TABLE c OF t PARTITION BY RANGE(a)");
+    pg_and_generic().one_statement_parses_to(
+        "CREATE TABLE c OF t (a WITH OPTIONS NOT NULL, b WITH OPTIONS)",
+        "CREATE TABLE c OF t (a NOT NULL, b)",
+    );
+
+    let Statement::CreateTable(stmt) = Parser::new(&PostgreSqlDialect {})
+        .try_with_sql("CREATE TABLE c OF public.t")
+        .unwrap()
+        .parse_statement()
+        .unwrap()
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        stmt.span(),
+        Span::new(Location::new(1, 14), Location::new(1, 27))
+    );
+
+    for (sql, expected) in [
+        ("CREATE TABLE c OF", "Expected: identifier, found: EOF"),
+        (
+            "CREATE TABLE c OF t (a INT)",
+            "Expected: ',' or ')' after column definition, found: INT",
+        ),
+        (
+            "CREATE TABLE c (a INT) OF t",
+            "Expected: end of statement, found: OF",
+        ),
+    ] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(sql)
+                .unwrap_err()
+                .to_string(),
+            format!("sql parser error: {expected}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn display_create_table_of_type_propagates_write_errors() {
+    let stmt = pg_and_generic().verified_stmt("CREATE TABLE c OF t");
+    assert_display_propagates_write_errors(&stmt, &[" OF "]);
+}
+
+#[test]
+fn parse_comment_on_constraint() {
+    match pg_and_generic().verified_stmt("COMMENT ON CONSTRAINT p_a_check ON public.p IS 'x'") {
+        Statement::Comment {
+            object_type,
+            object_name,
+            parent_name,
+            comment,
+            if_exists,
+        } => {
+            assert_eq!(object_type, CommentObject::Constraint);
+            assert_eq!(object_name, ObjectName::from(vec![Ident::new("p_a_check")]));
+            assert_eq!(
+                parent_name,
+                Some(ObjectName::from(vec![
+                    Ident::new("public"),
+                    Ident::new("p")
+                ]))
+            );
+            assert_eq!(comment, Some("x".to_string()));
+            assert!(!if_exists);
+        }
+        _ => unreachable!(),
+    }
+    match pg_and_generic().verified_stmt("COMMENT ON CONSTRAINT d_check ON DOMAIN d IS NULL") {
+        Statement::Comment {
+            object_type,
+            parent_name,
+            comment,
+            ..
+        } => {
+            assert_eq!(object_type, CommentObject::DomainConstraint);
+            assert_eq!(parent_name, Some(ObjectName::from(vec![Ident::new("d")])));
+            assert_eq!(comment, None);
+        }
+        _ => unreachable!(),
+    }
+
+    for (sql, expected_type, expected_parent) in [
+        (
+            "COMMENT ON CONSTRAINT c ON domain IS 'x'",
+            CommentObject::Constraint,
+            vec!["domain"],
+        ),
+        (
+            "COMMENT ON CONSTRAINT c ON domain.t IS 'x'",
+            CommentObject::Constraint,
+            vec!["domain", "t"],
+        ),
+        (
+            "COMMENT ON CONSTRAINT c ON DOMAIN domain IS 'x'",
+            CommentObject::DomainConstraint,
+            vec!["domain"],
+        ),
+        (
+            "COMMENT ON CONSTRAINT c ON DOMAIN domain.d IS 'x'",
+            CommentObject::DomainConstraint,
+            vec!["domain", "d"],
+        ),
+    ] {
+        let Statement::Comment {
+            object_type,
+            parent_name,
+            ..
+        } = pg_and_generic().verified_stmt(sql)
+        else {
+            unreachable!()
+        };
+        assert_eq!(object_type, expected_type, "{sql}");
+        assert_eq!(
+            parent_name,
+            Some(ObjectName::from(
+                expected_parent
+                    .into_iter()
+                    .map(Ident::new)
+                    .collect::<Vec<_>>()
+            )),
+            "{sql}"
+        );
+    }
+
+    for (sql, expected) in [
+        ("COMMENT ON CONSTRAINT c IS 'x'", "Expected: ON, found: IS"),
+        (
+            "COMMENT ON CONSTRAINT c ON DOMAIN",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "COMMENT ON CONSTRAINT s.c ON t IS 'x'",
+            "Expected: ON, found: .",
+        ),
+        ("COMMENT ON CONSTRAINT", "Expected: identifier, found: EOF"),
+    ] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(sql)
+                .unwrap_err()
+                .to_string(),
+            format!("sql parser error: {expected}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn display_comment_on_constraint_propagates_write_errors() {
+    let stmt = pg().verified_stmt("COMMENT ON CONSTRAINT c ON p IS 'x'");
+    assert_display_propagates_write_errors(&stmt, &["CONSTRAINT", "p", "IS "]);
+    let stmt = pg().verified_stmt("COMMENT ON CONSTRAINT c ON DOMAIN d IS 'x'");
+    assert_display_propagates_write_errors(&stmt, &["DOMAIN "]);
 }
 
 #[test]
@@ -13517,4 +13935,1459 @@ fn parse_case_ending_in_end_keyword_is_not_silently_dropped() {
             .unwrap_err(),
         ParserError::ParserError("Expected: end of statement, found: END".to_string())
     );
+}
+
+#[test]
+fn parse_alter_column_drop_expression() {
+    for (sql, if_exists) in [
+        ("ALTER TABLE d ALTER COLUMN x DROP EXPRESSION", false),
+        (
+            "ALTER TABLE d ALTER COLUMN x DROP EXPRESSION IF EXISTS",
+            true,
+        ),
+    ] {
+        let stmt = pg_and_generic().verified_stmt(sql);
+        let Statement::AlterTable(AlterTable { operations, .. }) = stmt else {
+            panic!("expected ALTER TABLE, got {stmt:?}");
+        };
+        assert_eq!(
+            operations,
+            vec![AlterTableOperation::AlterColumn {
+                column_name: Ident::new("x"),
+                op: AlterColumnOperation::DropExpression { if_exists },
+            }]
+        );
+    }
+
+    pg_and_generic().one_statement_parses_to(
+        "ALTER TABLE d ALTER x DROP EXPRESSION",
+        "ALTER TABLE d ALTER COLUMN x DROP EXPRESSION",
+    );
+
+    assert_eq!(
+        pg_and_generic()
+            .parse_sql_statements("ALTER TABLE d ALTER COLUMN x DROP EXPRESSION IF")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: end of statement, found: IF"
+    );
+}
+
+fn alter_extension_member_round_trip_forms(action: &str) {
+    let sqls = [
+        format!("ALTER EXTENSION ext_name {action} ACCESS METHOD btree"),
+        format!("ALTER EXTENSION ext_name {action} AGGREGATE agg(*)"),
+        format!("ALTER EXTENSION ext_name {action} AGGREGATE agg(INT)"),
+        format!("ALTER EXTENSION ext_name {action} AGGREGATE agg(INT, TEXT)"),
+        format!("ALTER EXTENSION ext_name {action} AGGREGATE agg(IN INT)"),
+        format!("ALTER EXTENSION ext_name {action} AGGREGATE agg(ORDER BY TEXT)"),
+        format!("ALTER EXTENSION ext_name {action} AGGREGATE agg(INT ORDER BY TEXT)"),
+        format!("ALTER EXTENSION ext_name {action} CAST (INT AS TEXT)"),
+        format!("ALTER EXTENSION ext_name {action} CAST (src AS tgt)"),
+        format!("ALTER EXTENSION ext_name {action} COLLATION en_US"),
+        format!("ALTER EXTENSION ext_name {action} COLLATION schema.en_US"),
+        format!("ALTER EXTENSION ext_name {action} CONVERSION conv"),
+        format!("ALTER EXTENSION ext_name {action} DATABASE db_name"),
+        format!("ALTER EXTENSION ext_name {action} DOMAIN my_domain"),
+        format!("ALTER EXTENSION ext_name {action} EVENT TRIGGER trg"),
+        format!("ALTER EXTENSION ext_name {action} EXTENSION other_ext"),
+        format!("ALTER EXTENSION ext_name {action} FOREIGN DATA WRAPPER fdw"),
+        format!("ALTER EXTENSION ext_name {action} FOREIGN TABLE ft"),
+        format!("ALTER EXTENSION ext_name {action} FOREIGN TABLE schema.ft"),
+        format!("ALTER EXTENSION ext_name {action} FUNCTION f"),
+        format!("ALTER EXTENSION ext_name {action} FUNCTION f()"),
+        format!("ALTER EXTENSION ext_name {action} FUNCTION f(INT)"),
+        format!("ALTER EXTENSION ext_name {action} FUNCTION f(INT, TEXT)"),
+        format!("ALTER EXTENSION ext_name {action} INDEX idx"),
+        format!("ALTER EXTENSION ext_name {action} LANGUAGE plpgsql"),
+        format!("ALTER EXTENSION ext_name {action} PROCEDURAL LANGUAGE plpgsql"),
+        format!("ALTER EXTENSION ext_name {action} MATERIALIZED VIEW mv"),
+        format!("ALTER EXTENSION ext_name {action} OPERATOR + (INT, TEXT)"),
+        format!("ALTER EXTENSION ext_name {action} OPERATOR - (NONE, INT)"),
+        format!("ALTER EXTENSION ext_name {action} OPERATOR CLASS oc USING btree"),
+        format!("ALTER EXTENSION ext_name {action} OPERATOR FAMILY of USING btree"),
+        format!("ALTER EXTENSION ext_name {action} PROCEDURE p"),
+        format!("ALTER EXTENSION ext_name {action} PROCEDURE p()"),
+        format!("ALTER EXTENSION ext_name {action} PROCEDURE p(INT)"),
+        format!("ALTER EXTENSION ext_name {action} PUBLICATION pub"),
+        format!("ALTER EXTENSION ext_name {action} ROUTINE r"),
+        format!("ALTER EXTENSION ext_name {action} ROUTINE r()"),
+        format!("ALTER EXTENSION ext_name {action} ROLE role_name"),
+        format!("ALTER EXTENSION ext_name {action} SCHEMA schema_name"),
+        format!("ALTER EXTENSION ext_name {action} SEQUENCE seq"),
+        format!("ALTER EXTENSION ext_name {action} SERVER srv"),
+        format!("ALTER EXTENSION ext_name {action} STATISTICS stats"),
+        format!("ALTER EXTENSION ext_name {action} SUBSCRIPTION sub"),
+        format!("ALTER EXTENSION ext_name {action} TABLE t"),
+        format!("ALTER EXTENSION ext_name {action} TABLE schema.t"),
+        format!("ALTER EXTENSION ext_name {action} TABLESPACE ts"),
+        format!("ALTER EXTENSION ext_name {action} TEXT SEARCH CONFIGURATION cfg"),
+        format!("ALTER EXTENSION ext_name {action} TEXT SEARCH DICTIONARY dict"),
+        format!("ALTER EXTENSION ext_name {action} TEXT SEARCH PARSER pgrm"),
+        format!("ALTER EXTENSION ext_name {action} TEXT SEARCH TEMPLATE tpl"),
+        format!("ALTER EXTENSION ext_name {action} TRANSFORM FOR my_type LANGUAGE plpgsql"),
+        format!("ALTER EXTENSION ext_name {action} TYPE my_type"),
+        format!("ALTER EXTENSION ext_name {action} VIEW v"),
+    ];
+    for sql in sqls {
+        pg_and_generic().verified_stmt(&sql);
+    }
+}
+
+#[test]
+fn parse_alter_extension_update() {
+    pg_and_generic().verified_stmt("ALTER EXTENSION ext_name UPDATE");
+    pg_and_generic().verified_stmt("ALTER EXTENSION ext_name UPDATE TO latest");
+    pg_and_generic().verified_stmt("ALTER EXTENSION \"uuid-ossp\" UPDATE TO '1.1'");
+
+    match pg_and_generic().verified_stmt("ALTER EXTENSION ext_name UPDATE TO latest") {
+        Statement::AlterExtension(AlterExtension { name, operation }) => {
+            assert_eq!(name, Ident::new("ext_name"));
+            assert_eq!(
+                operation,
+                AlterExtensionOperation::Update {
+                    new_version: Some(Ident::new("latest"))
+                }
+            );
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
+
+    match pg_and_generic().verified_stmt("ALTER EXTENSION ext_name UPDATE") {
+        Statement::AlterExtension(AlterExtension {
+            name,
+            operation: AlterExtensionOperation::Update { new_version },
+        }) => {
+            assert_eq!(name, Ident::new("ext_name"));
+            assert_eq!(new_version, None);
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
+
+    for (sql, error) in [
+        (
+            "ALTER EXTENSION ext_name",
+            "Expected: UPDATE, SET SCHEMA, ADD, or DROP after ALTER EXTENSION name, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name UPDATE TO",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name UPDATE TO 1.1",
+            "Expected: identifier, found: 1.1",
+        ),
+        (
+            "ALTER EXTENSION ext_name UPDATE TO latest latest",
+            "Expected: end of statement, found: latest",
+        ),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn display_alter_extension_update_propagates_write_errors() {
+    use core::fmt::{self, Write};
+
+    struct RejectingWriter(&'static str);
+
+    impl Write for RejectingWriter {
+        fn write_str(&mut self, value: &str) -> fmt::Result {
+            if value.contains(self.0) {
+                Err(fmt::Error)
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    let stmt = pg().verified_stmt("ALTER EXTENSION ext_name UPDATE TO latest");
+    for rejected in ["UPDATE", " TO "] {
+        let mut writer = RejectingWriter(rejected);
+        assert_eq!(write!(writer, "{stmt}"), Err(fmt::Error), "{rejected}");
+    }
+}
+
+#[test]
+fn parse_alter_extension_set_schema() {
+    pg_and_generic().verified_stmt("ALTER EXTENSION ext_name SET SCHEMA other_schema");
+    pg_and_generic().verified_stmt("ALTER EXTENSION ext_name SET SCHEMA schema.other");
+    pg_and_generic().verified_stmt("ALTER EXTENSION ext_name SET SCHEMA \"other schema\"");
+
+    let stmt = pg_and_generic().verified_stmt("ALTER EXTENSION ext_name SET SCHEMA other_schema");
+    assert_eq!(Span::empty(), stmt.span());
+    match stmt {
+        Statement::AlterExtension(alter_extension) => {
+            assert_eq!(Span::empty(), alter_extension.span());
+            let AlterExtension { name, operation } = alter_extension;
+            assert_eq!(name, Ident::new("ext_name"));
+            assert_eq!(
+                operation,
+                AlterExtensionOperation::SetSchema {
+                    schema_name: ObjectName::from(Ident::new("other_schema"))
+                }
+            );
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
+
+    for (sql, error) in [
+        (
+            "ALTER EXTENSION ext_name SET SCHEMA",
+            "Expected: identifier, found: EOF",
+        ),
+        ("ALTER EXTENSION 1", "Expected: identifier, found: 1"),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_extension_add_member() {
+    alter_extension_member_round_trip_forms("ADD");
+
+    match pg_and_generic().verified_stmt("ALTER EXTENSION ext_name ADD ACCESS METHOD btree") {
+        Statement::AlterExtension(AlterExtension { name, operation }) => {
+            assert_eq!(name, Ident::new("ext_name"));
+            assert_eq!(
+                operation,
+                AlterExtensionOperation::Add(AlterExtensionMember::AccessMethod(Ident::new(
+                    "btree"
+                )))
+            );
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
+
+    assert_eq!(
+        pg_and_generic()
+            .verified_stmt("ALTER EXTENSION ext_name ADD AGGREGATE agg(INT ORDER BY TEXT)"),
+        Statement::AlterExtension(AlterExtension {
+            name: Ident::new("ext_name"),
+            operation: AlterExtensionOperation::Add(AlterExtensionMember::Aggregate(
+                AggregateSignature {
+                    name: ObjectName::from(Ident::new("agg")),
+                    args: AggregateArgs::List {
+                        args: vec![OperateFunctionArg::unnamed(DataType::Int(None))],
+                        order_by: Some(vec![OperateFunctionArg::unnamed(DataType::Text)]),
+                    },
+                },
+            )),
+        })
+    );
+
+    match pg_and_generic().verified_stmt("ALTER EXTENSION ext_name ADD CAST (src AS tgt)") {
+        Statement::AlterExtension(AlterExtension {
+            operation:
+                AlterExtensionOperation::Add(AlterExtensionMember::Cast {
+                    source_type,
+                    target_type,
+                }),
+            ..
+        }) => {
+            assert_eq!(
+                source_type,
+                DataType::Custom(ObjectName::from(Ident::new("src")), vec![])
+            );
+            assert_eq!(
+                target_type,
+                DataType::Custom(ObjectName::from(Ident::new("tgt")), vec![])
+            );
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
+
+    match pg_and_generic().verified_stmt("ALTER EXTENSION ext_name ADD FUNCTION f(INT)") {
+        Statement::AlterExtension(AlterExtension {
+            operation: AlterExtensionOperation::Add(AlterExtensionMember::Function(function)),
+            ..
+        }) => {
+            assert_eq!(function.name, ObjectName::from(Ident::new("f")));
+            assert_eq!(
+                function.args,
+                Some(vec![OperateFunctionArg::unnamed(DataType::Int(None))])
+            );
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
+
+    match pg_and_generic().verified_stmt("ALTER EXTENSION ext_name ADD PROCEDURAL LANGUAGE plpgsql")
+    {
+        Statement::AlterExtension(AlterExtension {
+            operation:
+                AlterExtensionOperation::Add(AlterExtensionMember::Language { procedural, name }),
+            ..
+        }) => {
+            assert!(procedural);
+            assert_eq!(name, Ident::new("plpgsql"));
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
+
+    match pg_and_generic().verified_stmt("ALTER EXTENSION ext_name ADD OPERATOR - (NONE, INT)") {
+        Statement::AlterExtension(AlterExtension {
+            operation: AlterExtensionOperation::Add(AlterExtensionMember::Operator(signature)),
+            ..
+        }) => {
+            assert_eq!(signature.name, ObjectName::from(Ident::new("-")));
+            assert_eq!(signature.left_type, None);
+            assert_eq!(signature.right_type, DataType::Int(None));
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
+
+    match pg_and_generic()
+        .verified_stmt("ALTER EXTENSION ext_name ADD TRANSFORM FOR my_type LANGUAGE plpgsql")
+    {
+        Statement::AlterExtension(AlterExtension {
+            operation:
+                AlterExtensionOperation::Add(AlterExtensionMember::Transform {
+                    type_name,
+                    language,
+                }),
+            ..
+        }) => {
+            assert_eq!(
+                type_name,
+                DataType::Custom(ObjectName::from(Ident::new("my_type")), vec![])
+            );
+            assert_eq!(language, Ident::new("plpgsql"));
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
+
+    for (sql, error) in [
+        (
+            "ALTER EXTENSION ext_name ADD",
+            "Expected: member object type after ADD or DROP, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD FOO bar",
+            "Expected: member object type after ADD or DROP, found: FOO",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD SCHEMA a.b",
+            "Expected: end of statement, found: .",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD AGGREGATE agg",
+            "Expected: (, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD FUNCTION 1",
+            "Expected: identifier, found: 1",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD PROCEDURE 1",
+            "Expected: identifier, found: 1",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD ROUTINE 1",
+            "Expected: identifier, found: 1",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD CAST (INT)",
+            "Expected: AS, found: )",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD TRANSFORM FOR my_type",
+            "Expected: LANGUAGE, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD OPERATOR +",
+            "Expected: (, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD OPERATOR CLASS oc",
+            "Expected: USING, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD OPERATOR CLASS oc USING",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD CAST",
+            "Expected: (, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD CAST (1)",
+            "Expected: a data type name, found: 1",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD CAST (INT AS)",
+            "Expected: a data type name, found: )",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD CAST (INT AS INT",
+            "Expected: ), found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD DOMAIN",
+            "Expected: a data type name, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD OPERATOR CLASS",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD OPERATOR FAMILY",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD OPERATOR FAMILY of",
+            "Expected: USING, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD OPERATOR FAMILY of USING",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD TRANSFORM FOR",
+            "Expected: a data type name, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD TRANSFORM FOR my_type LANGUAGE",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name ADD TYPE",
+            "Expected: a data type name, found: EOF",
+        ),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+
+    for member in [
+        "ACCESS METHOD",
+        "COLLATION",
+        "CONVERSION",
+        "DATABASE",
+        "EVENT TRIGGER",
+        "EXTENSION",
+        "FOREIGN DATA WRAPPER",
+        "FOREIGN TABLE",
+        "INDEX",
+        "LANGUAGE",
+        "MATERIALIZED VIEW",
+        "PROCEDURAL LANGUAGE",
+        "PUBLICATION",
+        "ROLE",
+        "SCHEMA",
+        "SEQUENCE",
+        "SERVER",
+        "STATISTICS",
+        "SUBSCRIPTION",
+        "TABLE",
+        "TABLESPACE",
+        "TEXT SEARCH CONFIGURATION",
+        "TEXT SEARCH DICTIONARY",
+        "TEXT SEARCH PARSER",
+        "TEXT SEARCH TEMPLATE",
+        "VIEW",
+    ] {
+        let sql = format!("ALTER EXTENSION ext_name ADD {member}");
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(&sql).unwrap_err(),
+            ParserError::ParserError("Expected: identifier, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_extension_drop_member() {
+    alter_extension_member_round_trip_forms("DROP");
+
+    match pg_and_generic().verified_stmt("ALTER EXTENSION ext_name DROP TABLE schema.t") {
+        Statement::AlterExtension(AlterExtension { name, operation }) => {
+            assert_eq!(name, Ident::new("ext_name"));
+            assert_eq!(
+                operation,
+                AlterExtensionOperation::Drop(AlterExtensionMember::Table(ObjectName::from(vec![
+                    Ident::new("schema"),
+                    Ident::new("t")
+                ])))
+            );
+        }
+        other => panic!("unexpected statement: {other:?}"),
+    }
+
+    for (sql, error) in [
+        (
+            "ALTER EXTENSION ext_name DROP",
+            "Expected: member object type after ADD or DROP, found: EOF",
+        ),
+        (
+            "ALTER EXTENSION ext_name DROP FOO bar",
+            "Expected: member object type after ADD or DROP, found: FOO",
+        ),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn display_alter_aggregate_signature_propagates_write_errors() {
+    for (sql, fragments) in [
+        (
+            "ALTER AGGREGATE agg(*) RENAME TO other",
+            vec!["ALTER ", "AGGREGATE ", "agg", "(", "*", ")"],
+        ),
+        (
+            "ALTER AGGREGATE agg(INT ORDER BY TEXT) RENAME TO other",
+            vec!["INT", " ", "ORDER BY ", "TEXT"],
+        ),
+        (
+            "ALTER AGGREGATE agg(ORDER BY TEXT) RENAME TO other",
+            vec!["ORDER BY ", "TEXT"],
+        ),
+        (
+            "ALTER FUNCTION fun(INT) RENAME TO other",
+            vec!["FUNCTION ", "fun"],
+        ),
+    ] {
+        let statement = pg_and_generic().verified_stmt(sql);
+        assert_display_propagates_write_errors(&statement, &fragments);
+    }
+}
+
+#[test]
+fn parse_alter_aggregate_signatures() {
+    for (signature, args) in [
+        ("agg(*)", AggregateArgs::Star),
+        (
+            "agg()",
+            AggregateArgs::List {
+                args: vec![],
+                order_by: None,
+            },
+        ),
+        (
+            "agg(INT)",
+            AggregateArgs::List {
+                args: vec![OperateFunctionArg::unnamed(DataType::Int(None))],
+                order_by: None,
+            },
+        ),
+        (
+            "agg(ORDER BY TEXT)",
+            AggregateArgs::List {
+                args: vec![],
+                order_by: Some(vec![OperateFunctionArg::unnamed(DataType::Text)]),
+            },
+        ),
+    ] {
+        let statement =
+            pg_and_generic().verified_stmt(&format!("ALTER AGGREGATE {signature} RENAME TO other"));
+        assert_eq!(
+            statement,
+            Statement::AlterFunction(AlterFunction {
+                signature: AlterFunctionSignature::Aggregate(AggregateSignature {
+                    name: ObjectName::from(Ident::new("agg")),
+                    args,
+                }),
+                operation: AlterFunctionOperation::RenameTo {
+                    new_name: Ident::new("other"),
+                },
+            })
+        );
+    }
+
+    for (sql, error) in [
+        ("ALTER FUNCTION 1", "Expected: identifier, found: 1"),
+        ("ALTER AGGREGATE 1", "Expected: identifier, found: 1"),
+        ("ALTER AGGREGATE agg", "Expected: (, found: EOF"),
+        ("ALTER AGGREGATE agg(*", "Expected: ), found: EOF"),
+        (
+            "ALTER AGGREGATE agg(ORDER BY)",
+            "Expected: a data type name, found: )",
+        ),
+        (
+            "ALTER FUNCTION fun() NO",
+            "Expected: DEPENDS after NO, found: EOF",
+        ),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql),
+            Err(ParserError::ParserError(error.into())),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn display_alter_extension_aggregate_propagates_write_errors() {
+    let statement = pg().verified_stmt("ALTER EXTENSION ext_name ADD AGGREGATE agg(*)");
+    assert_display_propagates_write_errors(&statement, &["AGGREGATE "]);
+}
+
+#[test]
+fn parse_select_for_key_lock_strengths() {
+    for (sql, lock_type) in [
+        ("SELECT id FROM t FOR NO KEY UPDATE", LockType::NoKeyUpdate),
+        (
+            "SELECT id FROM t FOR NO KEY UPDATE OF t SKIP LOCKED",
+            LockType::NoKeyUpdate,
+        ),
+        ("SELECT id FROM t FOR KEY SHARE", LockType::KeyShare),
+        (
+            "SELECT id FROM t FOR KEY SHARE OF t NOWAIT",
+            LockType::KeyShare,
+        ),
+    ] {
+        let query = pg_and_generic().verified_query(sql);
+        assert_eq!(query.locks.len(), 1, "{sql}");
+        assert_eq!(query.locks[0].lock_type, lock_type, "{sql}");
+    }
+
+    for (sql, expected) in [
+        (
+            "SELECT id FROM t FOR NO KEY",
+            "Expected: UPDATE, found: EOF",
+        ),
+        (
+            "SELECT id FROM t FOR NO KEY SHARE",
+            "Expected: UPDATE, found: SHARE",
+        ),
+        (
+            "SELECT id FROM t FOR KEY UPDATE",
+            "Expected: SHARE, found: UPDATE",
+        ),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(expected.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_current_role_system_user_current_schema() {
+    let select =
+        pg_and_generic().verified_only_select("SELECT CURRENT_ROLE, SYSTEM_USER, CURRENT_SCHEMA");
+    for (item, name) in
+        select
+            .projection
+            .iter()
+            .zip(["CURRENT_ROLE", "SYSTEM_USER", "CURRENT_SCHEMA"])
+    {
+        assert_eq!(
+            &Expr::Function(Function {
+                name: ObjectName::from(vec![Ident::new(name)]),
+                uses_odbc_syntax: false,
+                parameters: FunctionArguments::None,
+                args: FunctionArguments::None,
+                null_treatment: None,
+                filter: None,
+                over: None,
+                within_group: vec![],
+                keep: None,
+            }),
+            expr_from_projection(item)
+        );
+    }
+
+    let select = pg_and_generic().verified_only_select("SELECT current_schema()");
+    assert_eq!(
+        &Expr::Function(Function {
+            name: ObjectName::from(vec![Ident::new("current_schema")]),
+            uses_odbc_syntax: false,
+            parameters: FunctionArguments::None,
+            args: FunctionArguments::List(FunctionArgumentList {
+                duplicate_treatment: None,
+                args: vec![],
+                clauses: vec![],
+            }),
+            null_treatment: None,
+            filter: None,
+            over: None,
+            within_group: vec![],
+            keep: None,
+        }),
+        expr_from_projection(only(&select.projection))
+    );
+
+    let select = pg_and_generic().verified_only_select(r#"SELECT "current_role""#);
+    assert_eq!(
+        &Expr::Identifier(Ident::with_quote('"', "current_role")),
+        expr_from_projection(only(&select.projection))
+    );
+
+    assert_eq!(
+        pg().parse_sql_statements("SELECT CURRENT_ROLE()")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: (".to_string())
+    );
+}
+
+#[test]
+fn parse_create_index_on_only() {
+    for sql in [
+        "CREATE INDEX orders_note_idx ON ONLY d.orders USING BTREE (note)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS orders_id_idx ON ONLY orders(id)",
+        "CREATE INDEX ON ONLY orders(note)",
+    ] {
+        match pg().verified_stmt(sql) {
+            Statement::CreateIndex(CreateIndex { only, .. }) => assert!(only, "{sql}"),
+            _ => unreachable!(),
+        }
+    }
+
+    match pg().verified_stmt("CREATE INDEX ON orders(note)") {
+        Statement::CreateIndex(CreateIndex { only, .. }) => assert!(!only),
+        _ => unreachable!(),
+    }
+
+    let without_markers = all_dialects_where(|d| !d.supports_table_inheritance_markers());
+    without_markers.verified_stmt("CREATE INDEX idx ON only(note)");
+    assert_eq!(
+        without_markers
+            .parse_sql_statements("CREATE INDEX idx ON ONLY orders (note)")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: a list of columns in parentheses, found: orders"
+    );
+}
+
+#[test]
+fn display_create_index_on_only_propagates_formatter_errors() {
+    use core::fmt::{self, Write};
+
+    struct RejectingWriter(&'static str);
+
+    impl Write for RejectingWriter {
+        fn write_str(&mut self, value: &str) -> fmt::Result {
+            if value == self.0 {
+                Err(fmt::Error)
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    let stmt = pg().verified_stmt("CREATE INDEX ON ONLY orders(note)");
+    for rejected in ["ON ", "ONLY ", "orders"] {
+        let mut writer = RejectingWriter(rejected);
+        assert_eq!(write!(writer, "{stmt}"), Err(fmt::Error), "{rejected:?}");
+    }
+}
+
+#[test]
+fn parse_alter_index_attach_partition() {
+    let sql = "ALTER INDEX d.orders_note_idx ATTACH PARTITION d.p0_note_idx";
+    assert_eq!(
+        Parser::parse_sql(&PostgreSqlDialect {}, sql).unwrap()[0].span(),
+        Span::new(Location::new(1, 13), Location::new(1, 61))
+    );
+    match pg().verified_stmt(sql) {
+        Statement::AlterIndex {
+            name,
+            operation: AlterIndexOperation::AttachPartition { index_name },
+        } => {
+            assert_eq!("d.orders_note_idx", name.to_string());
+            assert_eq!("d.p0_note_idx", index_name.to_string());
+        }
+        _ => unreachable!(),
+    }
+
+    for (sql, expected) in [
+        ("ALTER INDEX i ATTACH p", "Expected: PARTITION, found: p"),
+        (
+            "ALTER INDEX i ATTACH PARTITION",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER INDEX i DETACH PARTITION p",
+            "Expected: RENAME or ATTACH PARTITION after ALTER INDEX, found: DETACH",
+        ),
+    ] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err().to_string(),
+            format!("sql parser error: {expected}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_create_table_generated_column_mode() {
+    for (sql, expected_mode) in [
+        (
+            "CREATE TABLE t (a INT, b INT GENERATED ALWAYS AS (a * 2) VIRTUAL)",
+            Some(GeneratedExpressionMode::Virtual),
+        ),
+        (
+            "CREATE TABLE t (a INT, b INT GENERATED ALWAYS AS (a * 2) STORED)",
+            Some(GeneratedExpressionMode::Stored),
+        ),
+        (
+            "CREATE TABLE t (a INT, b INT GENERATED ALWAYS AS (a * 2))",
+            None,
+        ),
+    ] {
+        let Statement::CreateTable(create) = pg_and_generic().verified_stmt(sql) else {
+            unreachable!()
+        };
+        let ColumnOption::Generated {
+            generation_expr_mode,
+            ..
+        } = &create.columns[1].options[0].option
+        else {
+            unreachable!()
+        };
+        assert_eq!(generation_expr_mode, &expected_mode, "{sql}");
+    }
+
+    pg_and_generic()
+        .verified_stmt("CREATE TABLE t (a TEXT, b TEXT GENERATED ALWAYS AS (a || 'x') NOT NULL)");
+
+    assert_eq!(
+        pg().parse_sql_statements(
+            "CREATE TABLE t (a INT, b INT GENERATED ALWAYS AS (a) VIRTUAL STORED)"
+        )
+        .unwrap_err()
+        .to_string(),
+        "sql parser error: Expected: ',' or ')' after column definition, found: STORED"
+    );
+}
+
+#[test]
+fn parse_alter_table_set_schema() {
+    let Statement::AlterTable(alter) =
+        pg_and_generic().verified_stmt("ALTER TABLE IF EXISTS public.p SET SCHEMA o")
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        alter.operations,
+        vec![AlterTableOperation::SetSchema {
+            schema_name: ObjectName::from(vec![Ident::new("o")]),
+        }]
+    );
+
+    let Statement::AlterTable(alter) = Parser::new(&PostgreSqlDialect {})
+        .try_with_sql("ALTER TABLE p SET SCHEMA o")
+        .unwrap()
+        .parse_statement()
+        .unwrap()
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        alter.operations[0].span(),
+        Span::new(Location::new(1, 26), Location::new(1, 27))
+    );
+
+    pg_and_generic().verified_stmt("ALTER FOREIGN TABLE ft SET SCHEMA o");
+
+    assert_eq!(
+        pg().parse_sql_statements("ALTER TABLE p SET SCHEMA")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: identifier, found: EOF"
+    );
+}
+
+#[test]
+fn parse_alter_column_set_storage() {
+    for (input, output, storage) in [
+        ("PLAIN", "plain", UserDefinedTypeStorage::Plain),
+        ("EXTERNAL", "external", UserDefinedTypeStorage::External),
+        ("EXTENDED", "extended", UserDefinedTypeStorage::Extended),
+        ("MAIN", "main", UserDefinedTypeStorage::Main),
+    ] {
+        let statement = pg_and_generic().one_statement_parses_to(
+            &format!("ALTER TABLE t ALTER COLUMN b SET STORAGE {input}"),
+            &format!("ALTER TABLE t ALTER COLUMN b SET STORAGE {output}"),
+        );
+
+        let Statement::AlterTable(AlterTable { operations, .. }) = statement else {
+            panic!("expected ALTER TABLE, got {statement:?}")
+        };
+        assert_eq!(
+            operations,
+            vec![AlterTableOperation::AlterColumn {
+                column_name: Ident::new("b"),
+                op: AlterColumnOperation::SetStorage { storage }
+            }]
+        )
+    }
+
+    for (sql, found) in [
+        ("ALTER TABLE t ALTER COLUMN b SET STORAGE", "EOF"),
+        ("ALTER TABLE t ALTER COLUMN b SET STORAGE fast", "fast"),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql).unwrap_err().to_string(),
+            format!("sql parser error: Expected: storage value (plain, external, extended, or main), found: {found}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_create_function_transform() {
+    let stmt = pg_and_generic().verified_stmt(
+        "CREATE FUNCTION f(x INT) RETURNS INT LANGUAGE plpython3u TRANSFORM FOR TYPE hstore, FOR TYPE public.ltree IMMUTABLE AS 'return x'",
+    );
+    assert_display_propagates_write_errors(&stmt, &[" TRANSFORM ", "FOR TYPE ", ", "]);
+    let Statement::CreateFunction(create) = stmt else {
+        unreachable!()
+    };
+    assert_eq!(
+        create.transform_types,
+        vec![
+            DataType::Custom(ObjectName::from(vec![Ident::new("hstore")]), vec![]),
+            DataType::Custom(
+                ObjectName::from(vec![Ident::new("public"), Ident::new("ltree")]),
+                vec![]
+            ),
+        ]
+    );
+
+    pg_and_generic().one_statement_parses_to(
+        "CREATE FUNCTION f(x INT) RETURNS INT IMMUTABLE TRANSFORM FOR TYPE int LANGUAGE plpython3u AS 'return x'",
+        "CREATE FUNCTION f(x INT) RETURNS INT LANGUAGE plpython3u TRANSFORM FOR TYPE INT IMMUTABLE AS 'return x'",
+    );
+
+    for (sql, expected) in [
+        (
+            "CREATE FUNCTION f() RETURNS INT TRANSFORM FOR TYPE a TRANSFORM FOR TYPE b AS 'x'",
+            "TRANSFORM specified more than once",
+        ),
+        (
+            "CREATE FUNCTION f() RETURNS INT TRANSFORM hstore AS 'x'",
+            "Expected: FOR, found: hstore",
+        ),
+        (
+            "CREATE FUNCTION f() RETURNS INT TRANSFORM FOR hstore AS 'x'",
+            "Expected: TYPE, found: hstore",
+        ),
+    ] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err().to_string(),
+            format!("sql parser error: {expected}"),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_quantified_comparison_with_any_operator() {
+    let select = pg().verified_only_select("SELECT a OPERATOR(pg_catalog.=) ANY(ARRAY[1, 2])");
+    assert_eq!(
+        SelectItem::UnnamedExpr(Expr::AnyOp {
+            left: Box::new(Expr::Identifier(Ident::new("a"))),
+            compare_op: BinaryOperator::PGCustomBinaryOperator(vec![
+                "pg_catalog".into(),
+                "=".into()
+            ]),
+            right: Box::new(Expr::Array(Array {
+                elem: vec![
+                    Expr::Value(number("1").with_empty_span()),
+                    Expr::Value(number("2").with_empty_span()),
+                ],
+                named: true,
+            })),
+            is_some: false,
+        }),
+        select.projection[0]
+    );
+
+    pg().verified_stmt("SELECT a OPERATOR(pg_catalog.<) ALL(ARRAY[1, 2])");
+    pg().verified_stmt("SELECT a OPERATOR(=) SOME(SELECT b FROM t)");
+
+    assert_eq!(
+        pg().parse_sql_statements("SELECT a OPERATOR(pg_catalog.=) ANY ARRAY[1]")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: (, found: ARRAY"
+    );
+}
+
+#[test]
+fn parse_create_view_with_options_and_check_option() {
+    pg_and_generic().verified_stmt(
+        "CREATE VIEW bv1 WITH (security_barrier) AS SELECT * FROM b1 WHERE a > 0 WITH CHECK OPTION",
+    );
+}
+
+#[test]
+fn parse_alter_database_rename() {
+    let dialects = pg_and_generic();
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d RENAME TO \"Weird\""),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::RenameTo {
+                new_name: Ident::with_quote('"', "Weird"),
+            },
+        })
+    );
+    assert_eq!(
+        Parser::parse_sql(&PostgreSqlDialect {}, "ALTER DATABASE app.d RENAME TO e").unwrap()[0]
+            .span(),
+        Span::new(Location::new(1, 16), Location::new(1, 21))
+    );
+    for sql in ["ALTER DATABASE", "ALTER DATABASE d RENAME TO"] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: identifier, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_database_set() {
+    let dialects = pg_and_generic();
+
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE tzq SET timezone = 'Asia/Tokyo'"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("tzq")]),
+            operation: AlterDatabaseOperation::Set(ConfigurationSet::Parameter(
+                FunctionDefinitionSetParam {
+                    name: ObjectName::from(vec![Ident::new("timezone")]),
+                    value: FunctionSetValue::Values(vec![Expr::Value(
+                        Value::SingleQuotedString("Asia/Tokyo".to_string()).with_empty_span()
+                    )]),
+                }
+            )),
+        })
+    );
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE tzq SET TIME ZONE 'Europe/Rome'"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("tzq")]),
+            operation: AlterDatabaseOperation::Set(ConfigurationSet::TimeZone(Expr::Value(
+                Value::SingleQuotedString("Europe/Rome".to_string()).with_empty_span()
+            ))),
+        })
+    );
+
+    // ROLE is both a `SET ROLE` form and an ordinary configuration parameter.
+    let set = |sql| match dialects.verified_stmt(sql) {
+        Statement::AlterDatabase(AlterDatabase {
+            operation: AlterDatabaseOperation::Set(set),
+            ..
+        }) => set,
+        _ => unreachable!(),
+    };
+    assert!(matches!(
+        set("ALTER DATABASE d SET ROLE r"),
+        ConfigurationSet::Role(_)
+    ));
+    assert!(matches!(
+        set("ALTER DATABASE d SET role = r"),
+        ConfigurationSet::Parameter(_)
+    ));
+    assert!(matches!(
+        set("ALTER DATABASE d SET role FROM CURRENT"),
+        ConfigurationSet::Parameter(_)
+    ));
+
+    for sql in [
+        "ALTER DATABASE d SET search_path = \"$user\", public",
+        "ALTER DATABASE d SET timezone = DEFAULT",
+        "ALTER DATABASE d SET TIME ZONE LOCAL",
+        "ALTER DATABASE d SET TIME ZONE INTERVAL '+01:00' HOUR TO MINUTE",
+        "ALTER DATABASE d SET SCHEMA 'x'",
+        "ALTER DATABASE d SET NAMES",
+        "ALTER DATABASE d SET NAMES 'UTF8'",
+        "ALTER DATABASE d SET SESSION AUTHORIZATION DEFAULT",
+        "ALTER DATABASE d SET SESSION AUTHORIZATION r",
+        "ALTER DATABASE d SET XML OPTION DOCUMENT",
+        "ALTER DATABASE d SET XML OPTION CONTENT",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+
+    dialects.one_statement_parses_to(
+        "ALTER DATABASE d SET timezone TO 'UTC'",
+        "ALTER DATABASE d SET timezone = 'UTC'",
+    );
+
+    for (sql, error) in [
+        (
+            "ALTER DATABASE d SET timezone",
+            "Expected: = or TO, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d SET XML OPTION yes",
+            "Expected: one of DOCUMENT or CONTENT, found: yes",
+        ),
+        (
+            "ALTER DATABASE d SET TIME ZONE 'UTC', 'x'",
+            "Expected: end of statement, found: ,",
+        ),
+        ("ALTER DATABASE d SET", "Expected: identifier, found: EOF"),
+        (
+            "ALTER DATABASE d SET x =",
+            "Expected: an expression, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d SET TIME ZONE",
+            "Expected: an expression, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d SET SCHEMA",
+            "Expected: a value, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d SET ROLE",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d SET NAMES ,",
+            "Expected: an expression, found: ,",
+        ),
+        (
+            "ALTER DATABASE d SET SESSION AUTHORIZATION",
+            "Expected: identifier, found: EOF",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_role_set() {
+    assert_eq!(
+        pg().verified_stmt("ALTER ROLE app SET search_path = api, public"),
+        Statement::AlterRole {
+            name: Ident::new("app"),
+            operation: AlterRoleOperation::Set {
+                config: ConfigurationSet::Parameter(FunctionDefinitionSetParam {
+                    name: ObjectName::from(vec![Ident::new("search_path")]),
+                    value: FunctionSetValue::Values(vec![
+                        Expr::Identifier(Ident::new("api")),
+                        Expr::Identifier(Ident::new("public")),
+                    ]),
+                }),
+                in_database: None,
+            },
+        }
+    );
+    assert_eq!(
+        pg().verified_stmt("ALTER ROLE app IN DATABASE d SET TIME ZONE 'Europe/Rome'"),
+        Statement::AlterRole {
+            name: Ident::new("app"),
+            operation: AlterRoleOperation::Set {
+                config: ConfigurationSet::TimeZone(Expr::Value(
+                    Value::SingleQuotedString("Europe/Rome".to_string()).with_empty_span()
+                )),
+                in_database: Some(ObjectName::from(vec![Ident::new("d")])),
+            },
+        }
+    );
+
+    pg().verified_stmt("ALTER ROLE app IN DATABASE d SET search_path = api, public");
+    pg().verified_stmt("ALTER ROLE app SET XML OPTION DOCUMENT");
+    pg().one_statement_parses_to(
+        r#"ALTER ROLE app SET search_path TO "$user", public"#,
+        r#"ALTER ROLE app SET search_path = "$user", public"#,
+    );
+
+    for (sql, error) in [
+        (
+            "ALTER ROLE app SET search_path",
+            "Expected: = or TO, found: EOF",
+        ),
+        (
+            "ALTER ROLE app SET search_path = api,",
+            "Expected: an expression, found: EOF",
+        ),
+    ] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_role_reset() {
+    assert_eq!(
+        pg().verified_stmt("ALTER ROLE app IN DATABASE d RESET TIME ZONE"),
+        Statement::AlterRole {
+            name: Ident::new("app"),
+            operation: AlterRoleOperation::Reset {
+                config_name: ResetConfig::TimeZone,
+                in_database: Some(ObjectName::from(vec![Ident::new("d")])),
+            },
+        }
+    );
+    assert_eq!(
+        pg().verified_stmt("ALTER ROLE app RESET time"),
+        Statement::AlterRole {
+            name: Ident::new("app"),
+            operation: AlterRoleOperation::Reset {
+                config_name: ResetConfig::ConfigName(ObjectName::from(vec![Ident::new("time")])),
+                in_database: None,
+            },
+        }
+    );
+
+    pg().verified_stmt("ALTER ROLE app RESET SESSION AUTHORIZATION");
+    pg().verified_stmt("ALTER ROLE app RESET TRANSACTION ISOLATION LEVEL");
+    pg().verified_stmt("ALTER FUNCTION f(INT) RESET TIME ZONE");
+
+    for sql in ["ALTER ROLE app RESET", "ALTER FUNCTION f(INT) RESET"] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: identifier, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_alter_database_reset() {
+    let dialects = pg_and_generic();
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d RESET my.custom"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::Reset(ResetConfig::ConfigName(ObjectName::from(
+                vec![Ident::new("my"), Ident::new("custom")]
+            ))),
+        })
+    );
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d RESET ALL"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::Reset(ResetConfig::ALL),
+        })
+    );
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d RESET TIME ZONE"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::Reset(ResetConfig::TimeZone),
+        })
+    );
+    dialects.verified_stmt("ALTER DATABASE d RESET TRANSACTION ISOLATION LEVEL");
+    dialects.verified_stmt("ALTER DATABASE d RESET SESSION AUTHORIZATION");
+    assert_eq!(
+        dialects
+            .parse_sql_statements("ALTER DATABASE d RESET")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
+}
+
+#[test]
+fn parse_alter_database_owner() {
+    let dialects = pg_and_generic();
+    for (sql, owner) in [
+        ("ALTER DATABASE d OWNER TO r", Owner::Ident(Ident::new("r"))),
+        ("ALTER DATABASE d OWNER TO CURRENT_USER", Owner::CurrentUser),
+        ("ALTER DATABASE d OWNER TO CURRENT_ROLE", Owner::CurrentRole),
+        ("ALTER DATABASE d OWNER TO SESSION_USER", Owner::SessionUser),
+    ] {
+        assert_eq!(
+            dialects.verified_stmt(sql),
+            Statement::AlterDatabase(AlterDatabase {
+                name: ObjectName::from(vec![Ident::new("d")]),
+                operation: AlterDatabaseOperation::OwnerTo(owner),
+            })
+        );
+    }
+    assert_eq!(
+        dialects
+            .parse_sql_statements("ALTER DATABASE d OWNER TO")
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Expected: CURRENT_USER, CURRENT_ROLE, SESSION_USER or identifier after OWNER TO. sql parser error: Expected: identifier, found: EOF".to_string()
+        )
+    );
+}
+
+#[test]
+fn parse_alter_database_set_tablespace() {
+    let dialects = pg_and_generic();
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d SET TABLESPACE pg_default"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::SetTablespace {
+                tablespace_name: Ident::new("pg_default"),
+            },
+        })
+    );
+    // An assignment makes `tablespace` an ordinary configuration parameter.
+    assert!(matches!(
+        dialects.verified_stmt("ALTER DATABASE d SET tablespace = x"),
+        Statement::AlterDatabase(AlterDatabase {
+            operation: AlterDatabaseOperation::Set(ConfigurationSet::Parameter(_)),
+            ..
+        })
+    ));
+    assert_eq!(
+        dialects
+            .parse_sql_statements("ALTER DATABASE d SET TABLESPACE")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
+}
+
+#[test]
+fn parse_alter_database_refresh_collation_version() {
+    let dialects = pg_and_generic();
+    assert_eq!(
+        dialects.verified_stmt("ALTER DATABASE d REFRESH COLLATION VERSION"),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::RefreshCollationVersion,
+        })
+    );
+    assert_eq!(
+        dialects
+            .parse_sql_statements("ALTER DATABASE d REFRESH COLLATION VERSION x")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: x".to_string())
+    );
+}
+
+#[test]
+fn parse_alter_database_options() {
+    let dialects = pg_and_generic();
+
+    assert_eq!(
+        dialects.verified_stmt(
+            "ALTER DATABASE d WITH allow_connections true CONNECTION LIMIT -1 \"is_template\" false"
+        ),
+        Statement::AlterDatabase(AlterDatabase {
+            name: ObjectName::from(vec![Ident::new("d")]),
+            operation: AlterDatabaseOperation::Options {
+                with: true,
+                options: vec![
+                    AlterDatabaseOption {
+                        name: AlterDatabaseOptionName::Name(Ident::new("allow_connections")),
+                        value: Expr::Value(Value::Boolean(true).with_empty_span()),
+                    },
+                    AlterDatabaseOption {
+                        name: AlterDatabaseOptionName::ConnectionLimit,
+                        value: Expr::UnaryOp {
+                            op: UnaryOperator::Minus,
+                            expr: Box::new(Expr::value(number("1"))),
+                        },
+                    },
+                    AlterDatabaseOption {
+                        name: AlterDatabaseOptionName::Name(Ident::with_quote('"', "is_template")),
+                        value: Expr::Value(Value::Boolean(false).with_empty_span()),
+                    },
+                ],
+            },
+        })
+    );
+
+    for sql in [
+        "ALTER DATABASE d",
+        "ALTER DATABASE d WITH",
+        "ALTER DATABASE d ALLOW_CONNECTIONS DEFAULT",
+        "ALTER DATABASE d TABLESPACE pg_default",
+        "ALTER DATABASE d OWNER r",
+    ] {
+        dialects.verified_stmt(sql);
+    }
+
+    dialects.one_statement_parses_to(
+        "ALTER DATABASE d CONNECTION LIMIT = 5 tablespace = pg_default",
+        "ALTER DATABASE d CONNECTION LIMIT 5 tablespace pg_default",
+    );
+
+    for (sql, error) in [
+        ("ALTER DATABASE d CONNECTION 5", "Expected: LIMIT, found: 5"),
+        (
+            "ALTER DATABASE d IS_TEMPLATE",
+            "Expected: an expression, found: EOF",
+        ),
+        (
+            "ALTER DATABASE d 'x' 1",
+            "Expected: end of statement, found: 'x'",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_create_trigger_exec_args() {
+    let prefix = "CREATE TRIGGER t AFTER INSERT ON x FOR EACH ROW EXECUTE";
+
+    let Statement::CreateTrigger(CreateTrigger { exec_body, .. }) =
+        pg_and_generic().verified_stmt(&format!("{prefix} FUNCTION audit_row('api_key', 1, abc)"))
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        exec_body,
+        Some(TriggerExecBody {
+            exec_type: TriggerExecBodyType::Function,
+            func_desc: FunctionDesc {
+                name: ObjectName::from(vec![Ident::new("audit_row")]),
+                args: Some(vec![
+                    TriggerExecArg::Value(Value::SingleQuotedString("api_key".into()).into()),
+                    TriggerExecArg::Value(number("1").into()),
+                    TriggerExecArg::Ident(Ident::new("abc")),
+                ])
+            },
+        })
+    );
+
+    for args in [
+        "PROCEDURE audit_row('api_key')",
+        "FUNCTION s.audit_row()",
+        r#"FUNCTION f(2.5, "Quoted Id", select, null, true)"#,
+        r"FUNCTION f(E'a\\b', U&'a', $$d$$, $x$y$x$)",
+    ] {
+        pg_and_generic().verified_stmt(&format!("{prefix} {args}"));
+    }
+
+    for (args, error) in [
+        ("(-1)", "Expected: identifier, found: -"),
+        ("(B'101')", "Expected: identifier, found: B'101'"),
+        ("(1 + 1)", "Expected: ), found: +"),
+        ("(a.b)", "Expected: ), found: ."),
+        ("(x int)", "Expected: ), found: int"),
+        ("('a'", "Expected: ), found: EOF"),
+    ] {
+        assert_eq!(
+            pg_and_generic()
+                .parse_sql_statements(&format!("{prefix} FUNCTION f{args}"))
+                .unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{args}"
+        );
+    }
 }

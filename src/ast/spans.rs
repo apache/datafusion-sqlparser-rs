@@ -388,7 +388,7 @@ impl Spanned for Statement {
             } => union_spans(
                 core::iter::once(name.span())
                     .chain(core::iter::once(module_name.span))
-                    .chain(module_args.iter().map(|i| i.span)),
+                    .chain(module_args.iter().map(|arg| arg.span)),
             ),
             Statement::CreateIndex(create_index) => create_index.span(),
             Statement::CreateRole(create_role) => create_role.span(),
@@ -413,6 +413,7 @@ impl Spanned for Statement {
             Statement::AlterTable(alter_table) => alter_table.span(),
             Statement::AlterIndex { name, operation } => name.span().union(&operation.span()),
             Statement::AlterView(alter_view) => alter_view.span(),
+            Statement::AlterDatabase(alter_database) => alter_database.span(),
             // These statements need to be implemented
             Statement::AlterFunction { .. } => Span::empty(),
             Statement::AlterType { .. } => Span::empty(),
@@ -637,6 +638,7 @@ impl Spanned for CreateTable {
             inherits: _,     // todo, PostgreSQL specific
             partition_of,
             for_values,
+            of_type,
             copy_grants: _,                     // bool
             enable_schema_evolution: _,         // bool
             change_tracking: _,                 // bool
@@ -677,7 +679,8 @@ impl Spanned for CreateTable {
                 .chain(query.iter().map(|i| i.span()))
                 .chain(clone.iter().map(|i| i.span()))
                 .chain(partition_of.iter().map(|i| i.span()))
-                .chain(for_values.iter().map(|i| i.span())),
+                .chain(for_values.iter().map(|i| i.span()))
+                .chain(of_type.iter().map(|i| i.span())),
         )
     }
 }
@@ -750,6 +753,7 @@ impl Spanned for CreateIndex {
     fn span(&self) -> Span {
         let CreateIndex {
             name,
+            only: _, // bool
             table_name,
             using: _,
             columns,
@@ -972,6 +976,7 @@ impl Spanned for RefreshMaterializedView {
 /// - [AlterColumnOperation::AddGenerated]
 /// - [AlterColumnOperation::AlterIdentity]
 /// - [AlterColumnOperation::DropIdentity]
+/// - [AlterColumnOperation::SetStorage]
 impl Spanned for AlterColumnOperation {
     fn span(&self) -> Span {
         match self {
@@ -981,12 +986,20 @@ impl Spanned for AlterColumnOperation {
             AlterColumnOperation::DropDefault => Span::empty(),
             AlterColumnOperation::SetDataType {
                 data_type: _,
+                collation,
                 using,
                 had_set: _,
-            } => using.as_ref().map_or(Span::empty(), |u| u.span()),
+            } => union_spans(
+                collation
+                    .iter()
+                    .map(|c| c.span())
+                    .chain(using.iter().map(|u| u.span())),
+            ),
             AlterColumnOperation::AddGenerated { .. }
             | AlterColumnOperation::AlterIdentity { .. }
             | AlterColumnOperation::DropIdentity { .. } => Span::empty(),
+            AlterColumnOperation::DropExpression { .. } => Span::empty(),
+            AlterColumnOperation::SetStorage { .. } => Span::empty(),
             AlterColumnOperation::GenericOptions { options } => {
                 union_spans(options.iter().map(|option| option.span()))
             }
@@ -1390,6 +1403,7 @@ impl Spanned for AlterTableOperation {
             AlterTableOperation::Inherit { parent } | AlterTableOperation::NoInherit { parent } => {
                 parent.span()
             }
+            AlterTableOperation::SetSchema { schema_name } => schema_name.span(),
             AlterTableOperation::SetOptionsParens { options } => {
                 union_spans(options.iter().map(|i| i.span()))
             }
@@ -1485,6 +1499,7 @@ impl Spanned for AlterIndexOperation {
     fn span(&self) -> Span {
         match self {
             AlterIndexOperation::RenameIndex { index_name } => index_name.span(),
+            AlterIndexOperation::AttachPartition { index_name } => index_name.span(),
         }
     }
 }
@@ -1657,8 +1672,8 @@ impl Spanned for Expr {
             Expr::IsNotFalse(expr) => expr.span(),
             Expr::IsTrue(expr) => expr.span(),
             Expr::IsNotTrue(expr) => expr.span(),
-            Expr::IsNull(expr) => expr.span(),
-            Expr::IsNotNull(expr) => expr.span(),
+            Expr::IsNull { expr, syntax: _ } => expr.span(),
+            Expr::IsNotNull { expr, syntax: _ } => expr.span(),
             Expr::IsUnknown(expr) => expr.span(),
             Expr::IsNotUnknown(expr) => expr.span(),
             Expr::IsJson {
@@ -1700,6 +1715,7 @@ impl Spanned for Expr {
                 pattern,
                 escape_char: _,
                 any: _,
+                kind: _,
             } => expr.span().union(&pattern.span()),
             Expr::ILike {
                 negated: _,
@@ -1929,6 +1945,7 @@ impl Spanned for Function {
             null_treatment: _, // enum
             over: _,           // todo
             within_group,
+            keep,
         } = self;
 
         union_spans(
@@ -1938,7 +1955,11 @@ impl Spanned for Function {
                 .chain(iter::once(args.span()))
                 .chain(iter::once(parameters.span()))
                 .chain(filter.iter().map(|i| i.span()))
-                .chain(within_group.iter().map(|i| i.span())),
+                .chain(within_group.iter().map(|i| i.span()))
+                .chain(
+                    keep.iter()
+                        .flat_map(|k| k.order_by.iter().map(|i| i.span())),
+                ),
         )
     }
 }
@@ -3047,6 +3068,18 @@ pub mod tests {
     }
 
     #[test]
+    fn test_function_keep_clause_span() {
+        let dialect = &GenericDialect;
+        let mut test = SpanTest::new(dialect, "MAX(a) KEEP (DENSE_RANK LAST ORDER BY b)");
+        let expr = test.0.parse_expr().unwrap();
+        // The KEEP ordering extends the span past the argument list
+        assert_eq!(
+            test.get_source(expr.span()),
+            "MAX(a) KEEP (DENSE_RANK LAST ORDER BY b"
+        );
+    }
+
+    #[test]
     fn test_placeholder_span() {
         let sql = "\nSELECT\n  :fooBar";
         let r = Parser::parse_sql(&GenericDialect, sql).unwrap();
@@ -3661,6 +3694,26 @@ SETTINGS update_parallel_mode = 'auto'"#;
             let mut test = SpanTest::new(dialect, sql);
             let constraint = test.0.parse_optional_table_constraint().unwrap().unwrap();
             assert_eq!(test.get_source(constraint.span()), expected, "{sql}");
+        }
+    }
+
+    #[test]
+    fn test_alter_column_set_data_type_span() {
+        let dialect = &crate::dialect::PostgreSqlDialect {};
+        for (sql, expected) in [
+            (
+                r#"ALTER COLUMN a TYPE TEXT COLLATE "C""#,
+                r#"a TYPE TEXT COLLATE "C""#,
+            ),
+            (
+                r#"ALTER COLUMN a TYPE TEXT COLLATE "C" USING b"#,
+                r#"a TYPE TEXT COLLATE "C" USING b"#,
+            ),
+            ("ALTER COLUMN a TYPE TEXT", "a"),
+        ] {
+            let mut test = SpanTest::new(dialect, sql);
+            let operation = test.0.parse_alter_table_operation().unwrap();
+            assert_eq!(test.get_source(operation.span()), expected, "{sql}");
         }
     }
 }

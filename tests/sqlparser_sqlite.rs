@@ -186,6 +186,7 @@ fn parse_create_view_temporary_if_not_exists() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             ..
@@ -2241,6 +2242,7 @@ fn parse_like_glob_match_regexp_group_with_equality() {
     let like = |negated: bool, expr: Expr, pattern: Expr, escape_char: Option<Expr>| Expr::Like {
         negated,
         any: false,
+        kind: LikeKind::Like,
         expr: Box::new(expr),
         pattern: Box::new(pattern),
         escape_char: escape_char.map(Box::new),

@@ -1972,6 +1972,9 @@ impl<'a> Tokenizer<'a> {
                     chars.next(); // consume the '^'
                     match chars.peek() {
                         Some('@') => self.consume_and_return(chars, Token::CaretAt),
+                        Some('=') if self.dialect.supports_caret_not_equal() => {
+                            self.consume_and_return(chars, Token::Neq)
+                        }
                         _ => Ok(Some(Token::Caret)),
                     }
                 }

@@ -345,6 +345,7 @@ fn parse_alter_table_add_projection() {
                                 with_fill: None,
                             }]),
                             interpolate: None,
+                            siblings: false,
                         }),
                     }
                 }
@@ -858,6 +859,7 @@ fn parse_create_table_with_variant_default_expressions() {
                                 filter: None,
                                 over: None,
                                 within_group: vec![],
+                                keep: None,
                             }))
                         }],
                     },
@@ -879,6 +881,7 @@ fn parse_create_table_with_variant_default_expressions() {
                                 filter: None,
                                 over: None,
                                 within_group: vec![],
+                                keep: None,
                             })))
                         }],
                     },
@@ -910,6 +913,7 @@ fn parse_create_table_with_variant_default_expressions() {
                                 filter: None,
                                 over: None,
                                 within_group: vec![],
+                                keep: None,
                             }))
                         }],
                     }
@@ -1209,7 +1213,8 @@ fn parse_select_order_by_with_fill_interpolate() {
                         right: Box::new(Expr::value(number("1"))),
                     }),
                 }])
-            })
+            }),
+            siblings: false,
         },
         select.order_by.expect("ORDER BY expected")
     );
@@ -2479,5 +2484,31 @@ fn parse_unterminated_dollar_tag_spans() {
             Span::new(Location::new(2, 3), Location::new(2, 12)),
             Span::new(Location::new(2, 14), Location::new(2, 15)),
         ]
+    );
+}
+
+#[test]
+fn parse_variant_data_type() {
+    match clickhouse().verified_expr("CAST(x AS Variant(UInt64, Array(UInt64)))") {
+        Expr::Cast { data_type, .. } => assert_eq!(
+            data_type,
+            DataType::Variant(vec![
+                DataType::UInt64,
+                DataType::Array(ArrayElemTypeDef::Parenthesis(Box::new(DataType::UInt64))),
+            ])
+        ),
+        expr => panic!("expected CAST, got {expr:?}"),
+    }
+    clickhouse().one_statement_parses_to(
+        "CREATE TABLE t (c Variant(UInt64, String)) ENGINE = Memory",
+        "CREATE TABLE t (c Variant(UInt64, STRING)) ENGINE = Memory",
+    );
+    clickhouse().verified_stmt("CREATE TABLE t (c Array(Variant(UInt64, Int32))) ENGINE = Memory");
+    clickhouse().verified_stmt("SELECT CAST(x AS Variant(UInt64))");
+    assert_eq!(
+        clickhouse()
+            .parse_sql_statements("SELECT CAST(x AS Variant())")
+            .unwrap_err(),
+        ParserError("Expected: a data type name, found: )".to_string())
     );
 }

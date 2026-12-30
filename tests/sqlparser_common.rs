@@ -24473,3 +24473,9 @@ fn parse_rlike_and_regexp_null() {
         );
     }
 }
+
+#[test]
+fn parse_operator_before_block_comment() {
+    all_dialects().one_statement_parses_to("SELECT a |/*c*/ b", "SELECT a | b");
+    all_dialects().one_statement_parses_to("SELECT a ||/*c*/ b", "SELECT a || b");
+}

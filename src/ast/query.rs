@@ -940,6 +940,7 @@ impl fmt::Display for CteCycleClause {
 }
 
 /// The `TO value DEFAULT value` pair of a [`CteCycleClause`].
+/// PostgreSQL requires both values to be constants.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]

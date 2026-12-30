@@ -6458,7 +6458,14 @@ impl fmt::Display for Statement {
                 }
                 write!(f, "IS ")?;
                 if let Some(c) = comment {
-                    write!(f, "'{c}'")
+                    f.write_str("'")?;
+                    for part in c.split_inclusive('\'') {
+                        f.write_str(part)?;
+                        if part.ends_with('\'') {
+                            f.write_str("'")?;
+                        }
+                    }
+                    f.write_str("'")
                 } else {
                     write!(f, "NULL")
                 }

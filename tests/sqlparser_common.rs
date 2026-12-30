@@ -1449,7 +1449,8 @@ fn parse_select_count_wildcard() {
             null_treatment: None,
             filter: None,
             over: None,
-            within_group: vec![]
+            within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -1474,6 +1475,7 @@ fn parse_select_count_distinct() {
             }),
             null_treatment: None,
             within_group: vec![],
+            keep: None,
             filter: None,
             over: None
         }),
@@ -2244,6 +2246,7 @@ fn parse_pg_other_operator_precedence() {
         Expr::Like {
             negated: false,
             any: false,
+            kind: LikeKind::Like,
             expr: Box::new(arrow_k(t_a())),
             pattern: Box::new(Expr::Value(
                 Value::SingleQuotedString("x".into()).with_empty_span(),
@@ -2307,6 +2310,7 @@ fn parse_not_precedence() {
                 )),
                 escape_char: None,
                 any: false,
+                kind: LikeKind::Like,
             }),
         },
     );
@@ -2341,6 +2345,7 @@ fn parse_null_like() {
             expr: Expr::Like {
                 expr: Box::new(Expr::Identifier(Ident::new("column1"))),
                 any: false,
+                kind: LikeKind::Like,
                 negated: false,
                 pattern: Box::new(Expr::Value((Value::Null).with_empty_span())),
                 escape_char: None,
@@ -2358,6 +2363,7 @@ fn parse_null_like() {
             expr: Expr::Like {
                 expr: Box::new(Expr::Value((Value::Null).with_empty_span())),
                 any: false,
+                kind: LikeKind::Like,
                 negated: false,
                 pattern: Box::new(Expr::Identifier(Ident::new("column1"))),
                 escape_char: None,
@@ -2489,6 +2495,7 @@ fn parse_like() {
                 )),
                 escape_char: None,
                 any: false,
+                kind: LikeKind::Like,
             },
             select.selection.unwrap()
         );
@@ -2510,6 +2517,7 @@ fn parse_like() {
                     Value::SingleQuotedString('^'.to_string()).with_empty_span(),
                 ))),
                 any: false,
+                kind: LikeKind::Like,
             },
             select.selection.unwrap()
         );
@@ -2531,6 +2539,7 @@ fn parse_like() {
                     )),
                     escape_char: None,
                     any: false,
+                    kind: LikeKind::Like,
                 }),
                 syntax: IsNullSyntax::IsNull,
             },
@@ -2544,6 +2553,42 @@ fn parse_like() {
 #[test]
 fn parse_like_escape_expression() {
     verified_expr("'a%' LIKE 'a#%' ESCAPE ('' || '#')");
+}
+
+#[test]
+fn parse_like_character_variants() {
+    let dialects = all_dialects_where(|d| d.supports_like_character_variants());
+
+    let select = dialects.verified_only_select("SELECT * FROM customers WHERE name NOT LIKEC 'A%'");
+    assert_eq!(
+        Expr::Like {
+            negated: true,
+            any: false,
+            kind: LikeKind::LikeC,
+            expr: Box::new(Expr::Identifier(Ident::new("name"))),
+            pattern: Box::new(Expr::Value(
+                (Value::SingleQuotedString("A%".to_string())).with_empty_span()
+            )),
+            escape_char: None,
+        },
+        select.selection.unwrap()
+    );
+
+    dialects.verified_only_select("SELECT * FROM customers WHERE (name LIKE2 'A%') AND id >= 0");
+    dialects.verified_expr("N'a%' LIKE4 N'a!%' ESCAPE (N'!' || NULL)");
+
+    let other_dialects = all_dialects_where(|d| !d.supports_like_character_variants());
+    assert_eq!(
+        other_dialects.parse_sql_statements("SELECT * FROM customers WHERE name LIKEC 'A%'"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: LIKEC".into()
+        ))
+    );
+    // elsewhere LIKEC is still an ordinary identifier
+    other_dialects.one_statement_parses_to(
+        "SELECT name likec FROM customers",
+        "SELECT name AS likec FROM customers",
+    );
 }
 
 #[test]
@@ -3601,7 +3646,8 @@ fn parse_select_having() {
                 null_treatment: None,
                 filter: None,
                 over: None,
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             op: BinaryOperator::Gt,
             right: Box::new(Expr::value(number("1"))),
@@ -3612,6 +3658,40 @@ fn parse_select_having() {
     let sql = "SELECT 'foo' HAVING 1 = 1";
     let select = verified_only_select(sql);
     assert!(select.having.is_some());
+}
+
+#[test]
+fn parse_select_having_before_group_by() {
+    let dialects = all_dialects_where(|d| d.supports_having_before_group_by());
+
+    let select = dialects.verified_only_select_with_canonical(
+        "SELECT foo FROM bar HAVING COUNT(*) > 1 GROUP BY foo",
+        "SELECT foo FROM bar GROUP BY foo HAVING COUNT(*) > 1",
+    );
+    assert_eq!(
+        select,
+        dialects.verified_only_select("SELECT foo FROM bar GROUP BY foo HAVING COUNT(*) > 1")
+    );
+
+    dialects.one_statement_parses_to(
+        "SELECT COUNT(*) FROM bar WHERE id < 4 HAVING COUNT(*) > 0 GROUP BY GROUPING SETS ((id), ())",
+        "SELECT COUNT(*) FROM bar WHERE id < 4 GROUP BY GROUPING SETS ((id), ()) HAVING COUNT(*) > 0",
+    );
+
+    assert_eq!(
+        dialects
+            .parse_sql_statements("SELECT foo FROM bar HAVING foo > 1 GROUP BY foo HAVING foo < 5"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: HAVING".into()
+        ))
+    );
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_having_before_group_by())
+            .parse_sql_statements("SELECT foo FROM bar HAVING COUNT(*) > 1 GROUP BY foo"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: GROUP".into()
+        ))
+    );
 }
 
 #[test]
@@ -3644,7 +3724,8 @@ fn parse_select_qualify() {
                     }],
                     window_frame: None,
                 })),
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             op: BinaryOperator::Eq,
             right: Box::new(Expr::value(number("1"))),
@@ -4092,7 +4173,8 @@ fn parse_listagg() {
                     },
                     with_fill: None,
                 },
-            ]
+            ],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -5143,8 +5225,6 @@ fn parse_create_table_as() {
     }
 
     // BigQuery allows specifying table schema in CTAS
-    // ANSI SQL and PostgreSQL let you only specify the list of columns
-    // (without data types) in a CTAS, but we have yet to support that.
     let dialects = all_dialects_where(|d| d.supports_create_table_multi_schema_info_sources());
     let sql = "CREATE TABLE t (a INT, b INT) AS SELECT 1 AS b, 2 AS a";
     match dialects.verified_stmt(sql) {
@@ -6630,7 +6710,8 @@ fn parse_named_argument_function() {
             null_treatment: None,
             filter: None,
             over: None,
-            within_group: vec![]
+            within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6671,6 +6752,7 @@ fn parse_named_argument_function_with_eq_operator() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(only(&select.projection))
     );
@@ -6743,6 +6825,7 @@ fn parse_window_functions() {
                 window_frame: None,
             })),
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[0])
     );
@@ -6883,6 +6966,7 @@ fn test_parse_named_window() {
                         span: Span::empty(),
                     })),
                     within_group: vec![],
+                    keep: None,
                 }),
                 alias: Ident {
                     value: "min1".to_string(),
@@ -6918,6 +7002,7 @@ fn test_parse_named_window() {
                         span: Span::empty(),
                     })),
                     within_group: vec![],
+                    keep: None,
                 }),
                 alias: Ident {
                     value: "max1".to_string(),
@@ -9434,6 +9519,7 @@ fn parse_create_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option,
             if_not_exists,
             temporary,
             to,
@@ -9452,6 +9538,7 @@ fn parse_create_view() {
             assert_eq!(cluster_by, vec![]);
             assert!(comment.is_none());
             assert!(!late_binding);
+            assert!(check_option.is_none());
             assert!(!if_not_exists);
             assert!(!temporary);
             assert!(to.is_none());
@@ -9553,6 +9640,7 @@ fn parse_create_view_temporary() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9595,6 +9683,7 @@ fn parse_create_or_replace_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9641,6 +9730,7 @@ fn parse_create_or_replace_materialized_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9683,6 +9773,7 @@ fn parse_create_materialized_view() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -9725,6 +9816,7 @@ fn parse_create_materialized_view_with_cluster_by() {
             cluster_by,
             comment,
             with_no_schema_binding: late_binding,
+            check_option: _,
             if_not_exists,
             temporary,
             to,
@@ -10056,6 +10148,35 @@ fn parse_fetch_variations() {
     one_statement_parses_to(
         "SELECT foo FROM bar FETCH FIRST ROWS ONLY",
         "SELECT foo FROM bar FETCH FIRST ROWS ONLY",
+    );
+}
+
+#[test]
+fn parse_fetch_expression_quantity() {
+    let ast = verified_query("SELECT foo FROM bar FETCH FIRST (10 + 15) PERCENT ROWS ONLY");
+    assert_eq!(
+        ast.fetch,
+        Some(Fetch {
+            with_ties: false,
+            percent: true,
+            quantity: Some(Expr::Nested(Box::new(Expr::BinaryOp {
+                left: Box::new(Expr::value(number("10"))),
+                op: BinaryOperator::Plus,
+                right: Box::new(Expr::value(number("15"))),
+            }))),
+        })
+    );
+
+    verified_query(
+        "SELECT foo FROM bar ORDER BY baz OFFSET (SELECT 1) ROWS FETCH FIRST (SELECT 2) ROWS ONLY",
+    );
+    verified_query("SELECT foo FROM bar ORDER BY baz FETCH FIRST ABS(-1) ROWS WITH TIES");
+
+    assert_eq!(
+        all_dialects().parse_sql_statements("SELECT foo FROM bar FETCH FIRST , ROWS ONLY"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: ,".into()
+        ))
     );
 }
 
@@ -10583,6 +10704,128 @@ fn parse_abort() {
         parse_sql_statements("ABORT TO test1").unwrap_err(),
         ParserError::ParserError("Expected: end of statement, found: TO".to_string()),
     );
+}
+
+#[test]
+fn parse_transaction_deferrable_mode() {
+    let dialects = all_dialects_except(|d|
+        // BigQuery and Snowflake do not support this syntax
+        d.is::<BigQueryDialect>() || d.is::<SnowflakeDialect>());
+
+    let Statement::StartTransaction { modes, .. } =
+        dialects.verified_stmt("START TRANSACTION DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(modes, vec![TransactionMode::Deferrable(true)]);
+
+    dialects.verified_stmt("BEGIN TRANSACTION NOT DEFERRABLE");
+
+    // PostgreSQL's `BEGIN` needs no transaction keyword. MsSql is excluded because
+    // it reads a bare `BEGIN` followed by anything else as a `BEGIN ... END` block.
+    all_dialects_except(|d| {
+        d.is::<BigQueryDialect>() || d.is::<SnowflakeDialect>() || d.is::<MsSqlDialect>()
+    })
+    .verified_stmt("BEGIN DEFERRABLE");
+
+    let Statement::StartTransaction { modes, .. } = dialects
+        .verified_stmt("START TRANSACTION ISOLATION LEVEL SERIALIZABLE, READ ONLY, DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        modes,
+        vec![
+            TransactionMode::IsolationLevel(TransactionIsolationLevel::Serializable),
+            TransactionMode::AccessMode(TransactionAccessMode::ReadOnly),
+            TransactionMode::Deferrable(true),
+        ]
+    );
+
+    // As with the other modes, PostgreSQL allows the commas to be omitted.
+    let Statement::StartTransaction { modes, .. } = dialects.one_statement_parses_to(
+        "START TRANSACTION NOT DEFERRABLE READ WRITE",
+        "START TRANSACTION NOT DEFERRABLE, READ WRITE",
+    ) else {
+        unreachable!()
+    };
+    assert_eq!(
+        modes,
+        vec![
+            TransactionMode::Deferrable(false),
+            TransactionMode::AccessMode(TransactionAccessMode::ReadWrite),
+        ]
+    );
+
+    let Statement::Set(Set::SetTransaction { modes, .. }) =
+        verified_stmt("SET TRANSACTION DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(modes, vec![TransactionMode::Deferrable(true)]);
+
+    let Statement::Set(Set::SetTransaction { modes, session, .. }) =
+        verified_stmt("SET SESSION CHARACTERISTICS AS TRANSACTION NOT DEFERRABLE")
+    else {
+        unreachable!()
+    };
+    assert_eq!(modes, vec![TransactionMode::Deferrable(false)]);
+    assert!(session);
+
+    assert_eq!(
+        ParserError::ParserError("Expected: DEFERRABLE, found: SERIALIZABLE".to_string()),
+        dialects
+            .parse_sql_statements("START TRANSACTION NOT SERIALIZABLE")
+            .unwrap_err()
+    );
+
+    assert_eq!(
+        ParserError::ParserError("Expected: transaction mode, found: EOF".to_string()),
+        dialects
+            .parse_sql_statements("START TRANSACTION DEFERRABLE,")
+            .unwrap_err()
+    );
+}
+
+#[test]
+fn parse_transaction_deferrable_mode_malformed_not() {
+    let dialects = all_dialects_except(|d|
+        // BigQuery and Snowflake do not support this syntax
+        d.is::<BigQueryDialect>() || d.is::<SnowflakeDialect>());
+
+    assert_eq!(
+        ParserError::ParserError("Expected: DEFERRABLE, found: ,".to_string()),
+        dialects
+            .parse_sql_statements("START TRANSACTION NOT,")
+            .unwrap_err()
+    );
+
+    let Statement::StartTransaction { modes, .. } =
+        dialects.verified_stmt("START TRANSACTION NOT DEFERRABLE, READ ONLY")
+    else {
+        unreachable!()
+    };
+    assert_eq!(
+        modes,
+        vec![
+            TransactionMode::Deferrable(false),
+            TransactionMode::AccessMode(TransactionAccessMode::ReadOnly),
+        ]
+    );
+}
+
+#[test]
+#[cfg(all(feature = "serde", feature = "json_example"))]
+fn serde_roundtrip_transaction_deferrable_mode() {
+    for sql in [
+        "START TRANSACTION DEFERRABLE",
+        "START TRANSACTION NOT DEFERRABLE",
+    ] {
+        let stmt = verified_stmt(sql);
+        let json = serde_json::to_string(&stmt).unwrap();
+        let roundtripped: Statement = serde_json::from_str(&json).unwrap();
+        assert_eq!(stmt, roundtripped);
+    }
 }
 
 #[test]
@@ -11695,6 +11938,38 @@ fn test_lock_nonblock() {
 }
 
 #[test]
+fn test_lock_wait() {
+    let dialects = all_dialects_where(|d| d.supports_for_update_wait());
+
+    let mut ast = dialects.verified_query("SELECT * FROM student FOR UPDATE OF student.id WAIT 5");
+    let lock = ast.locks.pop().unwrap();
+    assert_eq!(lock.lock_type, LockType::Update);
+    assert_eq!(lock.nonblock, Some(NonBlock::Wait(number("5").into())));
+
+    dialects.verified_query("SELECT * FROM student WHERE id = 1 FOR UPDATE WAIT 0");
+
+    assert_eq!(
+        dialects.parse_sql_statements("SELECT * FROM student FOR UPDATE WAIT"),
+        Err(ParserError::ParserError(
+            "Expected: a value, found: EOF".into()
+        ))
+    );
+    assert_eq!(
+        dialects.parse_sql_statements("SELECT * FROM student FOR UPDATE WAIT 'x'"),
+        Err(ParserError::ParserError(
+            "Expected: literal number, found: 'x'".into()
+        ))
+    );
+    assert_eq!(
+        all_dialects_where(|d| !d.supports_for_update_wait())
+            .parse_sql_statements("SELECT * FROM student FOR UPDATE WAIT 5"),
+        Err(ParserError::ParserError(
+            "Expected: end of statement, found: WAIT".into()
+        ))
+    );
+}
+
+#[test]
 fn test_placeholder() {
     let dialects = TestedDialects::new(vec![
         Box::new(GenericDialect {}),
@@ -11895,6 +12170,7 @@ fn parse_time_functions() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         };
         assert_eq!(
             &Expr::Function(select_localtime_func_call_ast.clone()),
@@ -13685,6 +13961,7 @@ fn parse_call() {
             null_treatment: None,
             over: None,
             within_group: vec![],
+            keep: None,
         })
     );
 }
@@ -14204,6 +14481,7 @@ fn parse_map_access_expr() {
                     null_treatment: None,
                     over: None,
                     within_group: vec![],
+                    keep: None,
                     uses_odbc_syntax: false,
                 }),
             }),
@@ -14546,6 +14824,7 @@ fn test_selective_aggregation() {
                 })),
                 over: None,
                 within_group: vec![],
+                keep: None,
                 null_treatment: None
             })),
             SelectItem::ExprWithAlias {
@@ -14568,10 +14847,12 @@ fn test_selective_aggregation() {
                         )),
                         escape_char: None,
                         any: false,
+                        kind: LikeKind::Like,
                     })),
                     null_treatment: None,
                     over: None,
-                    within_group: vec![]
+                    within_group: vec![],
+                    keep: None,
                 }),
                 alias: Ident::new("agg2")
             },
@@ -16248,7 +16529,7 @@ fn parse_alter_trigger_spans() {
 
 #[test]
 fn parse_alter_rejects_missing_or_unknown_object_type() {
-    let objects = "one of VIEW or MATERIALIZED VIEW or TYPE or COLLATION or TABLE or INDEX or FUNCTION or AGGREGATE or ROLE or POLICY or TRIGGER or CONNECTOR or ICEBERG or FOREIGN TABLE or SCHEMA or USER or OPERATOR or EXTENSION";
+    let objects = "one of VIEW or MATERIALIZED VIEW or TYPE or COLLATION or DATABASE or TABLE or INDEX or FUNCTION or AGGREGATE or ROLE or POLICY or TRIGGER or CONNECTOR or ICEBERG or FOREIGN TABLE or SCHEMA or USER or OPERATOR or EXTENSION";
     for (sql, found) in [
         ("ALTER", "EOF"),
         ("ALTER 1", "1"),
@@ -17482,7 +17763,8 @@ fn parse_composite_access_expr() {
                 null_treatment: None,
                 filter: None,
                 over: None,
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("b")))]
         }
@@ -17506,7 +17788,8 @@ fn parse_composite_access_expr() {
                 null_treatment: None,
                 filter: None,
                 over: None,
-                within_group: vec![]
+                within_group: vec![],
+                keep: None,
             })),
             access_chain: vec![
                 AccessExpr::Dot(Expr::Identifier(Ident::new("b"))),
@@ -17533,6 +17816,7 @@ fn parse_composite_access_expr() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         })),
         access_chain: vec![AccessExpr::Dot(Expr::Identifier(Ident::new("b")))],
     };
@@ -17779,6 +18063,10 @@ fn parse_deeply_nested_boolean_expr_does_not_stackoverflow() {
 fn parse_select_without_projection() {
     let dialects = all_dialects_where(|d| d.supports_empty_projections());
     dialects.verified_stmt("SELECT FROM users");
+
+    let dialects = all_dialects_where(|d| {
+        d.supports_empty_projections() && d.supports_empty_projections_without_from()
+    });
     for sql in [
         "SELECT",
         "SELECT ALL",
@@ -17811,11 +18099,117 @@ fn parse_select_without_projection() {
         ParserError::ParserError("Expected: an expression, found: EOF".to_string())
     );
 
-    let dialects = all_dialects_where(|d| !d.supports_empty_projections());
+    let dialects = all_dialects_where(|d| {
+        !d.supports_empty_projections() || !d.supports_empty_projections_without_from()
+    });
     assert_eq!(
         dialects.parse_sql_statements("SELECT").unwrap_err(),
         ParserError::ParserError("Expected: an expression, found: EOF".to_string())
     );
+}
+
+#[test]
+fn parse_generic_clause_keyword_as_first_select_item() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    for keyword in [
+        "into",
+        "where",
+        "group",
+        "having",
+        "window",
+        "order",
+        "limit",
+        "offset",
+        "fetch",
+        "for",
+        "union",
+        "intersect",
+        "except",
+    ] {
+        for sql in [
+            format!("SELECT {keyword} FROM t"),
+            format!("SELECT {keyword}, a FROM t"),
+            format!("SELECT {keyword} + 1 FROM t"),
+            format!("SELECT DISTINCT {keyword} FROM t"),
+        ] {
+            let select = generic.verified_only_select(&sql);
+            assert!(!select.projection.is_empty(), "{sql}");
+            assert_eq!(select.from.len(), 1, "{sql}");
+        }
+    }
+}
+
+#[test]
+fn parse_generic_reserved_keyword_as_table_name() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    for keyword in ["into", "limit", "having", "where", "on"] {
+        generic.verified_stmt(&format!("SELECT * FROM {keyword}"));
+        generic.verified_stmt(&format!("SELECT * FROM {keyword} AS x"));
+        generic.verified_stmt(&format!("SELECT * FROM t JOIN {keyword} ON true"));
+        generic.verified_stmt(&format!(
+            "WITH {keyword} AS (SELECT 1) SELECT * FROM {keyword}"
+        ));
+    }
+}
+
+#[test]
+fn parse_generic_keyword_rejected_as_select_item() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    for keyword in ["exists", "struct", "top", "trim"] {
+        for sql in [
+            format!("SELECT {keyword} FROM t"),
+            format!("SELECT {keyword}, a FROM t"),
+            format!("SELECT a, {keyword} FROM t"),
+        ] {
+            assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+        }
+    }
+    // A keyword that starts other syntax is not a column name before a comma.
+    for keyword in ["all", "distinct", "from", "interval"] {
+        let sql = format!("SELECT {keyword}, a FROM t");
+        assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+    }
+    // A keyword that ends the target list is not a column name after a trailing comma.
+    for keyword in [
+        "analyze",
+        "cluster",
+        "distribute",
+        "end",
+        "exclude",
+        "explain",
+        "fetch",
+        "group",
+        "having",
+        "into",
+        "lateral",
+        "limit",
+        "offset",
+        "order",
+        "returning",
+        "select",
+        "sort",
+        "top",
+        "values",
+        "view",
+        "where",
+        "with",
+    ] {
+        let sql = format!("SELECT a, {keyword} FROM t");
+        assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+    }
+}
+
+#[test]
+fn parse_generic_keyword_rejected_as_table_name() {
+    let generic = TestedDialects::new(vec![Box::new(GenericDialect {})]);
+    for keyword in ["lateral", "table", "unnest"] {
+        for sql in [
+            format!("SELECT * FROM {keyword}"),
+            format!("SELECT * FROM t JOIN {keyword} ON true"),
+        ] {
+            assert!(generic.parse_sql_statements(&sql).is_err(), "{sql}");
+        }
+    }
 }
 
 #[test]
@@ -21051,31 +21445,35 @@ fn parse_generic_unary_ops() {
 
 #[test]
 fn parse_reset_statement() {
-    match verified_stmt("RESET some_parameter") {
-        Statement::Reset(ResetStatement {
-            reset: Reset::ConfigurationParameter(o),
-        }) => assert_eq!(o, ObjectName::from(vec!["some_parameter".into()])),
+    let reset = |sql| match verified_stmt(sql) {
+        Statement::Reset(ResetStatement { reset }) => reset,
         _ => unreachable!(),
-    }
-    match verified_stmt("RESET some_extension.some_parameter") {
-        Statement::Reset(ResetStatement {
-            reset: Reset::ConfigurationParameter(o),
-        }) => assert_eq!(
-            o,
-            ObjectName::from(vec!["some_extension".into(), "some_parameter".into()])
-        ),
-        _ => unreachable!(),
-    }
-    match verified_stmt("RESET ALL") {
-        Statement::Reset(ResetStatement { reset }) => assert_eq!(reset, Reset::ALL),
-        _ => unreachable!(),
-    }
-    match verified_stmt("RESET SESSION AUTHORIZATION") {
-        Statement::Reset(ResetStatement { reset }) => {
-            assert_eq!(reset, Reset::SessionAuthorization)
-        }
-        _ => unreachable!(),
-    }
+    };
+    assert_eq!(
+        reset("RESET some_parameter"),
+        ResetConfig::ConfigName(ObjectName::from(vec!["some_parameter".into()]))
+    );
+    assert_eq!(
+        reset("RESET some_extension.some_parameter"),
+        ResetConfig::ConfigName(ObjectName::from(vec![
+            "some_extension".into(),
+            "some_parameter".into()
+        ]))
+    );
+    assert_eq!(reset("RESET ALL"), ResetConfig::ALL);
+    assert_eq!(
+        reset("RESET SESSION AUTHORIZATION"),
+        ResetConfig::SessionAuthorization
+    );
+    assert_eq!(reset("RESET TIME ZONE"), ResetConfig::TimeZone);
+    assert_eq!(
+        reset("RESET TRANSACTION ISOLATION LEVEL"),
+        ResetConfig::TransactionIsolationLevel
+    );
+    assert_eq!(
+        parse_sql_statements("RESET").unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
 }
 
 #[test]
@@ -22771,6 +23169,7 @@ fn parse_delimited_identifiers() {
             filter: None,
             over: None,
             within_group: vec![],
+            keep: None,
         }),
         expr_from_projection(&select.projection[1]),
     );
@@ -23867,4 +24266,277 @@ fn parse_quantified_comparison_with_arbitrary_operator() {
             "{sql}"
         );
     }
+}
+
+#[test]
+fn parse_variant_data_type() {
+    let dialects = all_dialects();
+    match dialects.verified_expr("CAST(x AS VARIANT)") {
+        Expr::Cast { data_type, .. } => assert_eq!(data_type, DataType::Variant(vec![])),
+        expr => panic!("expected CAST, got {expr:?}"),
+    }
+    dialects.verified_stmt("CREATE TABLE t (v VARIANT)");
+    dialects.one_statement_parses_to("SELECT CAST(x AS variant)", "SELECT CAST(x AS VARIANT)");
+    dialects.verified_stmt("SELECT variant FROM t");
+
+    assert_eq!(
+        dialects
+            .parse_sql_statements("CREATE TABLE t (v VARIANT(10))")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: a data type name, found: 10".to_string())
+    );
+}
+
+#[test]
+#[cfg(feature = "recursive-protection")]
+fn nested_derived_tables_do_not_overflow_the_stack() {
+    let sql = (0..6).fold("SELECT a FROM t".to_owned(), |inner, _| {
+        format!("SELECT a FROM (SELECT a IN (SELECT a FROM ({inner}) AS e) AS a FROM t) AS d")
+    });
+    // The remaining stack at each check depends on the thread's stack size.
+    for stack_kib in (256..=2048).step_by(4) {
+        let sql = sql.clone();
+        std::thread::Builder::new()
+            .stack_size(stack_kib * 1024)
+            .spawn(move || Parser::parse_sql(&GenericDialect {}, &sql).unwrap())
+            .unwrap()
+            .join()
+            .unwrap();
+    }
+}
+
+#[test]
+fn parse_create_view_with_check_option() {
+    let dialects = all_dialects_where(|d| d.supports_create_view_check_option());
+    for (sql, expected) in [
+        (
+            "CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH CHECK OPTION",
+            ViewCheckOption::Unspecified,
+        ),
+        (
+            "CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH CASCADED CHECK OPTION",
+            ViewCheckOption::Cascaded,
+        ),
+        (
+            "CREATE VIEW v AS SELECT * FROM t WHERE a > 0 WITH LOCAL CHECK OPTION",
+            ViewCheckOption::Local,
+        ),
+        (
+            "CREATE OR REPLACE VIEW v AS SELECT * FROM t WITH LOCAL CHECK OPTION",
+            ViewCheckOption::Local,
+        ),
+        (
+            "CREATE TEMPORARY VIEW v AS SELECT * FROM t WITH CHECK OPTION",
+            ViewCheckOption::Unspecified,
+        ),
+        (
+            "CREATE VIEW v (a, b) AS SELECT a, b FROM t UNION ALL SELECT a, b FROM u WITH CASCADED CHECK OPTION",
+            ViewCheckOption::Cascaded,
+        ),
+    ] {
+        match dialects.verified_stmt(sql) {
+            Statement::CreateView(CreateView { check_option, .. }) => {
+                assert_eq!(check_option, Some(expected), "{sql}")
+            }
+            _ => unreachable!(),
+        }
+    }
+
+    for sql in [
+        "CREATE MATERIALIZED VIEW v AS SELECT 1 WITH CHECK OPTION",
+        "CREATE VIEW v AS SELECT 1 WITH CHECK",
+        "CREATE VIEW v AS SELECT 1 WITH LOCAL OPTION",
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: end of statement, found: WITH".to_string()),
+            "{sql}"
+        );
+    }
+
+    let sql = "CREATE VIEW v AS SELECT 1 WITH CHECK OPTION";
+    for dialect in all_dialects_where(|d| !d.supports_create_view_check_option()).dialects {
+        assert!(Parser::parse_sql(&*dialect, sql).is_err(), "{dialect:?}");
+    }
+}
+
+#[test]
+fn parse_create_table_as_column_names() {
+    let dialects = all_dialects_where(|d| d.supports_create_table_as_column_names());
+
+    let sql = "CREATE TABLE cn (a, b) AS SELECT id, iv FROM t2 WITH NO DATA";
+    match dialects.verified_stmt(sql) {
+        Statement::CreateTable(CreateTable {
+            columns,
+            constraints,
+            query,
+            ..
+        }) => {
+            let column = |name| ColumnDef {
+                name: Ident::new(name),
+                data_type: DataType::Unspecified,
+                options: vec![],
+            };
+            assert_eq!(columns, vec![column("a"), column("b")]);
+            assert!(constraints.is_empty());
+            assert_eq!(
+                query,
+                Some(Box::new(verified_query("SELECT id, iv FROM t2")))
+            );
+        }
+        _ => unreachable!(),
+    }
+
+    dialects.verified_stmt("CREATE TABLE cn (a) AS SELECT 1, 2");
+    dialects.verified_stmt("CREATE TABLE cn (a, b, c) AS SELECT 1, 2");
+    dialects.verified_stmt("CREATE TEMPORARY TABLE cn (a, b) ON COMMIT DROP AS SELECT 1, 2");
+    dialects.verified_stmt("CREATE TABLE cn (a INT, b INT) AS SELECT 1, 2");
+
+    for (sql, error) in [
+        (
+            "CREATE TABLE cn (a, b)",
+            "Expected: AS after column names, found: EOF",
+        ),
+        (
+            "CREATE TABLE cn (a, b INT) AS SELECT 1, 2",
+            "Expected: ), found: INT",
+        ),
+        (
+            "CREATE TABLE cn (a INT, b) AS SELECT 1, 2",
+            "Expected: a data type name, found: )",
+        ),
+        (
+            "CREATE TABLE cn (a, 1) AS SELECT 1, 2",
+            "Expected: column name, found: 1",
+        ),
+        (
+            "CREATE TABLE cn ('a') AS SELECT 1",
+            "Expected: column name or constraint definition, found: 'a'",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_rlike_and_regexp_null() {
+    let non_sqlite = all_dialects_except(|d| d.is::<SQLiteDialect>());
+    non_sqlite.verified_stmt("SELECT 'abc' REGEXP NULL");
+    non_sqlite.verified_stmt("SELECT a REGEXP NULL FROM t");
+    all_dialects_where(|d| d.is::<SQLiteDialect>()).verified_stmt("SELECT 'abc' REGEXP NULL");
+
+    for sql in [
+        "SELECT 'abc' NOT REGEXP NULL",
+        "SELECT 'abc' RLIKE NULL",
+        "SELECT 'abc' NOT RLIKE NULL",
+        "SELECT a RLIKE NULL FROM t",
+        "SELECT a NOT REGEXP NULL OR b FROM t",
+    ] {
+        all_dialects().verified_stmt(sql);
+    }
+
+    let expected_rlike = |negated: bool, regexp: bool| Expr::RLike {
+        negated,
+        expr: Box::new(Expr::Identifier(Ident::new("a"))),
+        pattern: Box::new(Expr::Value(Value::Null.with_empty_span())),
+        regexp,
+    };
+
+    assert_eq!(
+        non_sqlite.verified_expr("a REGEXP NULL"),
+        expected_rlike(false, true),
+    );
+    for (sql, negated, regexp) in [
+        ("a NOT REGEXP NULL", true, true),
+        ("a RLIKE NULL", false, false),
+        ("a NOT RLIKE NULL", true, false),
+    ] {
+        assert_eq!(
+            all_dialects().verified_expr(sql),
+            expected_rlike(negated, regexp),
+        );
+    }
+
+    for sql in [
+        "SELECT 'abc' REGEXP",
+        "SELECT 'abc' NOT REGEXP",
+        "SELECT 'abc' RLIKE",
+        "SELECT 'abc' NOT RLIKE",
+    ] {
+        assert_eq!(
+            all_dialects().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: an expression, found: EOF".to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_lambda_chain_no_exponential_blowup() {
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
+
+    // Every lambda in the chain fails because the final body is incomplete.
+    let sql = format!("SELECT {}1 +", "(x) -> ".repeat(24));
+
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let dialects = all_dialects_where(|d| d.supports_lambda_functions());
+        let _ = tx.send(dialects.dialects.iter().all(|dialect| {
+            Parser::new(dialect.as_ref())
+                .with_recursion_limit(256)
+                .try_with_sql(&sql)
+                .and_then(|mut p| p.parse_statements())
+                .is_err()
+        }));
+    });
+
+    let rejected = rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("parser should finish quickly, not loop exponentially");
+    assert!(rejected);
+}
+
+#[test]
+fn parse_lambda_forms_with_arrow_fallback() {
+    let dialects = all_dialects_where(|d| d.supports_lambda_functions());
+    match dialects.verified_expr("(x) -> (y) -> x + y") {
+        Expr::Lambda(LambdaFunction { body, .. }) => {
+            assert!(matches!(*body, Expr::Lambda(_)), "{body:?}")
+        }
+        other => panic!("expected a lambda, got {other:?}"),
+    }
+    // `(1)` cannot be a parameter list, so it falls back to `->` around a lambda.
+    match dialects.verified_expr("(1) -> (x) -> x") {
+        Expr::BinaryOp {
+            op: BinaryOperator::Arrow,
+            right,
+            ..
+        } => assert!(matches!(*right, Expr::Lambda(_)), "{right:?}"),
+        other => panic!("expected `->` around a lambda, got {other:?}"),
+    }
+    // The lambda inside the parentheses is the left operand of `->`.
+    match dialects.verified_expr("((x) -> 1) -> 'k'") {
+        Expr::BinaryOp {
+            op: BinaryOperator::Arrow,
+            left,
+            ..
+        } => assert!(
+            matches!(&*left, Expr::Nested(inner) if matches!(**inner, Expr::Lambda(_))),
+            "{left:?}"
+        ),
+        other => panic!("expected `->` with a lambda operand, got {other:?}"),
+    }
+    // The inner lambda is retried from the cache and fails as it did uncached.
+    assert_eq!(
+        dialects.parse_sql_statements("SELECT (x) -> (x) -> 1 +"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: EOF".to_string()
+        ))
+    );
 }

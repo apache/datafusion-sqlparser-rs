@@ -26,6 +26,10 @@ use crate::parser::Parser;
 pub struct GenericDialect;
 
 impl Dialect for GenericDialect {
+    fn supports_cte_materialization(&self) -> bool {
+        true
+    }
+
     fn supports_map_typedef_with_parentheses(&self) -> bool {
         true
     }

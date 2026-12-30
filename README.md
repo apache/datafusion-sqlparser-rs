@@ -220,6 +220,15 @@ ensures that `cargo test`, `cargo fmt`, and `cargo clippy`, pass you
 should likely to run all three commands locally before submitting
 your PR.
 
+### AI-Assisted Contributions
+
+You are welcome to use AI tools to write or review PRs. You are responsible for
+everything you submit, so read and verify it first, and be ready to explain
+every line of a PR and every point in a review. Please disclose AI assistance in
+the PR description or review. As a DataFusion subproject, we also follow the
+[DataFusion AI Policy](https://datafusion.apache.org/contributor-guide/ai-policy.html).
+Coding agents should follow [`AGENTS.md`](AGENTS.md).
+
 ### Filing Issues
 
 If you are unable to submit a patch, feel free to file an issue instead. Please

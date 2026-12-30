@@ -254,6 +254,11 @@ impl Dialect for MySqlDialect {
     fn supports_left_associative_joins_without_parens(&self) -> bool {
         false
     }
+
+    /// See: <https://dev.mysql.com/doc/refman/8.4/en/create-view.html>
+    fn supports_create_view_check_option(&self) -> bool {
+        true
+    }
 }
 
 /// `LOCK TABLES`

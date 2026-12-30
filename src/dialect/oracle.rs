@@ -23,7 +23,7 @@ use crate::{
 };
 
 use super::{
-    keywords::{Keyword, RESERVED_FOR_TABLE_FACTOR},
+    keywords::{Keyword, RESERVED_FOR_TABLE_ALIAS, RESERVED_FOR_TABLE_FACTOR},
     Dialect, Precedence,
 };
 
@@ -58,7 +58,25 @@ impl Dialect for OracleDialect {
         kw == &Keyword::LIMIT || !RESERVED_FOR_TABLE_FACTOR.contains(kw)
     }
 
+    /// SAMPLE is not a reserved word in Oracle SQL; it starts a sample clause
+    /// only when followed by `BLOCK` or `(`, and is a table alias otherwise.
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn is_table_alias(&self, kw: &Keyword, parser: &mut Parser) -> bool {
+        match kw {
+            Keyword::SAMPLE => {
+                !parser.peek_keyword(Keyword::BLOCK)
+                    && parser.peek_token_ref().token != Token::LParen
+            }
+            _ => !RESERVED_FOR_TABLE_ALIAS.contains(kw),
+        }
+    }
+
     fn supports_outer_join_operator(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Comparison-Conditions.html>
+    fn supports_caret_not_equal(&self) -> bool {
         true
     }
 
@@ -76,6 +94,11 @@ impl Dialect for OracleDialect {
     }
 
     fn supports_match_recognize(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Pattern-matching-Conditions.html>
+    fn supports_like_character_variants(&self) -> bool {
         true
     }
 
@@ -128,6 +151,11 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_having_before_group_by(&self) -> bool {
+        true
+    }
+
     fn get_reserved_keywords_for_select_item_operator(&self) -> &[Keyword] {
         &RESERVED_KEYWORDS_FOR_SELECT_ITEM_OPERATOR
     }
@@ -151,6 +179,11 @@ impl Dialect for OracleDialect {
 
     /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
     fn supports_table_sample_before_alias(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_for_update_wait(&self) -> bool {
         true
     }
 }

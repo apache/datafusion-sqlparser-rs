@@ -15524,3 +15524,20 @@ fn display_create_table_like_among_columns_propagates_write_errors() {
         assert_eq!(write!(writer, "{statement}"), Err(fmt::Error), "{failing}");
     }
 }
+
+#[test]
+fn parse_create_table_without_column_types_rejects_like_element() {
+    for sql in [
+        "CREATE TABLE n PARTITION OF p (LIKE a) FOR VALUES IN (1)",
+        "CREATE TABLE n PARTITION OF p (b NOT NULL, LIKE a) FOR VALUES IN (1)",
+        "CREATE TABLE n OF p (LIKE a)",
+    ] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(
+                "Expected: ',' or ')' after column definition, found: a".to_string()
+            ),
+            "{sql}"
+        );
+    }
+}

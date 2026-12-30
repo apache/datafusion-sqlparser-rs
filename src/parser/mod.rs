@@ -9706,8 +9706,8 @@ impl<'a> Parser<'a> {
         //
         // PARTITION OF can be combined with other table definition clauses in the AST,
         // though PostgreSQL itself prohibits PARTITION OF with AS SELECT or LIKE clauses.
-        // The parser accepts these combinations for flexibility; semantic validation
-        // is left to downstream tools.
+        // The parser accepts AS SELECT and a LIKE outside the parentheses for flexibility;
+        // semantic validation is left to downstream tools. A LIKE inside them is rejected.
         // Child partitions can have their own constraints and indexes.
         let partition_of = if self.parse_keywords(&[Keyword::PARTITION, Keyword::OF]) {
             Some(self.parse_object_name(allow_unquoted_hyphen)?)

@@ -38,8 +38,8 @@ use crate::ast::value::escape_single_quote_string;
 use crate::ast::{
     display_comma_separated, display_separated, format_begin_atomic,
     table_constraints::{
-        CheckConstraint, ForeignKeyConstraint, PrimaryKeyConstraint, TableConstraint,
-        UniqueConstraint,
+        display_index_parameters, CheckConstraint, ForeignKeyConstraint, PrimaryKeyConstraint,
+        TableConstraint, UniqueConstraint,
     },
     ArgMode, AttachedToken, BeginEndStatements, CommentDef, ConditionalStatements,
     CreateFunctionBody, CreateFunctionUsing, CreateServerOption, CreateTableLikeKind,
@@ -2284,6 +2284,12 @@ impl fmt::Display for ColumnOption {
             Alias(expr) => write!(f, "ALIAS {expr}"),
             PrimaryKey(constraint) => {
                 write!(f, "PRIMARY KEY")?;
+                display_index_parameters(
+                    f,
+                    &constraint.include,
+                    &constraint.storage_parameters,
+                    &constraint.tablespace,
+                )?;
                 if let Some(characteristics) = &constraint.characteristics {
                     write!(f, " {characteristics}")?;
                 }
@@ -2294,6 +2300,12 @@ impl fmt::Display for ColumnOption {
                     f,
                     "UNIQUE{:>}{}",
                     constraint.index_type_display, constraint.nulls_distinct
+                )?;
+                display_index_parameters(
+                    f,
+                    &constraint.include,
+                    &constraint.storage_parameters,
+                    &constraint.tablespace,
                 )?;
                 if let Some(characteristics) = &constraint.characteristics {
                     write!(f, " {characteristics}")?;

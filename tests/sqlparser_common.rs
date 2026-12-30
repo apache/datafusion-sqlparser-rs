@@ -24552,4 +24552,5 @@ fn parse_comment_on_escaped_comment_value() {
         _ => unreachable!(),
     }
     dialects.verified_stmt("COMMENT ON SEQUENCE asdf IS 'won''t work'");
+    dialects.verified_stmt("COMMENT ON COLUMN t.id IS 'a''''b'");
 }

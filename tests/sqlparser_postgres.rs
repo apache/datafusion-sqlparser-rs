@@ -15391,3 +15391,8 @@ fn parse_create_trigger_exec_args() {
         );
     }
 }
+
+#[test]
+fn parse_comment_on_quote_after_backslash() {
+    pg().verified_stmt(r"COMMENT ON COLUMN t.id IS 'a\''b'");
+}

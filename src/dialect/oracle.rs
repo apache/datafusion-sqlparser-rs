@@ -97,6 +97,11 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Pattern-matching-Conditions.html>
+    fn supports_like_character_variants(&self) -> bool {
+        true
+    }
+
     fn supports_window_function_null_treatment_arg(&self) -> bool {
         true
     }
@@ -146,6 +151,11 @@ impl Dialect for OracleDialect {
         true
     }
 
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_having_before_group_by(&self) -> bool {
+        true
+    }
+
     fn get_reserved_keywords_for_select_item_operator(&self) -> &[Keyword] {
         &RESERVED_KEYWORDS_FOR_SELECT_ITEM_OPERATOR
     }
@@ -169,6 +179,11 @@ impl Dialect for OracleDialect {
 
     /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
     fn supports_table_sample_before_alias(&self) -> bool {
+        true
+    }
+
+    /// See <https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/SELECT.html>
+    fn supports_for_update_wait(&self) -> bool {
         true
     }
 }

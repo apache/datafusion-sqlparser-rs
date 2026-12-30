@@ -413,6 +413,7 @@ impl Spanned for Statement {
             Statement::AlterTable(alter_table) => alter_table.span(),
             Statement::AlterIndex { name, operation } => name.span().union(&operation.span()),
             Statement::AlterView(alter_view) => alter_view.span(),
+            Statement::AlterDatabase(alter_database) => alter_database.span(),
             // These statements need to be implemented
             Statement::AlterFunction { .. } => Span::empty(),
             Statement::AlterType { .. } => Span::empty(),
@@ -1710,6 +1711,7 @@ impl Spanned for Expr {
                 pattern,
                 escape_char: _,
                 any: _,
+                kind: _,
             } => expr.span().union(&pattern.span()),
             Expr::ILike {
                 negated: _,

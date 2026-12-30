@@ -121,11 +121,33 @@ impl fmt::Display for ReplicaIdentity {
     }
 }
 
+/// One element of a shared `ALTER TABLE ... ADD` clause.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum AlterTableAddItem {
+    /// A column definition.
+    Column(ColumnDef),
+    /// A table-level constraint.
+    Constraint(TableConstraint),
+}
+
+impl fmt::Display for AlterTableAddItem {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::Column(column) => column.fmt(f),
+            Self::Constraint(constraint) => constraint.fmt(f),
+        }
+    }
+}
+
 /// An `ALTER TABLE` (`Statement::AlterTable`) operation
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum AlterTableOperation {
+    /// Multiple columns or constraints introduced by one `ADD` in SQL Server.
+    AddItems(Vec<AlterTableAddItem>),
     /// `ADD <table_constraint> [NOT VALID]`
     AddConstraint {
         /// The table constraint to add.
@@ -822,6 +844,9 @@ pub enum AlterIndexOperation {
 impl fmt::Display for AlterTableOperation {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
+            AlterTableOperation::AddItems(items) => {
+                write!(f, "ADD {}", display_comma_separated(items))
+            }
             AlterTableOperation::AddPartitions {
                 if_not_exists,
                 new_partitions,

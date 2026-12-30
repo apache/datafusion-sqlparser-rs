@@ -29,7 +29,7 @@ use crate::tokenizer::Span;
 
 use super::{
     comments, dcl::SecondaryRoles, value::ValueWithSpan, AccessExpr, AlterColumnOperation,
-    AlterGenericOption, AlterIndexOperation, AlterTableOperation, AlterTrigger,
+    AlterGenericOption, AlterIndexOperation, AlterTableAddItem, AlterTableOperation, AlterTrigger,
     AlterTriggerOperation, AlterView, AlterViewOperation, Analyze, Array, Assignment,
     AssignmentTarget, AttachedToken, BeginEndStatements, CaseStatement, CloseCursor,
     ClusteredIndex, ColumnDef, ColumnOption, ColumnOptionDef, ConditionalStatementBlock,
@@ -1255,6 +1255,12 @@ impl Spanned for AlterViewOperation {
 impl Spanned for AlterTableOperation {
     fn span(&self) -> Span {
         match self {
+            AlterTableOperation::AddItems(items) => {
+                union_spans(items.iter().map(|item| match item {
+                    AlterTableAddItem::Column(column) => column.span(),
+                    AlterTableAddItem::Constraint(constraint) => constraint.span(),
+                }))
+            }
             AlterTableOperation::AddConstraint {
                 constraint,
                 not_valid: _,

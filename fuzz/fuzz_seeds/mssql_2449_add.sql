@@ -1,0 +1,1 @@
+ALTER TABLE t ADD a INT, replica INT

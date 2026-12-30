@@ -2997,3 +2997,77 @@ fn parse_quoted_statement_keyword_aliases() {
     ms().verified_stmt("SELECT * FROM t [PRINT]");
     ms().verified_stmt("SELECT * FROM t AS [PRINT]");
 }
+
+#[test]
+fn parse_mssql_alter_table_add_multiple_columns() {
+    ms().verified_stmt("ALTER TABLE t ADD a INT, b INT");
+    let Statement::AlterTable(table) =
+        ms().verified_stmt("ALTER TABLE dbo.demo ADD a INT, b INT, CHECK (b IN (0, 1))")
+    else {
+        panic!("expected ALTER TABLE")
+    };
+    let [AlterTableOperation::AddItems(items)] = table.operations.as_slice() else {
+        panic!("expected a shared ADD clause")
+    };
+    assert!(matches!(
+        items.as_slice(),
+        [
+            AlterTableAddItem::Column(_),
+            AlterTableAddItem::Column(_),
+            AlterTableAddItem::Constraint(_)
+        ]
+    ));
+    ms().one_statement_parses_to(
+        "ALTER TABLE [dbo].[demo] ADD amount DECIMAL(10, 2) DEFAULT (0), [display_name] NVARCHAR(50) NULL",
+        "ALTER TABLE [dbo].[demo] ADD amount DECIMAL(10,2) DEFAULT (0), [display_name] NVARCHAR(50) NULL",
+    );
+    ms().verified_stmt("ALTER TABLE t ADD CHECK (a > 0), b INT, CONSTRAINT ck CHECK (b > 0)");
+    ms().verified_stmt("ALTER TABLE t ADD a INT, ADD b INT");
+    ms().verified_stmt("ALTER TABLE t ADD a INT, b INT, ADD c INT, d INT");
+    ms().verified_stmt("ALTER TABLE t ADD a INT, b INT, DROP COLUMN c");
+}
+
+#[test]
+fn parse_mssql_alter_table_add_keyword_column_names() {
+    ms().verified_stmt(
+        "ALTER TABLE t ADD a INT, replica INT, swap INT, rename INT, disable INT, enable INT",
+    );
+    ms().verified_stmt("ALTER TABLE t ADD a INT, [ADD] INT, [DROP] INT");
+    ms().verified_stmt("ALTER TABLE t ADD a INT, replica INT, REPLICA IDENTITY FULL");
+    ms().verified_stmt("ALTER TABLE t ADD a INT, rename INT, RENAME COLUMN b TO c");
+    ms().verified_stmt("ALTER TABLE t ADD a INT, swap INT, SWAP WITH other_table");
+    ms().verified_stmt("ALTER TABLE t ADD a INT, disable INT, DISABLE TRIGGER trg");
+    ms().verified_stmt("ALTER TABLE t ADD a INT, enable INT, ENABLE TRIGGER trg");
+}
+
+#[test]
+fn reject_invalid_alter_table_add_lists() {
+    for (sql, error) in [
+        (
+            "ALTER TABLE t ADD a INT, ADD b",
+            "Expected: a data type name, found: EOF",
+        ),
+        (
+            "ALTER TABLE t ADD a INT b INT",
+            "Expected: end of statement, found: b",
+        ),
+        (
+            "ALTER TABLE t ADD a INT,",
+            "Expected: identifier, found: EOF",
+        ),
+    ] {
+        assert_eq!(
+            ms().parse_sql_statements(sql),
+            Err(ParserError::ParserError(error.to_owned()))
+        );
+    }
+
+    let pg = TestedDialects::new(vec![Box::new(sqlparser::dialect::PostgreSqlDialect {})]);
+    let expected = "Expected: ADD, RENAME, PARTITION, SWAP, DROP, REPLICA IDENTITY, SET, or SET TBLPROPERTIES after ALTER TABLE, found: b";
+    for result in [
+        ms().parse_sql_statements("ALTER TABLE t DROP COLUMN a, b INT"),
+        pg.parse_sql_statements("ALTER TABLE t ADD a INT, b INT"),
+    ] {
+        assert_eq!(result, Err(ParserError::ParserError(expected.to_owned())));
+    }
+}

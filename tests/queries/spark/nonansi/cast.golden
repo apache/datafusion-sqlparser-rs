@@ -1,0 +1,655 @@
+-- !query
+SELECT CAST('1.23' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('1.23' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('-4.56' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('-4.56' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('abc' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('abc' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('abc' AS float)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('abc' AS double)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('1234567890123' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('12345678901234567890123' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('' AS float)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('' AS double)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(NULL AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(NULL AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('123.a' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('123.a' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('123.a' AS float)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('123.a' AS double)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('-2147483648' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('-2147483649' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('2147483647' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('2147483648' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('-9223372036854775808' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('-9223372036854775809' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('9223372036854775807' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('9223372036854775808' AS long)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX(CAST('abc' AS binary))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX(CAST(CAST(123 AS byte) AS binary))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX(CAST(CAST(-123 AS byte) AS binary))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX(CAST(123S AS binary))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX(CAST(-123S AS binary))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX(CAST(123 AS binary))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX(CAST(-123 AS binary))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX(CAST(123L AS binary))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX(CAST(-123L AS binary))
+-- !outcome ACCEPTED
+
+-- !query
+DESC FUNCTION boolean
+-- !outcome ACCEPTED
+
+-- !query
+DESC FUNCTION EXTENDED boolean
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('interval 3 month 1 hour' AS interval)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST("interval '3-1' year to month" AS interval year to month)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST("interval '3 00:00:01' day to second" AS interval day to second)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(interval 3 month 1 hour AS string)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT CAST(interval 3 year 1 month AS string)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(interval 3 day 1 second AS string)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(' 1' as tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(' 1\t' as tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(' 1' as smallint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(' 1' as INT)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(' 1' as bigint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(' 1' as float)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(' 1 ' as DOUBLE)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('1.0 ' as DEC)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('1中文' as tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('1中文' as smallint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('1中文' as INT)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('中文1' as bigint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('1中文' as bigint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('\t\t true \n\r ' as boolean)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('\t\n false \t\r' as boolean)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('\t\n xyz \t\r' as boolean)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('23.45' as decimal(4, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select cast('123.45' as decimal(4, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select cast('xyz' as decimal(4, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2022-01-01' as date)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('a' as date)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2022-01-01 00:00:00' as timestamp)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('a' as timestamp)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('2022-01-01 00:00:00' as timestamp_ntz)
+-- !outcome ACCEPTED
+
+-- !query
+select cast('a' as timestamp_ntz)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(cast('inf' as double) as timestamp)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(cast('inf' as float) as timestamp)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '1' year as tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '-10-2' year to month as smallint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '1000' month as int)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval -'10.123456' second as tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '23:59:59' hour to second as smallint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval -'1 02:03:04.123' day to second as int)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '10' day as bigint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '-1000' month as tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '1000000' second as smallint)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1Y as interval year)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(-122S as interval year to month)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(ym as interval year to month) from values(-122S) as t(ym)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(1000 as interval month)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(-10L as interval second)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(100Y as interval hour to second)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(dt as interval hour to second) from values(100Y) as t(dt)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(-1000S as interval day to second)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(10 as interval day)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(2147483647 as interval year)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(-9223372036854775808L as interval day)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '-1' year as decimal(10, 0))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '1.000001' second as decimal(10, 6))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '08:11:10.001' hour to second as decimal(10, 4))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '1 01:02:03.1' day to second as decimal(8, 1))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '10.123' second as decimal(4, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '10.005' second as decimal(4, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '10.123' second as decimal(5, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(interval '10.123' second as decimal(1, 0))
+-- !outcome ACCEPTED
+
+-- !query
+select cast(10.123456BD as interval day to second)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(80.654321BD as interval hour to minute)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(-10.123456BD as interval year to month)
+-- !outcome ACCEPTED
+
+-- !query
+select cast(10.654321BD as interval month)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '00:01:52' AS tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '00:01:52' AS smallint)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '00:01:52' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '00:01:52' AS bigint)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '23:59:59' AS tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '23:59:59' AS smallint)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '23:59:59' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '23:59:59' AS bigint)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '00:00:17.5' AS tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '00:00:17.5' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '00:00:17.9' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '00:00:00' AS tinyint)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(TIME '00:00:00' AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1.23' :: int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'abc' :: int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '12345678901234567890123' :: long
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' :: int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT NULL :: int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '123.a' :: int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '-2147483648' :: int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX('abc' :: binary)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT HEX((123 :: byte) :: binary)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'interval 3 month 1 hour' :: interval
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval 3 day 1 second :: string
+-- !outcome ACCEPTED
+
+-- !query
+select ' 1 ' :: DOUBLE
+-- !outcome ACCEPTED
+
+-- !query
+select '1.0 ' :: DEC
+-- !outcome ACCEPTED
+
+-- !query
+select '\t\t true \n\r ' :: boolean
+-- !outcome ACCEPTED
+
+-- !query
+select '2022-01-01 00:00:00' :: timestamp
+-- !outcome ACCEPTED
+
+-- !query
+select interval '-10-2' year to month :: smallint
+-- !outcome ACCEPTED
+
+-- !query
+select -10L :: interval second
+-- !outcome ACCEPTED
+
+-- !query
+select interval '08:11:10.001' hour to second :: decimal(10, 4)
+-- !outcome ACCEPTED
+
+-- !query
+select 10.123456BD :: interval day to second
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TIME '00:01:52' :: tinyint
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TIME '00:01:52' :: int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TIME '23:59:59' :: tinyint
+-- !outcome ACCEPTED
+
+-- !query
+SELECT TIME '23:59:59' :: int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1.23' :: int :: long
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '2147483648' :: long :: int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST('2147483648' :: long AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT map(1, '123', 2, '456')[1] :: int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '2147483648' :: BINT
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT '2147483648' :: SELECT
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT FALSE IS NOT NULL :: string
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT CAST(time '00:00:00' AS decimal(1, 0))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '12:00:00' AS decimal(7, 2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '01:30:45' AS decimal(8, 3))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '23:59:59' AS decimal(9, 4))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '01:02:03' AS decimal(15, 9))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '10:20:30' AS decimal(20, 10))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '23:59:59.001' AS decimal(8, 3))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '23:59:59.999999' AS decimal(11, 6))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '23:59:59.999999999' AS decimal(14, 9))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '23:59:59.999999999' AS decimal(20, 10))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '00:01:00' AS decimal(1, 0))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '01:00:00' AS decimal(3, 0))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '10:00:00' AS decimal(5, 2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '23:59:59.9' AS decimal(6, 0))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '23:59:59.999' AS decimal(8, 2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '23:59:59.999999' AS decimal(11, 5))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(time '23:59:59.999999999' AS decimal(14, 8))
+-- !outcome ACCEPTED

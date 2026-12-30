@@ -1,0 +1,297 @@
+-- !query
+create temp view gstest1(a,b,v)
+  as values (1,1,10),(1,1,11),(1,2,12),(1,2,13),(1,3,14),
+            (2,3,15),
+            (3,3,16),(3,4,17),
+            (4,1,18),(4,1,19)
+-- !outcome ACCEPTED
+
+-- !query
+create table gstest2 (a integer, b integer, c integer, d integer,
+                      e integer, f integer, g integer, h integer) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+insert into gstest2 values
+  (1, 1, 1, 1, 1, 1, 1, 1),
+  (1, 1, 1, 1, 1, 1, 1, 2),
+  (1, 1, 1, 1, 1, 1, 2, 2),
+  (1, 1, 1, 1, 1, 2, 2, 2),
+  (1, 1, 1, 1, 2, 2, 2, 2),
+  (1, 1, 1, 2, 2, 2, 2, 2),
+  (1, 1, 2, 2, 2, 2, 2, 2),
+  (1, 2, 2, 2, 2, 2, 2, 2),
+  (2, 2, 2, 2, 2, 2, 2, 2)
+-- !outcome ACCEPTED
+
+-- !query
+create table gstest3 (a integer, b integer, c integer, d integer) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+insert into gstest3 values
+  (1, 1, 1, 1),
+  (2, 2, 2, 2)
+-- !outcome ACCEPTED
+
+-- !query
+create table gstest4(id integer, v integer,
+                     unhashable_col /* bit(4) */ byte, unsortable_col /* xid */ integer) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+insert into gstest4
+values (1,1,tinyint('0'),1), (2,2,tinyint('1'),1),
+       (3,4,tinyint('2'),2), (4,8,tinyint('3'),2),
+       (5,16,tinyint('0'),2), (6,32,tinyint('1'),2),
+       (7,64,tinyint('2'),1), (8,128,tinyint('3'),1)
+-- !outcome ACCEPTED
+
+-- !query
+create table gstest_empty (a integer, b integer, v integer) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, grouping(a), grouping(b), sum(v), count(*), max(v)
+  from gstest1 group by rollup (a,b)
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, grouping(a), grouping(b), sum(v), count(*), max(v)
+  from gstest1 group by rollup (a,b) order by a,b
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, grouping(a), grouping(b), sum(v), count(*), max(v)
+  from gstest1 group by rollup (a,b) order by b desc, a
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, grouping(a), grouping(b), sum(v), count(*), max(v)
+  from gstest1 group by rollup (a,b) order by coalesce(a,0)+coalesce(b,0), a
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, sum(c), sum(sum(c)) over (order by a,b) as rsum
+  from gstest2 group by rollup (a,b) order by rsum, a, b
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),a)
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),())
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),(),(),())
+-- !outcome ACCEPTED
+
+-- !query
+select sum(v), count(*) from gstest_empty group by grouping sets ((),(),())
+-- !outcome ACCEPTED
+
+-- !query
+select t1.a, t2.b, sum(t1.v), count(*) from gstest_empty t1, gstest_empty t2
+ group by grouping sets ((t1.a,t2.b),())
+-- !outcome ACCEPTED
+
+-- !query
+select t1.a, t2.b, grouping(t1.a), grouping(t2.b), sum(t1.v), max(t2.a)
+  from gstest1 t1, gstest2 t2
+ group by grouping sets ((t1.a, t2.b), ())
+-- !outcome ACCEPTED
+
+-- !query
+select t1.a, t2.b, grouping(t1.a), grouping(t2.b), sum(t1.v), max(t2.a)
+  from gstest1 t1 join gstest2 t2 on (t1.a=t2.a)
+ group by grouping sets ((t1.a, t2.b), ())
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, grouping(a), grouping(b), sum(t1.v), max(t2.c)
+  from gstest1 t1 join gstest2 t2 using (a,b)
+ group by grouping sets ((a, b), ())
+-- !outcome ACCEPTED
+
+-- !query
+select four, x
+  from (select four, ten, 'foo' as x from tenk1) as t
+  group by grouping sets (four, x)
+  having x = 'foo'
+-- !outcome ACCEPTED
+
+-- !query
+select four, x || 'x'
+  from (select four, ten, 'foo' as x from tenk1) as t
+  group by grouping sets (four, x)
+  order by four
+-- !outcome ACCEPTED
+
+-- !query
+select (x+y)*1, sum(z)
+ from (select 1 as x, 2 as y, 3 as z) s
+ group by grouping sets (x+y, x)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMP VIEW int8_tbl AS SELECT * FROM VALUES
+  (123L, 456L),
+  (123L, 4567890123456789L),
+  (4567890123456789L, 123L),
+  (4567890123456789L, 4567890123456789L),
+  (4567890123456789L, -4567890123456789L) as int8_tbl(q1, q2)
+-- !outcome ACCEPTED
+
+-- !query
+select x, not x as not_x, q2 from
+  (select *, q1 = 1 as x from int8_tbl i1) as t
+  group by grouping sets(x, q2)
+  order by x, q2
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW int8_tbl
+-- !outcome ACCEPTED
+
+-- !query
+select ten, sum(distinct four) from onek a
+group by grouping sets((ten,four),(ten))
+having exists (select 1 from onek b where sum(distinct a.four) = b.four)
+-- !outcome ACCEPTED
+
+-- !query
+select a,count(*) from gstest2 group by rollup(a) order by a
+-- !outcome ACCEPTED
+
+-- !query
+select a,count(*) from gstest2 group by rollup(a) having a is distinct from 1 order by a
+-- !outcome ACCEPTED
+
+-- !query
+select ten, grouping(ten) from onek
+group by grouping sets(ten) having grouping(ten) >= 0
+order by 2,1
+-- !outcome ACCEPTED
+
+-- !query
+select ten, grouping(ten) from onek
+group by grouping sets(ten, four) having grouping(ten) > 0
+order by 2,1
+-- !outcome ACCEPTED
+
+-- !query
+select ten, grouping(ten) from onek
+group by rollup(ten) having grouping(ten) > 0
+order by 2,1
+-- !outcome ACCEPTED
+
+-- !query
+select ten, grouping(ten) from onek
+group by cube(ten) having grouping(ten) > 0
+order by 2,1
+-- !outcome ACCEPTED
+
+-- !query
+select ten, sum(distinct four) filter (where string(four) like '123') from onek a
+group by rollup(ten)
+-- !outcome ACCEPTED
+
+-- !query
+select count(*) from gstest4 group by rollup(unhashable_col,unsortable_col)
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, grouping(a), grouping(b), sum(v), count(*), max(v)
+  from gstest1 group by grouping sets ((a),(b)) order by 3,4,1,2 /* 3,1,2 */
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, grouping(a), grouping(b), sum(v), count(*), max(v)
+  from gstest1 group by cube(a,b) order by 3,4,1,2 /* 3,1,2 */
+-- !outcome ACCEPTED
+
+-- !query
+select unsortable_col, count(*)
+  from gstest4 group by grouping sets ((unsortable_col),(unsortable_col))
+  order by string(unsortable_col)
+-- !outcome ACCEPTED
+
+-- !query
+select unhashable_col, unsortable_col,
+       grouping(unhashable_col), grouping(unsortable_col),
+       count(*), sum(v)
+  from gstest4 group by grouping sets ((unhashable_col),(unsortable_col))
+ order by 3, 4, 6 /* 3, 5 */
+-- !outcome ACCEPTED
+
+-- !query
+select unhashable_col, unsortable_col,
+       grouping(unhashable_col), grouping(unsortable_col),
+       count(*), sum(v)
+  from gstest4 group by grouping sets ((v,unhashable_col),(v,unsortable_col))
+ order by 3, 4, 6 /* 3,5 */
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),a)
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),())
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, sum(v), count(*) from gstest_empty group by grouping sets ((a,b),(),(),())
+-- !outcome ACCEPTED
+
+-- !query
+select sum(v), count(*) from gstest_empty group by grouping sets ((),(),())
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, grouping(a), grouping(b), sum(v), count(*), max(v)
+  from gstest1 group by grouping sets ((a,b),(a+1,b+1),(a+2,b+2)) order by 3,4,7 /* 3,6 */
+-- !outcome ACCEPTED
+
+-- !query
+select a, b, sum(c), sum(sum(c)) over (order by a,b) as rsum
+  from gstest2 group by cube (a,b) order by rsum, a, b
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a, b, count(*), max(a), max(b) FROM gstest3 GROUP BY GROUPING SETS(a, b,()) ORDER BY a, b
+-- !outcome ACCEPTED
+
+-- !query
+select v||'a', case grouping(v||'a') when 1 then 1 else 0 end, count(*)
+  from values (1, 'a'), (1, 'b') u(i,v)
+ group by rollup(i, v||'a') order by 1,3
+-- !outcome ACCEPTED
+
+-- !query
+select v||'a', case when grouping(v||'a') = 1 then 1 else 0 end, count(*)
+  from values (1, 'a'), (1, 'b') u(i,v)
+ group by rollup(i, v||'a') order by 1,3
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW gstest1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE gstest2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE gstest3
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE gstest4
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE gstest_empty
+-- !outcome ACCEPTED

@@ -1,0 +1,87 @@
+-- !query
+select timestamp_ltz'2016-12-31 00:12:00', timestamp_ltz'2016-12-31'
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp_ltz(null), to_timestamp_ltz('2016-12-31 00:12:00'), to_timestamp_ltz('2016-12-31', 'yyyy-MM-dd')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp_ltz(to_date(null)), to_timestamp_ltz(to_date('2016-12-31'))
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp_ltz(to_timestamp_ntz(null)), to_timestamp_ltz(to_timestamp_ntz('2016-12-31 00:12:00'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ltz(2021, 07, 11, 6, 30, 45.678)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ltz(2021, 07, 11, 6, 30, 45.678, 'CET')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ltz(2021, 07, 11, 6, 30, 60.007)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ltz(make_date(2021, 07, 11), make_time(6, 30, 45.678))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ltz(NULL, TIME'00:00:00')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ltz(DATE'1970-01-01', NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ltz(timestamp_ntz'2018-11-17 13:33:33', TIME'0:0:0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ltz(DATE'2025-06-20', timestamp_ntz'2018-11-17 13:33:33')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ltz(make_date(2021, 07, 11), make_time(6, 30, 45.678), 'PST')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT make_timestamp_ltz(make_date(2021, 07, 11), make_time(6, 30, 45.678), 'CET')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT convert_timezone('Europe/Brussels', timestamp_ltz'2022-03-23 00:00:00 America/Los_Angeles')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ltz(make_date(2021, 07, 11), make_time(6, 30, 45.678))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ltz(NULL, TIME'00:00:00')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ltz(DATE'1970-01-01', NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ltz(timestamp_ntz'2018-11-17 13:33:33', TIME'0:0:0')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ltz(DATE'2025-06-20', timestamp_ntz'2018-11-17 13:33:33')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ltz(make_date(2021, 07, 11), make_time(6, 30, 45.678), 'PST')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_make_timestamp_ltz(make_date(2021, 07, 11), make_time(6, 30, 45.678), 'CET')
+-- !outcome ACCEPTED

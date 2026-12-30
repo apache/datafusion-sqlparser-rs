@@ -1,0 +1,291 @@
+-- !query
+select * from dummy(3)
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(6 + cos(3))
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(5, 10)
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(0, 10, 2)
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(0, 10, 1, 200)
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(1, 1, 1, 1, 1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(1, null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(array(1, 2, 3))
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(0, 5, 0)
+-- !outcome ACCEPTED
+
+-- !query
+select * from RaNgE(2)
+-- !outcome ACCEPTED
+
+-- !query
+select i from range(0, 2) t(i)
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(0, (select 1))
+-- !outcome ACCEPTED
+
+-- !query
+select * from values (0, 1) t(c1, c2), lateral range(0, c2)
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(array(1, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(map('a', 1, 'b', 2))
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(array())
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(map())
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(array(1, 2)) t(c1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(map('a', 1, 'b', 2)) t(k, v)
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(array(rand(0)))
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(null) t(c1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(1, 2)
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(explode(array(1)))
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode(array(1, 2)) t(c1, c2)
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode_outer(array(1, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode_outer(map('a', 1, 'b', 2))
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode_outer(array())
+-- !outcome ACCEPTED
+
+-- !query
+select * from explode_outer(map())
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(2) join explode(array(1, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select * from range(2) join explode_outer(array())
+-- !outcome ACCEPTED
+
+-- !query
+select * from inline(array(struct(1, 'a'), struct(2, 'b')))
+-- !outcome ACCEPTED
+
+-- !query
+select * from inline(array(struct(1, 'a'), struct(2, 'b'))) t(x, y)
+-- !outcome ACCEPTED
+
+-- !query
+select * from inline(array_remove(array(struct(1, 'a')), struct(1, 'a')))
+-- !outcome ACCEPTED
+
+-- !query
+select * from inline(null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from inline(array(struct(1, 2), struct(2, 3))) t(a, b, c)
+-- !outcome ACCEPTED
+
+-- !query
+select * from inline_outer(array(struct(1, 'a'), struct(2, 'b')))
+-- !outcome ACCEPTED
+
+-- !query
+select * from inline_outer(array_remove(array(struct(1, 'a')), struct(1, 'a')))
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode(array())
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode(array(1, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode(array(1, 2)) t(pos, x)
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode(map())
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode(map('a', 1, 'b', 2))
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode(map('a', 1, 'b', 2)) t(pos, k, v)
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode(1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode(1, 2)
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode(explode(array(1)))
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode(array(1, 2)) t(x)
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode_outer(array())
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode_outer(array(1, 2))
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode_outer(map())
+-- !outcome ACCEPTED
+
+-- !query
+select * from posexplode_outer(map('a', 1, 'b', 2))
+-- !outcome ACCEPTED
+
+-- !query
+select * from json_tuple('{"a": 1, "b": 2}', 'a', 'b')
+-- !outcome ACCEPTED
+
+-- !query
+select * from json_tuple('{"a": 1, "b": 2}', 'a', 'c')
+-- !outcome ACCEPTED
+
+-- !query
+select * from json_tuple('{"a": 1, "b": 2}', 'a', 'a')
+-- !outcome ACCEPTED
+
+-- !query
+select * from json_tuple('{"a": 1, "b": 2}', 'a', 'b') AS t(x, y)
+-- !outcome ACCEPTED
+
+-- !query
+select * from json_tuple('{"a": bad, "b": string}', 'a', 'b')
+-- !outcome ACCEPTED
+
+-- !query
+select * from json_tuple()
+-- !outcome ACCEPTED
+
+-- !query
+select * from json_tuple('{"a": 1}')
+-- !outcome ACCEPTED
+
+-- !query
+select * from json_tuple('{"a": 1}', 1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from json_tuple('{"a": 1}', null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from json_tuple('{"a": 1, "b": 2}', 'a', 'b') AS t(x)
+-- !outcome ACCEPTED
+
+-- !query
+select * from stack(1, 1, 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+select * from stack(2, 1, 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+select * from stack(3, 1, 2, 3) t(x)
+-- !outcome ACCEPTED
+
+-- !query
+select * from stack(4, 1, 2, 3) t(x)
+-- !outcome ACCEPTED
+
+-- !query
+select * from stack(2, 1, 1.1, 'a', 2, 2.2, 'b') t(a, b, c)
+-- !outcome ACCEPTED
+
+-- !query
+select * from stack(2, 1, 1.1, null, 2, null, 'b') t(a, b, c)
+-- !outcome ACCEPTED
+
+-- !query
+select * from stack()
+-- !outcome ACCEPTED
+
+-- !query
+select * from stack(2, 1, 2, 3) t(a, b, c)
+-- !outcome ACCEPTED
+
+-- !query
+select * from stack(2, 1, '1.1', 'a', 2, 2.2, 'b')
+-- !outcome ACCEPTED
+
+-- !query
+select * from stack(2, explode(array(1, 2, 3)))
+-- !outcome ACCEPTED

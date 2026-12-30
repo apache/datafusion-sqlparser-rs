@@ -1,0 +1,1263 @@
+-- !query
+CREATE TEMPORARY VIEW t AS SELECT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' + cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' - cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' * cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' / cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' % cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast(1 as tinyint))                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast(1 as smallint))                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast(1 as int))                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast(1 as bigint))                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast(1 as float))                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast(1 as double))                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast(1 as decimal(10, 0)))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', '1')                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast('1' as binary))                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast(1 as boolean))                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast('2017-12-11 09:30:00.0' as timestamp)) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod('1', cast('2017-12-11 09:30:00' as date))        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        * '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        / '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        % '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast(1 as tinyint), '1')                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast(1 as smallint), '1')                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast(1 as int), '1')                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast(1 as bigint), '1')                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast(1 as float), '1')                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast(1 as double), '1')                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast(1 as decimal(10, 0)), '1')                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast('1' as binary), '1')                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast(1 as boolean), '1')                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast('2017-12-11 09:30:00.0' as timestamp), '1') FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT pmod(cast('2017-12-11 09:30:00' as date), '1')        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' = cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        = '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <=> cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        <=> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' < cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <= cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' > cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' >= cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast(1 as tinyint)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast(1 as smallint)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast(1 as int)                             FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast(1 as bigint)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast(1 as float)                           FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast(1 as double)                          FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast(1 as decimal(10, 0))                  FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> '1'                                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast('1' as binary)                        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast(1 as boolean)                         FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast('2017-12-11 09:30:00.0' as timestamp) FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1' <> cast('2017-12-11 09:30:00' as date)        FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1'                                        < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        < '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1'                                        <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        <= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1'                                        > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        > '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1'                                        >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        >= '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as tinyint)                         <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as smallint)                        <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as int)                             <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as bigint)                          <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as float)                           <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as double)                          <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as decimal(10, 0))                  <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '1'                                        <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('1' as binary)                        <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast(1 as boolean)                         <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00.0' as timestamp) <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cast('2017-12-11 09:30:00' as date)        <> '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT abs('1') FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT sum('1') FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT avg('1') FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT stddev_pop('1') FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT stddev_samp('1') FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT - '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT + '1' FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var_pop('1') FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var_samp('1') FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT skewness('1') FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT kurtosis('1') FROM t
+-- !outcome ACCEPTED

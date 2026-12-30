@@ -1,0 +1,275 @@
+-- !query
+create table t1(s string, utf8_binary string collate utf8_binary, utf8_lcase string collate utf8_lcase) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('Spark', 'Spark', 'SQL')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('aaAaAAaA', 'aaAaAAaA', 'aaAaAAaA')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('aaAaAAaA', 'aaAaAAaA', 'aaAaaAaA')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('aaAaAAaA', 'aaAaAAaA', 'aaAaaAaAaaAaaAaAaaAaaAaA')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('bbAbaAbA', 'bbAbAAbA', 'a')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('İo', 'İo', 'İo')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('İo', 'İo', 'İo ')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('İo', 'İo ', 'İo')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('İo', 'İo', 'i̇o')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('efd2', 'efd2', 'efd2')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('Hello, world! Nice day.', 'Hello, world! Nice day.', 'Hello, world! Nice day.')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('Something else. Nothing here.', 'Something else. Nothing here.', 'Something else. Nothing here.')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('kitten', 'kitten', 'sitTing')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('abc', 'abc', 'abc')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('abcdcba', 'abcdcba', 'aBcDCbA')
+-- !outcome ACCEPTED
+
+-- !query
+select rpad(utf8_binary, 8, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select rpad(s, 8, utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select rpad(utf8_binary collate utf8_binary, 8, s collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select rpad(utf8_binary, 8, utf8_lcase collate utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select rpad(utf8_binary collate utf8_lcase, 8, utf8_lcase collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select lpad(utf8_binary collate utf8_binary_rtrim, 8, utf8_lcase collate utf8_binary_rtrim) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select rpad(utf8_binary, 8, 'a'), rpad(utf8_lcase, 8, 'a') from t1
+-- !outcome ACCEPTED
+
+-- !query
+select rpad(utf8_binary, 8, 'AaAA' collate utf8_lcase), rpad(utf8_lcase, 8, 'AAa' collate utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select lpad(utf8_binary, 8, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select lpad(s, 8, utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select lpad(utf8_binary collate utf8_binary, 8, s collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select lpad(utf8_binary, 8, utf8_lcase collate utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select lpad(utf8_binary collate utf8_lcase, 8, utf8_lcase collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select lpad(utf8_binary collate utf8_binary_rtrim, 8, utf8_lcase collate utf8_binary_rtrim) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select lpad(utf8_binary, 8, 'a'), lpad(utf8_lcase, 8, 'a') from t1
+-- !outcome ACCEPTED
+
+-- !query
+select lpad(utf8_binary, 8, 'AaAA' collate utf8_lcase), lpad(utf8_lcase, 8, 'AAa' collate utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select TRIM(utf8_binary, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select TRIM(s, utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select TRIM(utf8_binary collate utf8_binary, s collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select TRIM(utf8_binary, utf8_lcase collate utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select TRIM(utf8_binary collate utf8_lcase, utf8_lcase collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select TRIM(utf8_binary collate unicode_ai, utf8_lcase collate unicode_ai) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select TRIM(utf8_binary collate utf8_binary_rtrim, utf8_lcase collate utf8_binary_rtrim) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select TRIM('ABc', utf8_binary), TRIM('ABc', utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select TRIM('ABc' collate utf8_lcase, utf8_binary), TRIM('AAa' collate utf8_binary, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select BTRIM(utf8_binary, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select BTRIM(s, utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select BTRIM(utf8_binary collate utf8_binary, s collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select BTRIM(utf8_binary, utf8_lcase collate utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select BTRIM(utf8_binary collate utf8_lcase, utf8_lcase collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select BTRIM(utf8_binary collate unicode_ai, utf8_lcase collate unicode_ai) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select BTRIM(utf8_binary collate utf8_binary_rtrim, utf8_lcase collate utf8_binary_rtrim) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select BTRIM('ABc', utf8_binary), BTRIM('ABc', utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select BTRIM('ABc' collate utf8_lcase, utf8_binary), BTRIM('AAa' collate utf8_binary, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select LTRIM(utf8_binary, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select LTRIM(s, utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select LTRIM(utf8_binary collate utf8_binary, s collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select LTRIM(utf8_binary, utf8_lcase collate utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select LTRIM(utf8_binary collate utf8_lcase, utf8_lcase collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select LTRIM(utf8_binary collate unicode_ai, utf8_lcase collate unicode_ai) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select LTRIM(utf8_binary collate utf8_binary_rtrim, utf8_lcase collate utf8_binary_rtrim) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select LTRIM('ABc', utf8_binary), LTRIM('ABc', utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select LTRIM('ABc' collate utf8_lcase, utf8_binary), LTRIM('AAa' collate utf8_binary, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select RTRIM(utf8_binary, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select RTRIM(s, utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select RTRIM(utf8_binary collate utf8_binary, s collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select RTRIM(utf8_binary, utf8_lcase collate utf8_binary) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select RTRIM(utf8_binary collate utf8_lcase, utf8_lcase collate utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select RTRIM(utf8_binary collate unicode_ai, utf8_lcase collate unicode_ai) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select RTRIM(utf8_binary collate utf8_binary_rtrim, utf8_lcase collate utf8_binary_rtrim) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select RTRIM('ABc', utf8_binary), RTRIM('ABc', utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select RTRIM('ABc' collate utf8_lcase, utf8_binary), RTRIM('AAa' collate utf8_binary, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+drop table t1
+-- !outcome ACCEPTED

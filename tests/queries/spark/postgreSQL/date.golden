@@ -1,0 +1,240 @@
+-- !query
+CREATE TABLE DATE_TBL (f1 date) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('1957-04-09'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('1957-06-13'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('1996-02-28'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('1996-02-29'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('1996-03-01'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('1996-03-02'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('1997-02-28'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('1997-03-01'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('1997-03-02'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('2000-04-01'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('2000-04-02'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('2000-04-03'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('2038-04-08'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('2039-04-09'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO DATE_TBL VALUES (date('2040-04-10'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT f1 AS `Fifteen` FROM DATE_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT f1 AS `Nine` FROM DATE_TBL WHERE f1 < '2000-01-01'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT f1 AS `Three` FROM DATE_TBL
+  WHERE f1 BETWEEN '2000-01-01' AND '2001-01-01'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999-01-08'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999-01-18'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999 Jan 08'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999 08 Jan'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999-01-08'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999-08-01'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999 01 08'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999 08 01'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999-01-08'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999 Jan 08'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999 08 Jan'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999-01-08'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999-08-01'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999 01 08'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999 08 01'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999-01-08'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999-01-18'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999 Jan 08'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999 08 Jan'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999-01-08'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999-08-01'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '1999 01 08'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '1999 08 01'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT date '4714-11-24 BC'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '4714-11-23 BC'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '5874897-12-31'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date '5874898-01-01'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT f1 - date '2000-01-01' AS `Days From 2K` FROM DATE_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT f1 - date 'epoch' AS `Days From Epoch` FROM DATE_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date 'yesterday' - date 'today' AS `One day`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date 'today' - date 'tomorrow' AS `One day`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date 'yesterday' - date 'tomorrow' AS `Two days`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date 'tomorrow' - date 'today' AS `One day`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date 'today' - date 'yesterday' AS `One day`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT date 'tomorrow' - date 'yesterday' AS `Two days`
+-- !outcome ACCEPTED
+
+-- !query
+select make_date(2013, 7, 15)
+-- !outcome ACCEPTED
+
+-- !query
+select make_date(-44, 3, 15)
+-- !outcome ACCEPTED
+
+-- !query
+select make_date(2013, 2, 30)
+-- !outcome ACCEPTED
+
+-- !query
+select make_date(2013, 13, 1)
+-- !outcome ACCEPTED
+
+-- !query
+select make_date(2013, 11, -1)
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE DATE_TBL
+-- !outcome ACCEPTED

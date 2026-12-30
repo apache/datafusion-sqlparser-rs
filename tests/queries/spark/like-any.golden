@@ -1,0 +1,69 @@
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW like_any_table AS SELECT * FROM (VALUES
+  ('google', '%oo%'),
+  ('facebook', '%oo%'),
+  ('linkedin', '%in'))
+  as t1(company, pat)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company LIKE ANY ('%oo%', '%in', 'fa%')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company LIKE ANY ('microsoft', '%yoo%')
+-- !outcome ACCEPTED
+
+-- !query
+select
+    company,
+    CASE
+        WHEN company LIKE ANY ('%oo%', '%in', 'fa%') THEN 'Y'
+        ELSE 'N'
+    END AS is_available,
+    CASE
+        WHEN company LIKE ANY ('%oo%', 'fa%') OR company LIKE ANY ('%in', 'ms%') THEN 'Y'
+        ELSE 'N'
+    END AS mix
+FROM like_any_table
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company LIKE ANY ('%zz%', pat)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company NOT LIKE ANY ('%oo%', '%in', 'fa%')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company NOT LIKE ANY ('microsoft', '%yoo%')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company NOT LIKE ANY ('%oo%', 'fa%')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE NOT company LIKE ANY ('%oo%', 'fa%')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company LIKE ANY ('%oo%', NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company NOT LIKE ANY ('%oo%', NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company LIKE ANY (NULL, NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company NOT LIKE ANY (NULL, NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT company FROM like_any_table WHERE company LIKE ANY ()
+-- !outcome OTHER_PARSE_ERROR

@@ -1,0 +1,136 @@
+-- !query
+select to_xml(named_struct('a', 1, 'b', 2), map('indent', ''))
+-- !outcome ACCEPTED
+
+-- !query
+select to_xml(named_struct('time', to_timestamp('2015-08-26', 'yyyy-MM-dd')), map('timestampFormat', 'dd/MM/yyyy', 'indent', ''))
+-- !outcome ACCEPTED
+
+-- !query
+select to_xml(array(named_struct('a', 1, 'b', 2)))
+-- !outcome ACCEPTED
+
+-- !query
+select to_xml(map('a', 1))
+-- !outcome ACCEPTED
+
+-- !query
+select to_xml(named_struct('a', 1, 'b', 2), named_struct('mode', 'PERMISSIVE'))
+-- !outcome ACCEPTED
+
+-- !query
+select to_xml(named_struct('a', 1, 'b', 2), map('mode', 1))
+-- !outcome ACCEPTED
+
+-- !query
+select to_xml()
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a></p>', 'a INT')
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><time>26/08/2015</time></p>', 'time Timestamp', map('timestampFormat', 'dd/MM/yyyy'))
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a></p>', 1)
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a></p>', 'a InvalidType')
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a></p>', 'a INT', named_struct('mode', 'PERMISSIVE'))
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a></p>', 'a INT', map('mode', 1))
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml()
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS xmlTable
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a></p>', 'struct<a:array<int>>')
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a><b>"2"</b></p>', 'struct<a:int,b:string>')
+-- !outcome ACCEPTED
+
+-- !query
+select schema_of_xml('<p><a>1</a><b>"2"</b></p>')
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a><a>2</a><a>3</a></p>', schema_of_xml('<p><a>1</a><a>2</a></p>'))
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a><a>2</a></p>', 'struct<a:array<int>>')
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a><a>"2"</a></p>', 'struct<a:array<int>>')
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a>1</a><a></a></p>', 'struct<a:array<int>>')
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><a attr="1"><b>2</b></a></p>', 'struct<a:map<string,int>>')
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml('<p><d>2012-12-15</d><t>2012-12-15 15:15:15</t></p>', 'd date, t timestamp')
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml(
+  '<p><d>12/15 2012</d><t>12/15 2012 15:15:15</t>}</p>',
+  'd date, t timestamp',
+  map('dateFormat', 'MM/dd yyyy', 'timestampFormat', 'MM/dd yyyy HH:mm:ss'))
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml(
+  '<p><d>02-29</d></p>',
+  'd date',
+  map('dateFormat', 'MM-dd'))
+-- !outcome ACCEPTED
+
+-- !query
+select from_xml(
+  '<p><t>02-29</t></p>',
+  't timestamp',
+  map('timestampFormat', 'MM-dd'))
+-- !outcome ACCEPTED
+
+-- !query
+select schema_of_xml(null)
+-- !outcome ACCEPTED
+
+-- !query
+select schema_of_xml(42)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW xmlTable(xmlField, a) AS SELECT * FROM VALUES ('<p><a>1</a><b>"2"</b></p>', 'a')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT schema_of_xml(xmlField) FROM xmlTable
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS xmlTable
+-- !outcome ACCEPTED

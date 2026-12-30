@@ -1,0 +1,234 @@
+-- !query
+CREATE TEMPORARY VIEW t AS SELECT 1.0 as a, 0.0 as b
+-- !outcome ACCEPTED
+
+-- !query
+select a / b from t
+-- !outcome ACCEPTED
+
+-- !query
+select a % b from t
+-- !outcome ACCEPTED
+
+-- !query
+select pmod(a, b) from t
+-- !outcome ACCEPTED
+
+-- !query
+create table decimals_test(id int, a decimal(38,18), b decimal(38,18)) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+insert into decimals_test values(1, 100.0, 999.0), (2, 12345.123, 12345.123),
+  (3, 0.1234567891011, 1234.1), (4, 123456789123456789.0, 1.123456789123456789)
+-- !outcome ACCEPTED
+
+-- !query
+select id, a+b, a-b, a*b, a/b from decimals_test order by id
+-- !outcome ACCEPTED
+
+-- !query
+select id, a*10, b/10 from decimals_test order by id
+-- !outcome ACCEPTED
+
+-- !query
+select 10.3 * 3.0
+-- !outcome ACCEPTED
+
+-- !query
+select 10.3000 * 3.0
+-- !outcome ACCEPTED
+
+-- !query
+select 10.30000 * 30.0
+-- !outcome ACCEPTED
+
+-- !query
+select 10.300000000000000000 * 3.000000000000000000
+-- !outcome ACCEPTED
+
+-- !query
+select 10.300000000000000000 * 3.0000000000000000000
+-- !outcome ACCEPTED
+
+-- !query
+select 2.35E10 * 1.0
+-- !outcome ACCEPTED
+
+-- !query
+select (5e36BD + 0.1) + 5e36BD
+-- !outcome ACCEPTED
+
+-- !query
+select (-4e36BD - 0.1) - 7e36BD
+-- !outcome ACCEPTED
+
+-- !query
+select 12345678901234567890.0 * 12345678901234567890.0
+-- !outcome ACCEPTED
+
+-- !query
+select 1e35BD / 0.1
+-- !outcome ACCEPTED
+
+-- !query
+select 1.2345678901234567890E30BD * 1.2345678901234567890E25BD
+-- !outcome ACCEPTED
+
+-- !query
+select 12345678912345678912345678912.1234567 + 9999999999999999999999999999999.12345
+-- !outcome ACCEPTED
+
+-- !query
+select 123456789123456789.1234567890 * 1.123456789123456789
+-- !outcome ACCEPTED
+
+-- !query
+select 12345678912345.123456789123 / 0.000000012345678
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(20 AS DECIMAL(4, 1))
+UNION ALL
+SELECT CAST(10 AS DECIMAL(3, 1)) + CAST(90 AS DECIMAL(3, 1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(20 AS DECIMAL(4, 1))
+UNION ALL
+SELECT CAST(10 AS DECIMAL(3, 1)) - CAST(-90 AS DECIMAL(3, 1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(20 AS DECIMAL(4, 1))
+UNION ALL
+SELECT CAST(10 AS DECIMAL(3, 1)) * CAST(10 AS DECIMAL(3, 1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(20 AS DECIMAL(4, 1))
+UNION ALL
+SELECT CAST(10 AS DECIMAL(3, 1)) / CAST(10 AS DECIMAL(3, 1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(20 AS DECIMAL(4, 1))
+UNION ALL
+SELECT CAST(10 AS DECIMAL(10, 2)) % CAST(3 AS DECIMAL(5, 1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(20 AS DECIMAL(4, 1))
+UNION ALL
+SELECT pmod(CAST(10 AS DECIMAL(10, 2)), CAST(3 AS DECIMAL(5, 1)))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CAST(20 AS DECIMAL(4, 1))
+UNION ALL
+SELECT CAST(10 AS DECIMAL(10, 2)) div CAST(3 AS DECIMAL(5, 1))
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.decimalOperations.allowPrecisionLoss=false
+-- !outcome ACCEPTED
+
+-- !query
+select /*+ COALESCE(1) */ id, a+b, a-b, a*b, a/b from decimals_test order by id
+-- !outcome ACCEPTED
+
+-- !query
+select id, a*10, b/10 from decimals_test order by id
+-- !outcome ACCEPTED
+
+-- !query
+select 10.3 * 3.0
+-- !outcome ACCEPTED
+
+-- !query
+select 10.3000 * 3.0
+-- !outcome ACCEPTED
+
+-- !query
+select 10.30000 * 30.0
+-- !outcome ACCEPTED
+
+-- !query
+select 10.300000000000000000 * 3.000000000000000000
+-- !outcome ACCEPTED
+
+-- !query
+select 10.300000000000000000 * 3.0000000000000000000
+-- !outcome ACCEPTED
+
+-- !query
+select 2.35E10 * 1.0
+-- !outcome ACCEPTED
+
+-- !query
+select (5e36BD + 0.1) + 5e36BD
+-- !outcome ACCEPTED
+
+-- !query
+select (-4e36BD - 0.1) - 7e36BD
+-- !outcome ACCEPTED
+
+-- !query
+select 12345678901234567890.0 * 12345678901234567890.0
+-- !outcome ACCEPTED
+
+-- !query
+select 1e35BD / 0.1
+-- !outcome ACCEPTED
+
+-- !query
+select 1.2345678901234567890E30BD * 1.2345678901234567890E25BD
+-- !outcome ACCEPTED
+
+-- !query
+select 12345678912345678912345678912.1234567 + 9999999999999999999999999999999.12345
+-- !outcome ACCEPTED
+
+-- !query
+select 123456789123456789.1234567890 * 1.123456789123456789
+-- !outcome ACCEPTED
+
+-- !query
+select 12345678912345.123456789123 / 0.000000012345678
+-- !outcome ACCEPTED
+
+-- !query
+select 1.0123456789012345678901234567890123456e36BD / 0.1
+-- !outcome ACCEPTED
+
+-- !query
+select 1.0123456789012345678901234567890123456e35BD / 1.0
+-- !outcome ACCEPTED
+
+-- !query
+select 1.0123456789012345678901234567890123456e34BD / 1.0
+-- !outcome ACCEPTED
+
+-- !query
+select 1.0123456789012345678901234567890123456e33BD / 1.0
+-- !outcome ACCEPTED
+
+-- !query
+select 1.0123456789012345678901234567890123456e32BD / 1.0
+-- !outcome ACCEPTED
+
+-- !query
+select 1.0123456789012345678901234567890123456e31BD / 1.0
+-- !outcome ACCEPTED
+
+-- !query
+select 1.0123456789012345678901234567890123456e31BD / 0.1
+-- !outcome ACCEPTED
+
+-- !query
+select 1.0123456789012345678901234567890123456e31BD / 10.0
+-- !outcome ACCEPTED
+
+-- !query
+drop table decimals_test
+-- !outcome ACCEPTED

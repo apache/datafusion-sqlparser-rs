@@ -1,0 +1,199 @@
+-- !query
+SET spark.sql.ansi.enabled = false
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t(c1 INT NOT NULL) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW v WITH SCHEMA COMPENSATION AS SELECT * FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t(c1 BIGINT NOT NULL) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t VALUES (1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t(c1 STRING NOT NULL, c2 INT) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t VALUES ('1', 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED v
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t VALUES ('a', 2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t(c1 MAP<STRING, STRING>, c2 INT) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t(c1 INT, c2 INT) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t VALUES (1, 2)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW v AS SELECT * FROM t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t(c1 INT NOT NULL) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t(c3 INT NOT NULL, c2 INT) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t(c1 INT) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t VALUES(1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW v WITH SCHEMA BINDING AS SELECT * FROM t
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t(c1 STRING) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t VALUES('1')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+ALTER VIEW v WITH SCHEMA COMPENSATION
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED v
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS t
+-- !outcome ACCEPTED

@@ -1,0 +1,41 @@
+-- !query
+CREATE TABLE explain_temp1(a INT, b INT) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE explain_temp2(c INT, d INT) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+ANALYZE TABLE explain_temp1 COMPUTE STATISTICS FOR ALL COLUMNS
+-- !outcome ACCEPTED
+
+-- !query
+ANALYZE TABLE explain_temp2 COMPUTE STATISTICS FOR ALL COLUMNS
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN COST WITH max_store_sales AS
+(
+  SELECT max(csales) tpcds_cmax
+  FROM (
+    SELECT sum(b) csales
+    FROM explain_temp1 WHERE a < 100
+  ) x
+),
+best_ss_customer AS
+(
+  SELECT c
+  FROM explain_temp2
+  WHERE d > (SELECT * FROM max_store_sales)
+)
+SELECT c FROM best_ss_customer
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE explain_temp1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE explain_temp2
+-- !outcome ACCEPTED

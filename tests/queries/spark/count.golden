@@ -1,0 +1,96 @@
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW testData AS SELECT * FROM VALUES
+(1, 1), (1, 2), (2, 1), (1, 1), (null, 2), (1, null), (null, null)
+AS testData(a, b)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  count(*), count(1), count(null), count(a), count(b), count(a + b), count((a, b))
+FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  count(DISTINCT 1),
+  count(DISTINCT null),
+  count(DISTINCT a),
+  count(DISTINCT b),
+  count(DISTINCT (a + b)),
+  count(DISTINCT (a, b))
+FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(a, b), count(b, a), count(testData.*, testData.*) FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  count(DISTINCT a, b), count(DISTINCT b, a), count(DISTINCT *), count(DISTINCT testData.*, testData.*)
+FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(DISTINCT 3,2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(DISTINCT 2), count(DISTINCT 2,3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(DISTINCT 2), count(DISTINCT 3,2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(DISTINCT a), count(DISTINCT 2,3) FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(DISTINCT a), count(DISTINCT 3,2) FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(DISTINCT a), count(DISTINCT 2), count(DISTINCT 2,3) FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(DISTINCT a), count(DISTINCT 2), count(DISTINCT 3,2) FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(distinct 0.8), percentile_approx(distinct a, 0.8) FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.legacy.allowParameterlessCount=true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count() FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.legacy.allowParameterlessCount=false
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count() FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.legacy.allowStarWithSingleTableIdentifierInCount=true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(testData.*) FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.legacy.allowStarWithSingleTableIdentifierInCount=false
+-- !outcome ACCEPTED
+
+-- !query
+SELECT count(testData.*) FROM testData
+-- !outcome ACCEPTED

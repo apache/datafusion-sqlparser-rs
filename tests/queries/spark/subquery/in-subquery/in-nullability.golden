@@ -1,0 +1,35 @@
+-- !query
+create temp view t0 as select 1 as a_nonnullable
+-- !outcome ACCEPTED
+
+-- !query
+create temp view t1 as select cast(null as int) as b_nullable
+-- !outcome ACCEPTED
+
+-- !query
+create temp view t2 as select 2 as c
+-- !outcome ACCEPTED
+
+-- !query
+select * from t0 where a_nonnullable in (select b_nullable from t1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from t0 where (a_nonnullable in (select b_nullable from t1)) <=> true
+-- !outcome ACCEPTED
+
+-- !query
+select * from t0 where a_nonnullable not in (select b_nullable from t1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from t0 where (a_nonnullable not in (select b_nullable from t1)) <=> true
+-- !outcome ACCEPTED
+
+-- !query
+select * from t0 left join t2 on (a_nonnullable IN (select b_nullable from t1)) is null
+-- !outcome ACCEPTED
+
+-- !query
+select * from t0 left join t2 on (a_nonnullable IN (select b_nullable from t1)) <=> true
+-- !outcome ACCEPTED

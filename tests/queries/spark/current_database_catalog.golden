@@ -1,0 +1,3 @@
+-- !query
+select current_database(), current_schema(), current_catalog()
+-- !outcome ACCEPTED

@@ -1,0 +1,371 @@
+-- !query
+select not true
+-- !outcome ACCEPTED
+
+-- !query
+select ! true
+-- !outcome ACCEPTED
+
+-- !query
+select not null::boolean
+-- !outcome ACCEPTED
+
+-- !query
+select true and true
+-- !outcome ACCEPTED
+
+-- !query
+select true and false
+-- !outcome ACCEPTED
+
+-- !query
+select false and true
+-- !outcome ACCEPTED
+
+-- !query
+select false and false
+-- !outcome ACCEPTED
+
+-- !query
+select true and null::boolean
+-- !outcome ACCEPTED
+
+-- !query
+select false and null::boolean
+-- !outcome ACCEPTED
+
+-- !query
+select null::boolean and true
+-- !outcome ACCEPTED
+
+-- !query
+select null::boolean and false
+-- !outcome ACCEPTED
+
+-- !query
+select null::boolean and null::boolean
+-- !outcome ACCEPTED
+
+-- !query
+select true or true
+-- !outcome ACCEPTED
+
+-- !query
+select true or false
+-- !outcome ACCEPTED
+
+-- !query
+select false or true
+-- !outcome ACCEPTED
+
+-- !query
+select false or false
+-- !outcome ACCEPTED
+
+-- !query
+select true or null::boolean
+-- !outcome ACCEPTED
+
+-- !query
+select false or null::boolean
+-- !outcome ACCEPTED
+
+-- !query
+select null::boolean or true
+-- !outcome ACCEPTED
+
+-- !query
+select null::boolean or false
+-- !outcome ACCEPTED
+
+-- !query
+select null::boolean or null::boolean
+-- !outcome ACCEPTED
+
+-- !query
+select 1 = 1
+-- !outcome ACCEPTED
+
+-- !query
+select 1 = '1'
+-- !outcome ACCEPTED
+
+-- !query
+select 1.0 = '1'
+-- !outcome ACCEPTED
+
+-- !query
+select 1.5 = '1.51'
+-- !outcome ACCEPTED
+
+-- !query
+select 1 > '1'
+-- !outcome ACCEPTED
+
+-- !query
+select 2 > '1.0'
+-- !outcome ACCEPTED
+
+-- !query
+select 2 > '2.0'
+-- !outcome ACCEPTED
+
+-- !query
+select 2 > '2.2'
+-- !outcome ACCEPTED
+
+-- !query
+select '1.5' > 0.5
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2009-07-30 04:17:52') > to_date('2009-07-30 04:17:52')
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2009-07-30 04:17:52') > '2009-07-30 04:17:52'
+-- !outcome ACCEPTED
+
+-- !query
+select 1 >= '1'
+-- !outcome ACCEPTED
+
+-- !query
+select 2 >= '1.0'
+-- !outcome ACCEPTED
+
+-- !query
+select 2 >= '2.0'
+-- !outcome ACCEPTED
+
+-- !query
+select 2.0 >= '2.2'
+-- !outcome ACCEPTED
+
+-- !query
+select '1.5' >= 0.5
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2009-07-30 04:17:52') >= to_date('2009-07-30 04:17:52')
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2009-07-30 04:17:52') >= '2009-07-30 04:17:52'
+-- !outcome ACCEPTED
+
+-- !query
+select 1 < '1'
+-- !outcome ACCEPTED
+
+-- !query
+select 2 < '1.0'
+-- !outcome ACCEPTED
+
+-- !query
+select 2 < '2.0'
+-- !outcome ACCEPTED
+
+-- !query
+select 2.0 < '2.2'
+-- !outcome ACCEPTED
+
+-- !query
+select 0.5 < '1.5'
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2009-07-30 04:17:52') < to_date('2009-07-30 04:17:52')
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2009-07-30 04:17:52') < '2009-07-30 04:17:52'
+-- !outcome ACCEPTED
+
+-- !query
+select 1 <= '1'
+-- !outcome ACCEPTED
+
+-- !query
+select 2 <= '1.0'
+-- !outcome ACCEPTED
+
+-- !query
+select 2 <= '2.0'
+-- !outcome ACCEPTED
+
+-- !query
+select 2.0 <= '2.2'
+-- !outcome ACCEPTED
+
+-- !query
+select 0.5 <= '1.5'
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2009-07-30 04:17:52') <= to_date('2009-07-30 04:17:52')
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2009-07-30 04:17:52') <= '2009-07-30 04:17:52'
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2017-03-01') = to_timestamp('2017-03-01 00:00:00')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('2017-03-01 00:00:01') > to_date('2017-03-01')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('2017-03-01 00:00:01') >= to_date('2017-03-01')
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2017-03-01') < to_timestamp('2017-03-01 00:00:01')
+-- !outcome ACCEPTED
+
+-- !query
+select to_date('2017-03-01') <= to_timestamp('2017-03-01 00:00:01')
+-- !outcome ACCEPTED
+
+-- !query
+select 1 in (1, 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 in (1, 2, 3, null)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 in (1.0, 2.0, 3.0)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 in (1.0, 2.0, 3.0, null)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 in ('2', '3', '4')
+-- !outcome ACCEPTED
+
+-- !query
+select 1 in ('2', '3', '4', null)
+-- !outcome ACCEPTED
+
+-- !query
+select null in (1, 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+select null in (1, 2, null)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 not in (1, 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 not in (1, 2, 3, null)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 not in (1.0, 2.0, 3.0)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 not in (1.0, 2.0, 3.0, null)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 not in ('2', '3', '4')
+-- !outcome ACCEPTED
+
+-- !query
+select 1 not in ('2', '3', '4', null)
+-- !outcome ACCEPTED
+
+-- !query
+select null not in (1, 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+select null not in (1, 2, null)
+-- !outcome ACCEPTED
+
+-- !query
+select 1 between 0 and 2
+-- !outcome ACCEPTED
+
+-- !query
+select 0.5 between 0 and 1
+-- !outcome ACCEPTED
+
+-- !query
+select 2.0 between '1.0' and '3.0'
+-- !outcome ACCEPTED
+
+-- !query
+select 'b' between 'a' and 'c'
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('2022-12-26 00:00:01') between to_date('2022-03-01') and to_date('2022-12-31')
+-- !outcome ACCEPTED
+
+-- !query
+select rand(123) between 0.1 AND 0.2
+-- !outcome ACCEPTED
+
+-- !query
+select 1 not between 0 and 2
+-- !outcome ACCEPTED
+
+-- !query
+select 0.5 not between 0 and 1
+-- !outcome ACCEPTED
+
+-- !query
+select 2.0 not between '1.0' and '3.0'
+-- !outcome ACCEPTED
+
+-- !query
+select 'b' not between 'a' and 'c'
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('2022-12-26 00:00:01') not between to_date('2022-03-01') and to_date('2022-12-31')
+-- !outcome ACCEPTED
+
+-- !query
+select rand(123) not between 0.1 AND 0.2
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.legacy.bangEqualsNot=true
+-- !outcome ACCEPTED
+
+-- !query
+select 1 ! between 0 and 2
+-- !outcome ACCEPTED
+
+-- !query
+select 1 ! in (3, 4)
+-- !outcome ACCEPTED
+
+-- !query
+select 'hello' ! like 'world'
+-- !outcome ACCEPTED
+
+-- !query
+select 1 is ! null
+-- !outcome ACCEPTED
+
+-- !query
+select false is ! true
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.legacy.bangEqualsNot=false
+-- !outcome ACCEPTED

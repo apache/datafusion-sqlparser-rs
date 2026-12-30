@@ -1,0 +1,39 @@
+-- !query
+select x'00' < x'0f'
+-- !outcome ACCEPTED
+
+-- !query
+select x'00' < x'ff'
+-- !outcome ACCEPTED
+
+-- !query
+select '1 ' = 1Y
+-- !outcome ACCEPTED
+
+-- !query
+select '\t1 ' = 1Y
+-- !outcome ACCEPTED
+
+-- !query
+select '1 ' = 1S
+-- !outcome ACCEPTED
+
+-- !query
+select '1 ' = 1
+-- !outcome ACCEPTED
+
+-- !query
+select ' 1' = 1L
+-- !outcome ACCEPTED
+
+-- !query
+select ' 1' = cast(1.0 as float)
+-- !outcome ACCEPTED
+
+-- !query
+select ' 1.0 ' = 1.0D
+-- !outcome ACCEPTED
+
+-- !query
+select ' 1.0 ' = 1.0BD
+-- !outcome ACCEPTED

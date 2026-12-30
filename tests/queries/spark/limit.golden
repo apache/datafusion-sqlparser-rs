@@ -1,0 +1,55 @@
+-- !query
+SELECT * FROM testdata LIMIT 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM arraydata LIMIT 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM mapdata LIMIT 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM testdata LIMIT 2 + 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM testdata LIMIT CAST(1 AS int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM testdata LIMIT -1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM testData TABLESAMPLE (-1 ROWS)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM testdata LIMIT CAST(1 AS INT)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM testdata LIMIT CAST(NULL AS INT)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM testdata LIMIT key > 3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM testdata LIMIT true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM testdata LIMIT 'a'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM (SELECT * FROM range(10) LIMIT 5) WHERE id > 3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM testdata WHERE key < 3 LIMIT ALL
+-- !outcome ACCEPTED

@@ -1,0 +1,111 @@
+-- !query
+CREATE TABLE test_change(a INT, b STRING, c INT) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+DESC test_change
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE a
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+DESC test_change
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change RENAME COLUMN a TO a1
+-- !outcome ACCEPTED
+
+-- !query
+DESC test_change
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE a TYPE STRING
+-- !outcome ACCEPTED
+
+-- !query
+DESC test_change
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE a AFTER b
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE b FIRST
+-- !outcome ACCEPTED
+
+-- !query
+DESC test_change
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE a COMMENT 'this is column a'
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE b COMMENT '#*02?`'
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE c COMMENT ''
+-- !outcome ACCEPTED
+
+-- !query
+DESC test_change
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE a TYPE INT
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE a COMMENT 'this is column a'
+-- !outcome ACCEPTED
+
+-- !query
+DESC test_change
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE invalid_col TYPE INT
+-- !outcome ACCEPTED
+
+-- !query
+DESC test_change
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_change CHANGE A COMMENT 'case insensitivity'
+-- !outcome ACCEPTED
+
+-- !query
+DESC test_change
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW temp_view(a, b) AS SELECT 1, "one"
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE temp_view CHANGE a TYPE INT
+-- !outcome ACCEPTED
+
+-- !query
+CREATE GLOBAL TEMPORARY VIEW global_temp_view(a, b) AS SELECT 1, "one"
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE global_temp.global_temp_view CHANGE a TYPE INT
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE test_change
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW global_temp.global_temp_view
+-- !outcome ACCEPTED

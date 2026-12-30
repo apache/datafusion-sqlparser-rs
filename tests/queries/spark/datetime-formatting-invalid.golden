@@ -1,0 +1,147 @@
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'GGGGG')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'yyyyyyy')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'qqqqq')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'QQQQQ')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'MMMMM')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'LLLLL')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'EEEEE')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'FF')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'ddd')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'DDDD')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'HHH')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'hhh')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'kkk')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'KKK')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'mmm')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'sss')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'SSSSSSSSSS')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'aa')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'V')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'zzzzz')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'XXXXXX')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'ZZZZZZ')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'OO')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'xxxxxx')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'A')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'n')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'N')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'p')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'Y')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'w')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'W')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'u')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'e')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'c')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'B')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'C')
+-- !outcome ACCEPTED
+
+-- !query
+select date_format('2018-11-17 13:33:33.333', 'I')
+-- !outcome ACCEPTED

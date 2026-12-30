@@ -1,0 +1,47 @@
+-- !query
+SELECT try_reflect("java.util.UUID", "fromString", "a5cf6c42-0c85-418f-af6c-3e4e5b1328f2")
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.lang.String", "valueOf", 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.lang.Math", "max", 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.lang.Math", "min", 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.lang.Integer", "valueOf", "10", 16)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.util.UUID", "fromString", "b")
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.net.URLDecoder", "decode", "%")
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.wrongclass.Math", "max", 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.lang.Math", "wrongmethod", 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.lang.Math")
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.lang.Math", "round", 2.5)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_reflect("java.lang.Object", "toString")
+-- !outcome ACCEPTED

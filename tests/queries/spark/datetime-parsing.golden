@@ -1,0 +1,103 @@
+-- !query
+select to_timestamp('1', 'y')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('009999', 'y')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('00', 'yy')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('99', 'yy')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('001', 'yyy')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('009999', 'yyy')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('0001', 'yyyy')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('9999', 'yyyy')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('00001', 'yyyyy')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('09999', 'yyyyy')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('000001', 'yyyyyy')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('009999', 'yyyyyy')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('9', 'D')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('300', 'D')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('09', 'DD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('99', 'DD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('100', 'DD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('009', 'DDD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('365', 'DDD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('31-365', 'dd-DDD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('12-365', 'MM-DDD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('2020-365', 'yyyy-DDD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('12-31-365', 'MM-dd-DDD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('2020-30-365', 'yyyy-dd-DDD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('2020-12-350', 'yyyy-MM-DDD')
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('2020-12-31-366', 'yyyy-MM-dd-DDD')
+-- !outcome ACCEPTED

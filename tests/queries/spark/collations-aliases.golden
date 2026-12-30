@@ -1,0 +1,160 @@
+-- !query
+create table t1(s string, utf8_binary string collate utf8_binary, utf8_lcase string collate utf8_lcase) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('Spark', 'Spark', 'SQL')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('aaAaAAaA', 'aaAaAAaA', 'aaAaAAaA')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('aaAaAAaA', 'aaAaAAaA', 'aaAaaAaA')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('aaAaAAaA', 'aaAaAAaA', 'aaAaaAaAaaAaaAaAaaAaaAaA')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('bbAbaAbA', 'bbAbAAbA', 'a')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('İo', 'İo', 'İo')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('İo', 'İo', 'İo ')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('İo', 'İo ', 'İo')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('İo', 'İo', 'i̇o')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('efd2', 'efd2', 'efd2')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('Hello, world! Nice day.', 'Hello, world! Nice day.', 'Hello, world! Nice day.')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('Something else. Nothing here.', 'Something else. Nothing here.', 'Something else. Nothing here.')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('kitten', 'kitten', 'sitTing')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('abc', 'abc', 'abc')
+-- !outcome ACCEPTED
+
+-- !query
+insert into t1 values ('abcdcba', 'abcdcba', 'aBcDCbA')
+-- !outcome ACCEPTED
+
+-- !query
+select concat_ws(' ', utf8_lcase, utf8_lcase) from t1
+-- !outcome ACCEPTED
+
+-- !query
+select `concat_ws(' ' collate UTF8_LCASE, utf8_lcase, utf8_lcase)` from (
+  select concat_ws(' ', utf8_lcase, utf8_lcase) from t1
+)
+-- !outcome ACCEPTED
+
+-- !query
+select * from (
+  select concat_ws(' ', utf8_lcase, utf8_lcase) from t1
+)
+-- !outcome ACCEPTED
+
+-- !query
+select subq1.* from (
+  select concat_ws(' ', utf8_lcase, utf8_lcase) from t1
+) AS subq1
+-- !outcome ACCEPTED
+
+-- !query
+with cte as (
+  select concat_ws(' ', utf8_lcase, utf8_lcase) from t1
+)
+select * from cte
+-- !outcome ACCEPTED
+
+-- !query
+select * from values (1) where exists (
+  select concat_ws(' ', utf8_lcase, utf8_lcase) from t1
+)
+-- !outcome ACCEPTED
+
+-- !query
+select (
+  select concat_ws(' ', utf8_lcase, utf8_lcase) from t1 limit 1
+)
+-- !outcome ACCEPTED
+
+-- !query
+select (
+  with cte as (
+    select concat_ws(' ', utf8_lcase, utf8_lcase) from t1
+  )
+  select * from cte limit 1
+)
+-- !outcome ACCEPTED
+
+-- !query
+select * from (
+  select concat_ws(' ', utf8_lcase, utf8_lcase) from t1 limit 1
+)
+where (
+  `concat_ws(' ' collate UTF8_LCASE, utf8_lcase, utf8_lcase)` == 'aaa'
+)
+-- !outcome ACCEPTED
+
+-- !query
+select lower(`concat_ws(' ' collate UTF8_LCASE, utf8_lcase, utf8_lcase)`) from (
+  select concat_ws(' ', utf8_lcase, utf8_lcase) from t1
+  group by 1
+  order by 1
+)
+-- !outcome ACCEPTED
+
+-- !query
+select lower(`concat_ws(' ' collate UTF8_LCASE, utf8_lcase, utf8_lcase)`) from (
+  select concat_ws(' ', utf8_lcase, utf8_lcase) from t1
+  group by 1
+  order by max(concat_ws(' ', utf8_lcase, utf8_lcase))
+)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view v1 as (
+  select concat_ws(' ', utf8_lcase, utf8_lcase) from t1
+)
+-- !outcome ACCEPTED
+
+-- !query
+select * from v1
+-- !outcome ACCEPTED
+
+-- !query
+select `concat_ws(' ' collate UTF8_LCASE, utf8_lcase, utf8_lcase)` from v1
+-- !outcome ACCEPTED
+
+-- !query
+drop view v1
+-- !outcome ACCEPTED
+
+-- !query
+drop table t1
+-- !outcome ACCEPTED

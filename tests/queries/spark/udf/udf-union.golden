@@ -1,0 +1,86 @@
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW t1 AS VALUES (1, 'a'), (2, 'b') tbl(c1, c2)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW t2 AS VALUES (1.0, 1), (2.0, 4) tbl(c1, c2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(c1) as c1, udf(c2) as c2
+FROM   (SELECT udf(c1) as c1, udf(c2) as c2 FROM t1
+        UNION ALL
+        SELECT udf(c1) as c1, udf(c2) as c2 FROM t1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(c1) as c1, udf(c2) as c2
+FROM   (SELECT udf(c1) as c1, udf(c2) as c2 FROM t1 WHERE c2 = 'a'
+        UNION ALL
+        SELECT udf(c1) as c1, udf(c2) as c2 FROM t2
+        UNION ALL
+        SELECT udf(c1) as c1, udf(c2) as c2 FROM t2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(udf(a)) as a
+FROM (SELECT udf(0) a, udf(0) b
+      UNION ALL
+      SELECT udf(SUM(1)) a, udf(CAST(0 AS BIGINT)) b
+      UNION ALL SELECT udf(0) a, udf(0) b) T
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW p1 AS VALUES 1 T(col)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW p2 AS VALUES 1 T(col)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW p3 AS VALUES 1 T(col)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(1) AS x,
+       udf(col) as col
+FROM   (SELECT udf(col) AS col
+        FROM (SELECT udf(p1.col) AS col
+              FROM   p1 CROSS JOIN p2
+              UNION ALL
+              SELECT udf(col)
+              FROM p3) T1) T2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT map(1, 2), udf('str') as str
+UNION ALL
+SELECT map(1, 2, 3, NULL), udf(1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array(1, 2), udf('str') as str
+UNION ALL
+SELECT array(1, 2, 3, NULL), udf(1)
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS t2
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS p1
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS p2
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS p3
+-- !outcome ACCEPTED

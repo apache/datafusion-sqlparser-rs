@@ -1,0 +1,2054 @@
+-- !query
+drop table if exists t
+-- !outcome ACCEPTED
+
+-- !query
+create table t(x int, y string) using csv
+-- !outcome ACCEPTED
+
+-- !query
+insert into t values (0, 'abc'), (1, 'def')
+-- !outcome ACCEPTED
+
+-- !query
+drop table if exists other
+-- !outcome ACCEPTED
+
+-- !query
+create table other(a int, b int) using json
+-- !outcome ACCEPTED
+
+-- !query
+insert into other values (1, 1), (1, 2), (2, 4)
+-- !outcome ACCEPTED
+
+-- !query
+drop table if exists st
+-- !outcome ACCEPTED
+
+-- !query
+create table st(x int, col struct<i1:int, i2:int>) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+insert into st values (1, (2, 3))
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view courseSales as select * from values
+  ("dotNET", 2012, 10000),
+  ("Java", 2012, 20000),
+  ("dotNET", 2012, 5000),
+  ("dotNET", 2013, 48000),
+  ("Java", 2013, 30000)
+  as courseSales(course, year, earnings)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view courseEarnings as select * from values
+  ("dotNET", 15000, 48000, 22500),
+  ("Java", 20000, 30000, NULL)
+  as courseEarnings(course, `2012`, `2013`, `2014`)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view courseEarningsAndSales as select * from values
+  ("dotNET", 15000, NULL, 48000, 1, 22500, 1),
+  ("Java", 20000, 1, 30000, 2, NULL, NULL)
+  as courseEarningsAndSales(
+    course, earnings2012, sales2012, earnings2013, sales2013, earnings2014, sales2014)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view yearsWithComplexTypes as select * from values
+  (2012, array(1, 1), map('1', 1), struct(1, 'a')),
+  (2013, array(2, 2), map('2', 2), struct(2, 'b'))
+  as yearsWithComplexTypes(y, a, m, s)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view join_test_t1 as select * from values (1) as grouping(a)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view join_test_t2 as select * from values (1) as grouping(a)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view join_test_t3 as select * from values (1) as grouping(a)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view join_test_empty_table as select a from join_test_t2 where false
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view lateral_test_t1(c1, c2)
+  as values (0, 1), (1, 2)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view lateral_test_t2(c1, c2)
+  as values (0, 2), (0, 3)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view lateral_test_t3(c1, c2)
+  as values (0, array(0, 1)), (1, array(2)), (2, array()), (null, array(4))
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view lateral_test_t4(c1, c2)
+  as values (0, 1), (0, 2), (1, 1), (1, 3)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view natural_join_test_t1 as select * from values
+  ("one", 1), ("two", 2), ("three", 3) as natural_join_test_t1(k, v1)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view natural_join_test_t2 as select * from values
+  ("one", 1), ("two", 22), ("one", 5) as natural_join_test_t2(k, v2)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view natural_join_test_t3 as select * from values
+  ("one", 4), ("two", 5), ("one", 6) as natural_join_test_t3(k, v3)
+-- !outcome ACCEPTED
+
+-- !query
+create temporary view windowTestData as select * from values
+  (null, 1L, 1.0D, date("2017-08-01"), timestamp_seconds(1501545600), "a"),
+  (1, 1L, 1.0D, date("2017-08-01"), timestamp_seconds(1501545600), "a"),
+  (1, 2L, 2.5D, date("2017-08-02"), timestamp_seconds(1502000000), "a"),
+  (2, 2147483650L, 100.001D, date("2020-12-31"), timestamp_seconds(1609372800), "a"),
+  (1, null, 1.0D, date("2017-08-01"), timestamp_seconds(1501545600), "b"),
+  (2, 3L, 3.3D, date("2017-08-03"), timestamp_seconds(1503000000), "b"),
+  (3, 2147483650L, 100.001D, date("2020-12-31"), timestamp_seconds(1609372800), "b"),
+  (null, null, null, null, null, null),
+  (3, 1L, 1.0D, date("2017-08-01"), timestamp_seconds(1501545600), null)
+  AS testData(val, val_long, val_double, val_date, val_timestamp, cate)
+-- !outcome ACCEPTED
+
+-- !query
+from t
+-- !outcome ACCEPTED
+
+-- !query
+table t
+-- !outcome ACCEPTED
+
+-- !query
+from t
+|> select 1 as x
+-- !outcome ACCEPTED
+
+-- !query
+from t as t_alias
+|> select t_alias.x
+-- !outcome ACCEPTED
+
+-- !query
+from t as t_alias
+|> select t_alias.x as tx, t_alias.y as ty
+|> where ty = 'def'
+|> select tx
+-- !outcome ACCEPTED
+
+-- !query
+from t, other
+|> select t.x + other.a as z
+-- !outcome ACCEPTED
+
+-- !query
+from t join other on (t.x = other.a)
+|> select t.x + other.a as z
+-- !outcome ACCEPTED
+
+-- !query
+from t lateral view explode(array(100, 101)) as ly
+|> select t.x + ly as z
+-- !outcome ACCEPTED
+
+-- !query
+from st
+|> select col.i1
+-- !outcome ACCEPTED
+
+-- !query
+from st as st_alias
+|> select st_alias.col.i1
+-- !outcome ACCEPTED
+
+-- !query
+from values (0), (1) tab(col)
+|> select col as x
+-- !outcome ACCEPTED
+
+-- !query
+from t
+|> from t
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table t
+|> select 1 as x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select x, y
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select x, y
+|> select x + length(y) as z
+-- !outcome ACCEPTED
+
+-- !query
+values (0), (1) tab(col)
+|> select col * 2 as result
+-- !outcome ACCEPTED
+
+-- !query
+(select * from t union all select * from t)
+|> select x + length(y) as result
+-- !outcome ACCEPTED
+
+-- !query
+(table t
+ |> select x, y
+ |> select x)
+union all
+select x from t where x < 1
+-- !outcome ACCEPTED
+
+-- !query
+(select col from st)
+|> select col.i1
+-- !outcome ACCEPTED
+
+-- !query
+table st
+|> select st.col.i1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select (select a from other where x = a limit 1) as result
+-- !outcome ACCEPTED
+
+-- !query
+select (values (0) tab(col) |> select col) as result
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select (select any_value(a) from other where x = a limit 1) as result
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select x + length(x) as z, z + 1 as plus_one
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select first_value(x) over (partition by y) as result
+-- !outcome ACCEPTED
+
+-- !query
+select 1 x, 2 y, 3 z
+|> select 1 + sum(x) over (),
+     avg(y) over (),
+     x,
+     avg(x+1) over (partition by y order by z) AS a2
+|> select a2
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select x, count(*) over ()
+|> select x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select distinct x, y
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select *
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select * except (y)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select /*+ repartition(3) */ *
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select /*+ repartition(3) */ distinct x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select /*+ repartition(3) */ all x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select sum(x) as result
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select y, length(y) + sum(x) as result
+-- !outcome ACCEPTED
+
+-- !query
+from t
+|> select sum(x)
+-- !outcome ACCEPTED
+
+-- !query
+from t as t_alias
+|> select y, sum(x)
+-- !outcome ACCEPTED
+
+-- !query
+from t as t_alias
+|> select y, sum(x) group by y
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table t
+|> extend 1 as z
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend x as z
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend x + length(y) as z
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend x + length(y) as z, x + 1 as zz
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend x + length(y) as z
+|> extend z + 1 as zz
+-- !outcome ACCEPTED
+
+-- !query
+select col from st
+|> extend col.i1 as z
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend (select a from other where x = a limit 1) as z
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where exists (
+    table other
+    |> extend t.x
+    |> select * except (a, b))
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend 1 as x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend first_value(x) over (partition by y) as result
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend x + length(y) as z, z + 1 as plus_one
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend sum(x) as z
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend distinct x as z
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table t
+|> extend *
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> set x = 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> set y = x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend 1 as z
+|> set z = x + length(y)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend 1 as z
+|> extend 2 as zz
+|> set z = x + length(y), zz = x + 1
+-- !outcome ACCEPTED
+
+-- !query
+table other
+|> extend 3 as c
+|> set a = b, b = c
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend 1 as z
+|> extend 2 as zz
+|> set z = x + length(y), zz = z + 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend 1 as z
+|> set z = x + length(y)
+|> set z = z + 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend 1 as z
+|> set z = x + length(y), z = z + 1
+-- !outcome ACCEPTED
+
+-- !query
+select col from st
+|> extend 1 as z
+|> set z = col.i1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> set y = (select a from other where x = a limit 1)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend 1 as `x.y.z`
+|> set `x.y.z` = x + length(y)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend 1 as z
+|> set z = first_value(x) over (partition by y)
+-- !outcome ACCEPTED
+
+-- !query
+values (0), (1) lhs(a)
+|> inner join values (1), (2) rhs(a) using (a)
+|> extend lhs.a + rhs.a as z1
+|> extend lhs.a - rhs.a as z2
+|> drop z1
+|> where z2 = 0
+|> order by lhs.a, rhs.a, z2
+|> set z2 = 4
+|> limit 2
+|> select lhs.a, rhs.a, z2
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> set z = 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> set x = 1 as z
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+select col from st
+|> set col.i1 = 42
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table t
+|> drop y
+-- !outcome ACCEPTED
+
+-- !query
+select 1 as x, 2 as y, 3 as z
+|> drop z, y
+-- !outcome ACCEPTED
+
+-- !query
+select 1 as x, 2 as y, 3 as z
+|> drop z
+|> drop y
+-- !outcome ACCEPTED
+
+-- !query
+select x from t
+|> drop x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> extend 1 as `x.y.z`
+|> drop `x.y.z`
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> drop z
+-- !outcome ACCEPTED
+
+-- !query
+table st
+|> drop col.i1
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table st
+|> drop `col.i1`
+-- !outcome ACCEPTED
+
+-- !query
+select 1 as x, 2 as y, 3 as z
+|> drop z, y, z
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> as u
+|> select u.x, u.y
+-- !outcome ACCEPTED
+
+-- !query
+select 1 as x, 2 as y
+|> as u
+|> select u.x, u.y
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> as `u.v`
+|> select `u.v`.x, `u.v`.y
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> as u
+|> as v
+|> select v.x, v.y
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> as u
+|> where u.x = 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> as u, v
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table t
+|> as 1 + 2
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table t
+|> as u-v
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table t
+|> as u@v
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table t
+|> as u#######v
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table t
+|> where true
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where x + length(y) < 4
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where x + length(y) < 4
+|> where x + length(y) < 3
+-- !outcome ACCEPTED
+
+-- !query
+(select x, sum(length(y)) as sum_len from t group by x)
+|> where x = 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where t.x = 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where spark_catalog.default.t.x = 1
+-- !outcome ACCEPTED
+
+-- !query
+(select col from st)
+|> where col.i1 = 1
+-- !outcome ACCEPTED
+
+-- !query
+table st
+|> where st.col.i1 = 2
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where exists (select a from other where x = a limit 1)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where (select any_value(a) from other where x = a limit 1) = 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where sum(x) = 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where y = 'abc' or length(y) + sum(x) = 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where sum(x) over (partition by y) = 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where sum(x) over w = 1
+   window w as (partition by y)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+select * from t where sum(x) over (partition by y) = 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select x, length(y) as z
+|> where x + length(y) < 4
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select x, length(y) as z
+|> limit 1000
+|> where x + length(y) < 4
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select x, length(y) as z
+|> limit 1000 offset 1
+|> where x + length(y) < 4
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select x, length(y) as z
+|> order by x, y
+|> where x + length(y) < 4
+-- !outcome ACCEPTED
+
+-- !query
+(select x, sum(length(y)) as sum_len from t group by x)
+|> where sum(length(y)) = 3
+-- !outcome ACCEPTED
+
+-- !query
+table courseSales
+|> select `year`, course, earnings
+|> pivot (
+     sum(earnings)
+     for course in ('dotNET', 'Java')
+  )
+-- !outcome ACCEPTED
+
+-- !query
+table courseSales
+|> select `year` as y, course as c, earnings as e
+|> pivot (
+     sum(e) as s, avg(e) as a
+     for y in (2012 as firstYear, 2013 as secondYear)
+   )
+-- !outcome ACCEPTED
+
+-- !query
+select course, `year`, y, a
+from courseSales
+join yearsWithComplexTypes on `year` = y
+|> pivot (
+     max(a)
+     for (y, course) in ((2012, 'dotNET'), (2013, 'Java'))
+   )
+-- !outcome ACCEPTED
+
+-- !query
+select earnings, `year`, s
+from courseSales
+join yearsWithComplexTypes on `year` = y
+|> pivot (
+     sum(earnings)
+     for s in ((1, 'a'), (2, 'b'))
+   )
+-- !outcome ACCEPTED
+
+-- !query
+table courseEarnings
+|> unpivot (
+     earningsYear for `year` in (`2012`, `2013`, `2014`)
+   )
+-- !outcome ACCEPTED
+
+-- !query
+table courseEarnings
+|> unpivot include nulls (
+     earningsYear for `year` in (`2012`, `2013`, `2014`)
+   )
+-- !outcome ACCEPTED
+
+-- !query
+table courseEarningsAndSales
+|> unpivot include nulls (
+     (earnings, sales) for `year` in (
+       (earnings2012, sales2012) as `2012`,
+       (earnings2013, sales2013) as `2013`,
+       (earnings2014, sales2014) as `2014`)
+   )
+-- !outcome ACCEPTED
+
+-- !query
+table courseSales
+|> select course, earnings
+|> pivot (
+     sum(earnings)
+     for `year` in (2012, 2013)
+   )
+-- !outcome ACCEPTED
+
+-- !query
+table courseSales
+|> pivot (
+     sum(earnings)
+     for `year` in (course, 2013)
+   )
+-- !outcome ACCEPTED
+
+-- !query
+table courseSales
+|> select course, earnings
+|> pivot (
+     sum(earnings)
+     for `year` in (2012, 2013)
+   )
+   unpivot (
+     earningsYear for `year` in (`2012`, `2013`, `2014`)
+   )
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table courseSales
+|> select course, earnings
+|> unpivot (
+     earningsYear for `year` in (`2012`, `2013`, `2014`)
+   )
+   pivot (
+     sum(earnings)
+     for `year` in (2012, 2013)
+   )
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table courseSales
+|> select course, earnings
+|> pivot (
+     sum(earnings)
+     for `year` in (2012, 2013)
+   )
+   pivot (
+     sum(earnings)
+     for `year` in (2012, 2013)
+   )
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table courseSales
+|> select course, earnings
+|> unpivot (
+     earningsYear for `year` in (`2012`, `2013`, `2014`)
+   )
+   unpivot (
+     earningsYear for `year` in (`2012`, `2013`, `2014`)
+   )
+   pivot (
+     sum(earnings)
+     for `year` in (2012, 2013)
+   )
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table t
+|> tablesample (100 percent) repeatable (0)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> tablesample (2 rows) repeatable (0)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> tablesample (bucket 1 out of 1) repeatable (0)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> tablesample (100 percent) repeatable (0)
+|> tablesample (5 rows) repeatable (0)
+|> tablesample (bucket 1 out of 1) repeatable (0)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> tablesample ()
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table t
+|> tablesample (-100 percent) repeatable (0)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table t
+|> tablesample (-5 rows)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> tablesample (x rows)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> tablesample (bucket 2 out of 1)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table t
+|> tablesample (200b) repeatable (0)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table t
+|> tablesample (200) repeatable (0)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table join_test_t1
+|> inner join join_test_empty_table
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> cross join join_test_empty_table
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> left outer join join_test_empty_table
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> right outer join join_test_empty_table
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> full outer join join_test_empty_table using (a)
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> full outer join join_test_empty_table on (join_test_t1.a = join_test_empty_table.a)
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> left semi join join_test_empty_table
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> left anti join join_test_empty_table
+-- !outcome ACCEPTED
+
+-- !query
+select * from join_test_t1 where true
+|> inner join join_test_empty_table
+-- !outcome ACCEPTED
+
+-- !query
+select 1 as x, 2 as y
+|> inner join (select 1 as x, 4 as y) using (x)
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> inner join (join_test_t2 jt2 inner join join_test_t3 jt3 using (a)) using (a)
+|> select a, join_test_t1.a, jt2.a, jt3.a
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> inner join join_test_t2 tablesample (100 percent) repeatable (0) jt2 using (a)
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> inner join (select 1 as a) tablesample (100 percent) repeatable (0) jt2 using (a)
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> join join_test_t1 using (a)
+-- !outcome ACCEPTED
+
+-- !query
+table lateral_test_t1
+|> join lateral (select c1)
+-- !outcome ACCEPTED
+
+-- !query
+table lateral_test_t1
+|> join lateral (select c1 from lateral_test_t2)
+-- !outcome ACCEPTED
+
+-- !query
+table lateral_test_t1
+|> join lateral (select lateral_test_t1.c1 from lateral_test_t2)
+-- !outcome ACCEPTED
+
+-- !query
+table lateral_test_t1
+|> join lateral (select lateral_test_t1.c1 + t2.c1 from lateral_test_t2 t2)
+-- !outcome ACCEPTED
+
+-- !query
+table lateral_test_t1
+|> join lateral (select *)
+-- !outcome ACCEPTED
+
+-- !query
+table lateral_test_t1
+|> join lateral (select * from lateral_test_t2)
+-- !outcome ACCEPTED
+
+-- !query
+table lateral_test_t1
+|> join lateral (select lateral_test_t1.* from lateral_test_t2)
+-- !outcome ACCEPTED
+
+-- !query
+table lateral_test_t1
+|> join lateral (select lateral_test_t1.*, t2.* from lateral_test_t2 t2)
+-- !outcome ACCEPTED
+
+-- !query
+table lateral_test_t1
+|> join lateral_test_t2
+|> join lateral (select lateral_test_t1.c2 + lateral_test_t2.c2)
+-- !outcome ACCEPTED
+
+-- !query
+table natural_join_test_t1
+|> natural join natural_join_test_t2
+|> where k = "one"
+-- !outcome ACCEPTED
+
+-- !query
+table natural_join_test_t1
+|> natural join natural_join_test_t2 nt2
+|> select natural_join_test_t1.*
+-- !outcome ACCEPTED
+
+-- !query
+table natural_join_test_t1
+|> natural join natural_join_test_t2 nt2
+|> natural join natural_join_test_t3 nt3
+|> select natural_join_test_t1.*, nt2.*, nt3.*
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1
+|> inner join join_test_empty_table
+   inner join join_test_empty_table
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table join_test_t1
+|> select 1 + 2 as result
+|> full outer join join_test_empty_table on (join_test_t1.a = join_test_empty_table.a)
+-- !outcome ACCEPTED
+
+-- !query
+table join_test_t1 jt
+|> cross join (select * from jt)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table t
+|> union all table t
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> union table t
+-- !outcome ACCEPTED
+
+-- !query
+(select * from t)
+|> union all table t
+-- !outcome ACCEPTED
+
+-- !query
+(select * from t)
+|> union table t
+-- !outcome ACCEPTED
+
+-- !query
+values (0, 'abc') tab(x, y)
+|> union all table t
+-- !outcome ACCEPTED
+
+-- !query
+values (2, 'xyz') tab(x, y)
+|> union table t
+|> where x = 0
+-- !outcome ACCEPTED
+
+-- !query
+values (2, 'xyz') tab(x, y)
+|> union table t
+|> drop x
+-- !outcome ACCEPTED
+
+-- !query
+(select * from t)
+|> union all (select * from t)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> except all table t
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> except table t
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> intersect all table t
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> intersect table t
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> minus all table t
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> minus table t
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select x
+|> union all table t
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> union all table st
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> order by x
+-- !outcome ACCEPTED
+
+-- !query
+(select * from t)
+|> order by x
+-- !outcome ACCEPTED
+
+-- !query
+values (0, 'abc') tab(x, y)
+|> order by x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> order by x
+|> limit 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where x = 1
+|> select y
+|> limit 2 offset 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> where x = 1
+|> select y
+|> offset 1
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> limit all offset 0
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> distribute by x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> cluster by x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> sort by x distribute by x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> order by x desc
+order by y
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> order by x desc order by x + y
+order by y
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table t
+|> select 1 + 2 as result
+|> order by x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> select 1 + 2 as result
+|> distribute by x
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> order by x limit 1
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table t
+|> order by x sort by x
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table other
+|> aggregate sum(b) as result group by a
+-- !outcome ACCEPTED
+
+-- !query
+table other
+|> aggregate sum(b) as result group by a
+|> select result
+-- !outcome ACCEPTED
+
+-- !query
+table other
+|> aggregate sum(b) group by a + 1 as gkey
+|> select gkey
+-- !outcome ACCEPTED
+
+-- !query
+select 1 as x, 2 as y
+|> aggregate group by x, y
+-- !outcome ACCEPTED
+
+-- !query
+select 3 as x, 4 as y
+|> aggregate group by 1, 2
+-- !outcome ACCEPTED
+
+-- !query
+values (3, 4) as tab(x, y)
+|> aggregate sum(y) group by 1
+-- !outcome ACCEPTED
+
+-- !query
+values (3, 4), (5, 4) as tab(x, y)
+|> aggregate sum(y) group by 1
+-- !outcome ACCEPTED
+
+-- !query
+select 3 as x, 4 as y
+|> aggregate sum(y) group by 1, 1
+-- !outcome ACCEPTED
+
+-- !query
+select 1 as `1`, 2 as `2`
+|> aggregate sum(`2`) group by `1`
+-- !outcome ACCEPTED
+
+-- !query
+select 3 as x, 4 as y
+|> aggregate sum(y) group by 2
+-- !outcome ACCEPTED
+
+-- !query
+select 3 as x, 4 as y, 5 as z
+|> aggregate sum(y) group by 2
+-- !outcome ACCEPTED
+
+-- !query
+select 3 as x, 4 as y, 5 as z
+|> aggregate sum(y) group by 3
+-- !outcome ACCEPTED
+
+-- !query
+select 3 as x, 4 as y, 5 as z
+|> aggregate sum(y) group by 2, 3
+-- !outcome ACCEPTED
+
+-- !query
+select 3 as x, 4 as y, 5 as z
+|> aggregate sum(y) group by 1, 2, 3
+-- !outcome ACCEPTED
+
+-- !query
+select 3 as x, 4 as y, 5 as z
+|> aggregate sum(y) group by x, 2, 3
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> aggregate sum(x)
+-- !outcome ACCEPTED
+
+-- !query
+table t
+|> aggregate sum(x) + 1 as result_plus_one
+-- !outcome ACCEPTED
+
+-- !query
+table other
+|> aggregate group by a
+|> where a = 1
+-- !outcome ACCEPTED
+
+-- !query
+select 1 as x, 2 as y, 3 as z
+|> aggregate group by x, y, x + y as z
+-- !outcome ACCEPTED
+
+-- !query
+select 1 as x, 2 as y, 3 as z
+|> aggregate group by x as z, x + y as z
+-- !outcome ACCEPTED
+
+-- !query
+select 1 as x, 2 as y, named_struct('z', 3) as st
+|> aggregate group by x, y, x, x, st.z, (st).z, 1 + x, 2 + x
+-- !outcome ACCEPTED
+
+-- !query
+select 1 x, 2 y, 3 z
+|> aggregate sum(z) z group by x, y
+|> aggregate avg(z) z group by x
+|> aggregate count(distinct z) c
+-- !outcome ACCEPTED
+
+-- !query
+select 1 x, 3 z
+|> aggregate count(*) group by x, z, x
+|> select x
+-- !outcome ACCEPTED
+
+-- !query
+table other
+|> aggregate a + count(b) group by a
+-- !outcome ACCEPTED
+
+-- !query
+table other
+|> aggregate a group by a
+-- !outcome ACCEPTED
+
+-- !query
+select 3 as x, 4 as y
+|> aggregate group by all
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table courseSales
+|> aggregate sum(earnings) group by rollup(course, `year`)
+|> where course = 'dotNET' and `year` = '2013'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table courseSales
+|> aggregate sum(earnings) group by cube(course, `year`)
+|> where course = 'dotNET' and `year` = '2013'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table courseSales
+|> aggregate sum(earnings) group by course, `year` grouping sets(course, `year`)
+|> where course = 'dotNET' and `year` = '2013'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table courseSales
+|> aggregate sum(earnings), grouping(course) + 1
+   group by course
+|> where course = 'dotNET' and `year` = '2013'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table courseSales
+|> aggregate sum(earnings), grouping_id(course)
+   group by course
+|> where course = 'dotNET' and `year` = '2013'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+select 1 as x, 2 as y
+|> aggregate group by ()
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table other
+|> aggregate a
+-- !outcome ACCEPTED
+
+-- !query
+table other
+|> select sum(a) as result
+-- !outcome ACCEPTED
+
+-- !query
+table other
+|> aggregate
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+table other
+|> aggregate group by
+-- !outcome ACCEPTED
+
+-- !query
+table other
+|> group by a
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+table other
+|> aggregate sum(a) over () group by b
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+select 1 x, 2 y, 3 z
+|> aggregate count(*) AS c, sum(x) AS x group by x
+|> where c = 1
+|> where x = 1
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, sum(val) over w
+   window w as (partition by cate order by val)
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, sum(val) over w
+   window w as (order by val_timestamp range between unbounded preceding and current row)
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, val
+    window w as (partition by cate order by val)
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, val, sum(val) over w as sum_val
+   window w as (partition by cate)
+|> select cate, val, sum_val, first_value(cate) over w
+   window w as (order by val)
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, val, sum(val) over w1, first_value(cate) over w2
+   window w1 as (partition by cate), w2 as (order by val)
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, val, sum(val) over w, first_value(val) over w
+   window w1 as (partition by cate order by val)
+-- !outcome ACCEPTED
+
+-- !query
+(select col from st)
+|> select col.i1, sum(col.i2) over w
+   window w as (partition by col.i1 order by col.i2)
+-- !outcome ACCEPTED
+
+-- !query
+table st
+|> select st.col.i1, sum(st.col.i2) over w
+   window w as (partition by st.col.i1 order by st.col.i2)
+-- !outcome ACCEPTED
+
+-- !query
+table st
+|> select spark_catalog.default.st.col.i1, sum(spark_catalog.default.st.col.i2) over w
+   window w as (partition by spark_catalog.default.st.col.i1 order by spark_catalog.default.st.col.i2)
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, sum(val) over val
+   window val as (partition by cate order by val)
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, sum(val) over w
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, val, sum(val) over w1, first_value(cate) over w2
+   window w1 as (partition by cate)
+   window w2 as (order by val)
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, val, sum(val) over w as sum_val
+   window w as (partition by cate order by val)
+|> select cate, val, sum_val, first_value(cate) over w
+-- !outcome ACCEPTED
+
+-- !query
+table windowTestData
+|> select cate, val, first_value(cate) over w as first_val
+|> select cate, val, sum(val) over w as sum_val
+   window w as (order by val)
+-- !outcome ACCEPTED
+
+-- !query
+with customer_total_return as
+(select
+    sr_customer_sk as ctr_customer_sk,
+    sr_store_sk as ctr_store_sk,
+    sum(sr_return_amt) as ctr_total_return
+  from store_returns, date_dim
+  where sr_returned_date_sk = d_date_sk and d_year = 2000
+  group by sr_customer_sk, sr_store_sk)
+select c_customer_id
+from customer_total_return ctr1, store, customer
+where ctr1.ctr_total_return >
+  (select avg(ctr_total_return) * 1.2
+  from customer_total_return ctr2
+  where ctr1.ctr_store_sk = ctr2.ctr_store_sk)
+  and s_store_sk = ctr1.ctr_store_sk
+  and s_state = 'tn'
+  and ctr1.ctr_customer_sk = c_customer_sk
+order by c_customer_id
+limit 100
+-- !outcome ACCEPTED
+
+-- !query
+with customer_total_return as
+  (from store_returns
+  |> join date_dim
+  |> where sr_returned_date_sk = d_date_sk and d_year = 2000
+  |> aggregate sum(sr_return_amt) as ctr_total_return
+       group by sr_customer_sk as ctr_customer_sk, sr_store_sk as ctr_store_sk)
+from customer_total_return ctr1
+|> join store
+|> join customer
+|> where ctr1.ctr_total_return >
+     (table customer_total_return
+      |> as ctr2
+      |> where ctr1.ctr_store_sk = ctr2.ctr_store_sk
+      |> aggregate avg(ctr_total_return) * 1.2)
+     and s_store_sk = ctr1.ctr_store_sk
+     and s_state = 'tn'
+     and ctr1.ctr_customer_sk = c_customer_sk
+|> order by c_customer_id
+|> limit 100
+|> select c_customer_id
+-- !outcome ACCEPTED
+
+-- !query
+with wscs as
+( select
+    sold_date_sk,
+    sales_price
+  from (select
+    ws_sold_date_sk sold_date_sk,
+    ws_ext_sales_price sales_price
+  from web_sales) x
+  union all
+  (select
+    cs_sold_date_sk sold_date_sk,
+    cs_ext_sales_price sales_price
+  from catalog_sales)),
+    wswscs as
+  ( select
+    d_week_seq,
+    sum(case when (d_day_name = 'sunday')
+      then sales_price
+        else null end)
+    sun_sales,
+    sum(case when (d_day_name = 'monday')
+      then sales_price
+        else null end)
+    mon_sales,
+    sum(case when (d_day_name = 'tuesday')
+      then sales_price
+        else null end)
+    tue_sales,
+    sum(case when (d_day_name = 'wednesday')
+      then sales_price
+        else null end)
+    wed_sales,
+    sum(case when (d_day_name = 'thursday')
+      then sales_price
+        else null end)
+    thu_sales,
+    sum(case when (d_day_name = 'friday')
+      then sales_price
+        else null end)
+    fri_sales,
+    sum(case when (d_day_name = 'saturday')
+      then sales_price
+        else null end)
+    sat_sales
+  from wscs, date_dim
+  where d_date_sk = sold_date_sk
+  group by d_week_seq)
+select
+  d_week_seq1,
+  round(sun_sales1 / sun_sales2, 2),
+  round(mon_sales1 / mon_sales2, 2),
+  round(tue_sales1 / tue_sales2, 2),
+  round(wed_sales1 / wed_sales2, 2),
+  round(thu_sales1 / thu_sales2, 2),
+  round(fri_sales1 / fri_sales2, 2),
+  round(sat_sales1 / sat_sales2, 2)
+from
+  (select
+    wswscs.d_week_seq d_week_seq1,
+    sun_sales sun_sales1,
+    mon_sales mon_sales1,
+    tue_sales tue_sales1,
+    wed_sales wed_sales1,
+    thu_sales thu_sales1,
+    fri_sales fri_sales1,
+    sat_sales sat_sales1
+  from wswscs, date_dim
+  where date_dim.d_week_seq = wswscs.d_week_seq and d_year = 2001) y,
+  (select
+    wswscs.d_week_seq d_week_seq2,
+    sun_sales sun_sales2,
+    mon_sales mon_sales2,
+    tue_sales tue_sales2,
+    wed_sales wed_sales2,
+    thu_sales thu_sales2,
+    fri_sales fri_sales2,
+    sat_sales sat_sales2
+  from wswscs, date_dim
+  where date_dim.d_week_seq = wswscs.d_week_seq and d_year = 2001 + 1) z
+where d_week_seq1 = d_week_seq2 - 53
+order by d_week_seq1
+-- !outcome ACCEPTED
+
+-- !query
+with wscs as
+  (table web_sales
+  |> select
+       ws_sold_date_sk sold_date_sk,
+       ws_ext_sales_price sales_price
+  |> as x
+  |> union all (
+       table catalog_sales
+       |> select
+            cs_sold_date_sk sold_date_sk,
+            cs_ext_sales_price sales_price)
+  |> select
+       sold_date_sk,
+       sales_price),
+wswscs as
+  (table wscs
+  |> join date_dim
+  |> where d_date_sk = sold_date_sk
+  |> aggregate
+      sum(case when (d_day_name = 'sunday')
+        then sales_price
+          else null end)
+      sun_sales,
+      sum(case when (d_day_name = 'monday')
+        then sales_price
+          else null end)
+      mon_sales,
+      sum(case when (d_day_name = 'tuesday')
+        then sales_price
+          else null end)
+      tue_sales,
+      sum(case when (d_day_name = 'wednesday')
+        then sales_price
+          else null end)
+      wed_sales,
+      sum(case when (d_day_name = 'thursday')
+        then sales_price
+          else null end)
+      thu_sales,
+      sum(case when (d_day_name = 'friday')
+        then sales_price
+          else null end)
+      fri_sales,
+      sum(case when (d_day_name = 'saturday')
+        then sales_price
+          else null end)
+      sat_sales
+      group by d_week_seq)
+table wswscs
+|> join date_dim
+|> where date_dim.d_week_seq = wswscs.d_week_seq AND d_year = 2001
+|> select
+     wswscs.d_week_seq d_week_seq1,
+     sun_sales sun_sales1,
+     mon_sales mon_sales1,
+     tue_sales tue_sales1,
+     wed_sales wed_sales1,
+     thu_sales thu_sales1,
+     fri_sales fri_sales1,
+     sat_sales sat_sales1
+|> as y
+|> join (
+     table wswscs
+     |> join date_dim
+     |> where date_dim.d_week_seq = wswscs.d_week_seq AND d_year = 2001 + 1
+     |> select
+          wswscs.d_week_seq d_week_seq2,
+          sun_sales sun_sales2,
+          mon_sales mon_sales2,
+          tue_sales tue_sales2,
+          wed_sales wed_sales2,
+          thu_sales thu_sales2,
+          fri_sales fri_sales2,
+          sat_sales sat_sales2
+     |> as z)
+|> where d_week_seq1 = d_week_seq2 - 53
+|> order by d_week_seq1
+|> select
+     d_week_seq1,
+     round(sun_sales1 / sun_sales2, 2),
+     round(mon_sales1 / mon_sales2, 2),
+     round(tue_sales1 / tue_sales2, 2),
+     round(wed_sales1 / wed_sales2, 2),
+     round(thu_sales1 / thu_sales2, 2),
+     round(fri_sales1 / fri_sales2, 2),
+     round(sat_sales1 / sat_sales2, 2)
+-- !outcome ACCEPTED
+
+-- !query
+select
+  dt.d_year,
+  item.i_brand_id brand_id,
+  item.i_brand brand,
+  sum(ss_ext_sales_price) sum_agg
+from date_dim dt, store_sales, item
+where dt.d_date_sk = store_sales.ss_sold_date_sk
+  and store_sales.ss_item_sk = item.i_item_sk
+  and item.i_manufact_id = 128
+  and dt.d_moy = 11
+group by dt.d_year, item.i_brand, item.i_brand_id
+order by dt.d_year, sum_agg desc, brand_id
+limit 100
+-- !outcome ACCEPTED
+
+-- !query
+table date_dim
+|> as dt
+|> join store_sales
+|> join item
+|> where dt.d_date_sk = store_sales.ss_sold_date_sk
+     and store_sales.ss_item_sk = item.i_item_sk
+     and item.i_manufact_id = 128
+     and dt.d_moy = 11
+|> aggregate sum(ss_ext_sales_price) sum_agg
+     group by dt.d_year d_year, item.i_brand_id brand_id, item.i_brand brand
+|> order by d_year, sum_agg desc, brand_id
+|> limit 100
+-- !outcome ACCEPTED
+
+-- !query
+select
+  i_item_desc,
+  i_category,
+  i_class,
+  i_current_price,
+  sum(ws_ext_sales_price) as itemrevenue,
+  sum(ws_ext_sales_price) * 100 / sum(sum(ws_ext_sales_price))
+  over
+  (partition by i_class) as revenueratio
+from
+  web_sales, item, date_dim
+where
+  ws_item_sk = i_item_sk
+    and i_category in ('sports', 'books', 'home')
+    and ws_sold_date_sk = d_date_sk
+    and d_date between cast('1999-02-22' as date)
+  and (cast('1999-02-22' as date) + interval 30 days)
+group by
+  i_item_id, i_item_desc, i_category, i_class, i_current_price
+order by
+  i_category, i_class, i_item_id, i_item_desc, revenueratio
+limit 100
+-- !outcome ACCEPTED
+
+-- !query
+table web_sales
+|> join item
+|> join date_dim
+|> where ws_item_sk = i_item_sk
+     and i_category in ('sports', 'books', 'home')
+     and ws_sold_date_sk = d_date_sk
+     and d_date between cast('1999-02-22' as date)
+     and (cast('1999-02-22' as date) + interval 30 days)
+|> aggregate sum(ws_ext_sales_price) AS itemrevenue
+     group by i_item_id, i_item_desc, i_category, i_class, i_current_price
+|> extend
+     itemrevenue * 100 / sum(itemrevenue)
+       over (partition by i_class) as revenueratio
+|> order by i_category, i_class, i_item_id, i_item_desc, revenueratio
+|> select i_item_desc, i_category, i_class, i_current_price, itemrevenue, revenueratio
+|> limit 100
+-- !outcome ACCEPTED
+
+-- !query
+select
+  asceding.rnk,
+  i1.i_product_name best_performing,
+  i2.i_product_name worst_performing
+from (select *
+from (select
+  item_sk,
+  rank()
+  over (
+    order by rank_col asc) rnk
+from (select
+  ss_item_sk item_sk,
+  avg(ss_net_profit) rank_col
+from store_sales ss1
+where ss_store_sk = 4
+group by ss_item_sk
+having avg(ss_net_profit) > 0.9 * (select avg(ss_net_profit) rank_col
+from store_sales
+where ss_store_sk = 4
+  and ss_addr_sk is null
+group by ss_store_sk)) v1) v11
+where rnk < 11) asceding,
+  (select *
+  from (select
+    item_sk,
+    rank()
+    over (
+      order by rank_col desc) rnk
+  from (select
+    ss_item_sk item_sk,
+    avg(ss_net_profit) rank_col
+  from store_sales ss1
+  where ss_store_sk = 4
+  group by ss_item_sk
+  having avg(ss_net_profit) > 0.9 * (select avg(ss_net_profit) rank_col
+  from store_sales
+  where ss_store_sk = 4
+    and ss_addr_sk is null
+  group by ss_store_sk)) v2) v21
+  where rnk < 11) descending,
+  item i1, item i2
+where asceding.rnk = descending.rnk
+  and i1.i_item_sk = asceding.item_sk
+  and i2.i_item_sk = descending.item_sk
+order by asceding.rnk
+limit 100
+-- !outcome ACCEPTED
+
+-- !query
+from store_sales ss1
+|> where ss_store_sk = 4
+|> aggregate avg(ss_net_profit) rank_col
+     group by ss_item_sk as item_sk
+|> where rank_col > 0.9 * (
+     from store_sales
+     |> where ss_store_sk = 4
+          and ss_addr_sk is null
+     |> aggregate avg(ss_net_profit) rank_col
+          group by ss_store_sk
+     |> select rank_col)
+|> as v1
+|> select
+     item_sk,
+     rank() over (
+       order by rank_col asc) rnk
+|> as v11
+|> where rnk < 11
+|> as asceding
+|> join (
+     from store_sales ss1
+     |> where ss_store_sk = 4
+     |> aggregate avg(ss_net_profit) rank_col
+          group by ss_item_sk as item_sk
+     |> where rank_col > 0.9 * (
+          table store_sales
+          |> where ss_store_sk = 4
+               and ss_addr_sk is null
+          |> aggregate avg(ss_net_profit) rank_col
+               group by ss_store_sk
+          |> select rank_col)
+     |> as v2
+     |> select
+          item_sk,
+          rank() over (
+            order by rank_col asc) rnk
+     |> as v21
+     |> where rnk < 11) descending
+|> join item i1
+|> join item i2
+|> where asceding.rnk = descending.rnk
+     and i1.i_item_sk = asceding.item_sk
+     and i2.i_item_sk = descending.item_sk
+|> order by asceding.rnk
+|> select
+     asceding.rnk,
+     i1.i_product_name best_performing,
+     i2.i_product_name worst_performing
+-- !outcome ACCEPTED
+
+-- !query
+with web_v1 as (
+  select
+    ws_item_sk item_sk,
+    d_date,
+    sum(sum(ws_sales_price))
+    over (partition by ws_item_sk
+      order by d_date
+      rows between unbounded preceding and current row) cume_sales
+  from web_sales, date_dim
+  where ws_sold_date_sk = d_date_sk
+    and d_month_seq between 1200 and 1200 + 11
+    and ws_item_sk is not null
+  group by ws_item_sk, d_date),
+    store_v1 as (
+    select
+      ss_item_sk item_sk,
+      d_date,
+      sum(sum(ss_sales_price))
+      over (partition by ss_item_sk
+        order by d_date
+        rows between unbounded preceding and current row) cume_sales
+    from store_sales, date_dim
+    where ss_sold_date_sk = d_date_sk
+      and d_month_seq between 1200 and 1200 + 11
+      and ss_item_sk is not null
+    group by ss_item_sk, d_date)
+select *
+from (select
+  item_sk,
+  d_date,
+  web_sales,
+  store_sales,
+  max(web_sales)
+  over (partition by item_sk
+    order by d_date
+    rows between unbounded preceding and current row) web_cumulative,
+  max(store_sales)
+  over (partition by item_sk
+    order by d_date
+    rows between unbounded preceding and current row) store_cumulative
+from (select
+  case when web.item_sk is not null
+    then web.item_sk
+  else store.item_sk end item_sk,
+  case when web.d_date is not null
+    then web.d_date
+  else store.d_date end d_date,
+  web.cume_sales web_sales,
+  store.cume_sales store_sales
+from web_v1 web full outer join store_v1 store on (web.item_sk = store.item_sk
+  and web.d_date = store.d_date)
+     ) x) y
+where web_cumulative > store_cumulative
+order by item_sk, d_date
+limit 100
+-- !outcome ACCEPTED
+
+-- !query
+with web_v1 as (
+  table web_sales
+  |> join date_dim
+  |> where ws_sold_date_sk = d_date_sk
+       and d_month_seq between 1200 and 1200 + 11
+       and ws_item_sk is not null
+  |> aggregate sum(ws_sales_price) as sum_ws_sales_price
+       group by ws_item_sk as item_sk, d_date
+  |> extend sum(sum_ws_sales_price)
+       over (partition by item_sk
+         order by d_date
+         rows between unbounded preceding and current row)
+       as cume_sales),
+store_v1 as (
+  table store_sales
+  |> join date_dim
+  |> where ss_sold_date_sk = d_date_sk
+       and d_month_seq between 1200 and 1200 + 11
+       and ss_item_sk is not null
+  |> aggregate sum(ss_sales_price) as sum_ss_sales_price
+       group by ss_item_sk as item_sk, d_date
+  |> extend sum(sum_ss_sales_price)
+       over (partition by item_sk
+           order by d_date
+           rows between unbounded preceding and current row)
+       as cume_sales)
+table web_v1
+|> as web
+|> full outer join store_v1 store
+     on (web.item_sk = store.item_sk and web.d_date = store.d_date)
+|> select
+     case when web.item_sk is not null
+       then web.item_sk
+       else store.item_sk end item_sk,
+     case when web.d_date is not null
+       then web.d_date
+       else store.d_date end d_date,
+     web.cume_sales web_sales,
+     store.cume_sales store_sales
+|> as x
+|> select
+     item_sk,
+     d_date,
+     web_sales,
+     store_sales,
+     max(web_sales)
+       over (partition by item_sk
+         order by d_date
+         rows between unbounded preceding and current row) web_cumulative,
+     max(store_sales)
+       over (partition by item_sk
+         order by d_date
+         rows between unbounded preceding and current row) store_cumulative
+|> as y
+|> where web_cumulative > store_cumulative
+|> order by item_sk, d_date
+|> limit 100
+-- !outcome ACCEPTED
+
+-- !query
+drop table t
+-- !outcome ACCEPTED
+
+-- !query
+drop table other
+-- !outcome ACCEPTED
+
+-- !query
+drop table st
+-- !outcome ACCEPTED

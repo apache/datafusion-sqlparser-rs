@@ -1,0 +1,35 @@
+-- !query
+create table inserttest (col1 int, col2 int /* NOT NULL */, col3 string /* default 'testing' */) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+insert into inserttest  values (NULL, 3, 'testing')
+-- !outcome ACCEPTED
+
+-- !query
+insert into inserttest values (NULL, 5, 'testing')
+-- !outcome ACCEPTED
+
+-- !query
+insert into inserttest values (NULL, 5, 'test')
+-- !outcome ACCEPTED
+
+-- !query
+insert into inserttest values (NULL, 7, 'testing')
+-- !outcome ACCEPTED
+
+-- !query
+select * from inserttest
+-- !outcome ACCEPTED
+
+-- !query
+insert into inserttest values(30, 50, repeat('x', 10000))
+-- !outcome ACCEPTED
+
+-- !query
+select col1, col2, char_length(col3) from inserttest
+-- !outcome ACCEPTED
+
+-- !query
+drop table inserttest
+-- !outcome ACCEPTED

@@ -1,0 +1,23 @@
+-- !query
+select max(min(unique1)) from tenk1
+-- !outcome ACCEPTED
+
+-- !query
+select min(unique1) filter (where unique1 > 100) from tenk1
+-- !outcome ACCEPTED
+
+-- !query
+select sum(1/ten) filter (where ten > 0) from tenk1
+-- !outcome ACCEPTED
+
+-- !query
+select ten, sum(distinct four) filter (where four > 10) from onek a
+group by ten
+having exists (select 1 from onek b where sum(distinct a.four) = b.four)
+-- !outcome ACCEPTED
+
+-- !query
+select (select count(*)
+        from (values (1)) t0(inner_c))
+from (values (2),(3)) t1(outer_c)
+-- !outcome ACCEPTED

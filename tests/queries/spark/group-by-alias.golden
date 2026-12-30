@@ -1,0 +1,158 @@
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW testData AS SELECT * FROM VALUES
+(1, 1), (1, 2), (2, 1), (2, 2), (3, 1), (3, 2), (null, 1), (3, null), (null, null)
+AS testData(a, b)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a from testData GROUP BY A
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a AS k, COUNT(b) FROM testData GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a AS k, COUNT(b) FROM testData GROUP BY k HAVING k > 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col1 AS k, SUM(col2) FROM testData AS t(col1, col2) GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a as alias FROM testData GROUP BY ALIAS
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a AS k FROM testData GROUP BY 'k'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS k FROM testData GROUP BY 'k'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT concat_ws(' ', a, b) FROM testData GROUP BY `concat_ws( , a, b)`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS a FROM testData GROUP BY a
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS a FROM testData GROUP BY `a`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 GROUP BY `1`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT (SELECT a FROM testData) + (SELECT b FROM testData) group by `(scalarsubquery() + scalarsubquery())`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a, count(*) FROM testData GROUP BY (SELECT b FROM testData)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a, count(*) FROM testData GROUP BY a, (SELECT b FROM testData)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a, count(*) FROM testData GROUP BY a, (SELECT b FROM testData LIMIT 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a, count(*) FROM testData GROUP BY a, b IN (SELECT a FROM testData)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a, count(*) FROM testData GROUP BY a, a IN (SELECT b FROM testData)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a, count(*) FROM testData GROUP BY a, EXISTS(SELECT b FROM testData)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a AS k, COUNT(non_existing) FROM testData GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT COUNT(b) AS k FROM testData GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT MAX(col1), 3 as abc FROM VALUES(1),(2),(3),(4) GROUP BY col1 % abc
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS a FROM testData GROUP BY `a`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT (
+  WITH cte AS (SELECT 1)
+  SELECT * FROM cte
+) AS subq1
+FROM
+  VALUES (1)
+GROUP BY
+  subq1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT (
+  SELECT a FROM testData LIMIT 1
+) AS subq1
+FROM
+  VALUES (1)
+GROUP BY
+  subq1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 111 AS abc GROUP BY 'a', abc
+-- !outcome ACCEPTED
+
+-- !query
+SELECT *, 111 AS abc FROM VALUES ('a', 'b', 'c') GROUP BY col1, col2, col3, abc
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col1 as a, col2 AS a FROM values('a','b') GROUP BY col2, a
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS a, 2 AS a FROM VALUES (1) t (a) GROUP BY a HAVING a > 1 ORDER BY a
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS a, 2 AS a FROM VALUES (1) t (col1) GROUP BY a HAVING a > 1 ORDER BY a
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.groupByAliases=false
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a AS k, COUNT(b) FROM testData GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 GROUP BY `1`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS col FROM testData GROUP BY `col`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS a FROM testData GROUP BY `a`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col1 AS a FROM VALUES (NAMED_STRUCT('f1', 1)) GROUP BY a.f1
+-- !outcome ACCEPTED

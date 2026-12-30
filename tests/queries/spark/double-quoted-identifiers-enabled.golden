@@ -1,0 +1,120 @@
+-- !query
+SELECT 1 FROM "not_exist"
+-- !outcome ACCEPTED
+
+-- !query
+USE SCHEMA "not_exist"
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE "not_exist" ADD COLUMN not_exist int
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE not_exist ADD COLUMN "not_exist" int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS "not_exist" FROM not_exist
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 FROM not_exist AS X("hello")
+-- !outcome ACCEPTED
+
+-- !query
+SELECT "not_exist"()
+-- !outcome ACCEPTED
+
+-- !query
+SELECT "not_exist".not_exist()
+-- !outcome ACCEPTED
+
+-- !query
+select 1 from "not_""exists"
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 FROM `hello`
+-- !outcome ACCEPTED
+
+-- !query
+USE SCHEMA `not_exist`
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE `not_exist` ADD COLUMN not_exist int
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE not_exist ADD COLUMN `not_exist` int
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS `not_exist` FROM `not_exist`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 FROM not_exist AS X(`hello`)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT `not_exist`()
+-- !outcome ACCEPTED
+
+-- !query
+SELECT `not_exist`.not_exist()
+-- !outcome ACCEPTED
+
+-- !query
+SELECT "hello"
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW v(c1 COMMENT "hello") AS SELECT 1
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP VIEW v
+-- !outcome ACCEPTED
+
+-- !query
+SELECT INTERVAL "1" YEAR
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW v(c1 COMMENT 'hello') AS SELECT 1
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW v
+-- !outcome ACCEPTED
+
+-- !query
+SELECT INTERVAL '1' YEAR
+-- !outcome ACCEPTED
+
+-- !query
+CREATE SCHEMA "myschema"
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW "myview"("c1") AS
+  WITH "v"("a") AS (SELECT 1) SELECT "a" FROM "v"
+-- !outcome ACCEPTED
+
+-- !query
+SELECT "a1" AS "a2" FROM "myview" AS "atab"("a1")
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE "myview"
+-- !outcome ACCEPTED
+
+-- !query
+DROP SCHEMA "myschema"
+-- !outcome ACCEPTED

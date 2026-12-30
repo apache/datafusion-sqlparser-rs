@@ -1,0 +1,39 @@
+-- !query
+select element_at(map(1, 'a', 2, 'b'), 5)
+-- !outcome ACCEPTED
+
+-- !query
+select map(1, 'a', 2, 'b')[5]
+-- !outcome ACCEPTED
+
+-- !query
+select map_contains_key(map(1, 'a', 2, 'b'), 5)
+-- !outcome ACCEPTED
+
+-- !query
+select map_contains_key(map(1, 'a', 2, 'b'), 1)
+-- !outcome ACCEPTED
+
+-- !query
+select map_contains_key(map(1, 'a', 2, 'b'), 5.0)
+-- !outcome ACCEPTED
+
+-- !query
+select map_contains_key(map(1, 'a', 2, 'b'), 1.0)
+-- !outcome ACCEPTED
+
+-- !query
+select map_contains_key(map(1.0, 'a', 2, 'b'), 5)
+-- !outcome ACCEPTED
+
+-- !query
+select map_contains_key(map(1.0, 'a', 2, 'b'), 1)
+-- !outcome ACCEPTED
+
+-- !query
+select map_contains_key(map('1', 'a', '2', 'b'), 1)
+-- !outcome ACCEPTED
+
+-- !query
+select map_contains_key(map(1, 'a', 2, 'b'), '1')
+-- !outcome ACCEPTED

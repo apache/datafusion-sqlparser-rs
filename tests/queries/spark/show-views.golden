@@ -1,0 +1,79 @@
+-- !query
+CREATE DATABASE showdb
+-- !outcome ACCEPTED
+
+-- !query
+USE showdb
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tbl(a STRING, b INT, c STRING, d STRING) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW view_1 AS SELECT * FROM tbl
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW view_2 AS SELECT * FROM tbl WHERE c='a'
+-- !outcome ACCEPTED
+
+-- !query
+CREATE GLOBAL TEMP VIEW view_3 AS SELECT 1 as col1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW view_4(e INT) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+SHOW VIEWS
+-- !outcome ACCEPTED
+
+-- !query
+SHOW VIEWS FROM showdb
+-- !outcome ACCEPTED
+
+-- !query
+SHOW VIEWS IN showdb
+-- !outcome ACCEPTED
+
+-- !query
+SHOW VIEWS IN global_temp
+-- !outcome ACCEPTED
+
+-- !query
+SHOW VIEWS 'view_*'
+-- !outcome ACCEPTED
+
+-- !query
+SHOW VIEWS LIKE 'view_1*|view_2*'
+-- !outcome ACCEPTED
+
+-- !query
+SHOW VIEWS IN showdb 'view_*'
+-- !outcome ACCEPTED
+
+-- !query
+SHOW VIEWS IN showdb LIKE 'view_*'
+-- !outcome ACCEPTED
+
+-- !query
+SHOW VIEWS IN wrongdb LIKE 'view_*'
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW global_temp.view_3
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW view_4
+-- !outcome ACCEPTED
+
+-- !query
+USE default
+-- !outcome ACCEPTED
+
+-- !query
+DROP DATABASE showdb CASCADE
+-- !outcome ACCEPTED

@@ -1,0 +1,1125 @@
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW INT2_TBL(f1) AS VALUES
+  (smallint(trim('0   '))),
+  (smallint(trim('  1234 '))),
+  (smallint(trim('    -1234'))),
+  (smallint('32767')),
+  (smallint('-32767'))
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW INT4_TBL AS SELECT * FROM
+  (VALUES (0), (123456), (-123456), (2147483647), (-2147483647))
+  AS v(f1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW INT8_TBL AS SELECT * FROM
+  (VALUES
+    (123, 456),
+    (123, 4567890123456789),
+    (4567890123456789, 123),
+    (4567890123456789, 4567890123456789),
+    (4567890123456789, -4567890123456789))
+  AS v(q1, q2)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW FLOAT8_TBL AS SELECT * FROM
+  (VALUES (0.0), (1004.30), (-34.84),
+    (cast('1.2345678901234e+200' as double)), (cast('1.2345678901234e-200' as double)))
+  AS v(f1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW TEXT_TBL AS SELECT * FROM
+  (VALUES ('doh!'), ('hi de ho neighbor'))
+  AS v(f1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW tenk2 AS SELECT * FROM tenk1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE J1_TBL (
+  i integer,
+  j integer,
+  t string
+) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE J2_TBL (
+  i integer,
+  k integer
+) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (1, 4, 'one')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (2, 3, 'two')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (3, 2, 'three')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (4, 1, 'four')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (5, 0, 'five')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (6, 6, 'six')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (7, 7, 'seven')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (8, 8, 'eight')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (0, NULL, 'zero')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (NULL, NULL, 'null')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J1_TBL VALUES (NULL, 0, 'zero')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J2_TBL VALUES (1, -1)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J2_TBL VALUES (2, 2)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J2_TBL VALUES (3, -3)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J2_TBL VALUES (2, 4)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J2_TBL VALUES (5, -5)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J2_TBL VALUES (5, -5)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J2_TBL VALUES (0, NULL)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J2_TBL VALUES (NULL, NULL)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO J2_TBL VALUES (NULL, 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(i), udf(j), udf(t)
+  FROM J1_TBL AS tx
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(udf('')) AS `xxx`, udf(udf(i)), udf(j), udf(t)
+  FROM J1_TBL tx
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, a, udf(udf(b)), c
+  FROM J1_TBL AS t1 (a, b, c)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(a), udf(b), udf(udf(c))
+  FROM J1_TBL t1 (a, b, c)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(a), b, udf(c), udf(d), e
+  FROM J1_TBL t1 (a, b, c), J2_TBL t2 (d, e)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, *
+  FROM J1_TBL CROSS JOIN J2_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(i) AS i, udf(k), udf(t) AS t
+  FROM J1_TBL CROSS JOIN J2_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(t1.i) AS i, udf(k), udf(t)
+  FROM J1_TBL t1 CROSS JOIN J2_TBL t2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(udf('')) AS `xxx`, udf(udf(ii)) AS ii, udf(udf(tt)) AS tt, udf(udf(kk))
+  FROM (J1_TBL CROSS JOIN J2_TBL)
+    AS tx (ii, jj, tt, ii2, kk)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(udf(j1_tbl.i)), udf(j), udf(t), udf(a.i), udf(a.k), udf(b.i),  udf(b.k)
+  FROM J1_TBL CROSS JOIN J2_TBL a CROSS JOIN J2_TBL b
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(i) AS i, udf(j), udf(t) AS t, udf(k)
+  FROM J1_TBL INNER JOIN J2_TBL USING (i)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(udf('')) AS `xxx`, udf(i), udf(j) AS j, udf(t), udf(k) AS k
+  FROM J1_TBL JOIN J2_TBL USING (i)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, *
+  FROM J1_TBL t1 (a, b, c) JOIN J2_TBL t2 (a, d) USING (a)
+  ORDER BY udf(udf(a)), udf(d)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(udf('')) AS `xxx`, udf(i), udf(j), udf(t), udf(k)
+  FROM J1_TBL NATURAL JOIN J2_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(udf(udf(a))) AS a, udf(b), udf(c), udf(d)
+  FROM J1_TBL t1 (a, b, c) NATURAL JOIN J2_TBL t2 (a, d)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(udf(a)), udf(udf(b)), udf(udf(c)) AS c, udf(udf(udf(d))) AS d
+  FROM J1_TBL t1 (a, b, c) NATURAL JOIN J2_TBL t2 (d, a)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(J1_TBL.i), udf(udf(J1_TBL.j)), udf(J1_TBL.t), udf(J2_TBL.i), udf(J2_TBL.k)
+  FROM J1_TBL JOIN J2_TBL ON (udf(J1_TBL.i) = J2_TBL.i)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(udf(J1_TBL.i)), udf(udf(J1_TBL.j)), udf(udf(J1_TBL.t)), J2_TBL.i, J2_TBL.k
+  FROM J1_TBL JOIN J2_TBL ON (J1_TBL.i = udf(J2_TBL.k))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(J1_TBL.i), udf(J1_TBL.j), udf(J1_TBL.t), udf(J2_TBL.i), udf(J2_TBL.k)
+  FROM J1_TBL JOIN J2_TBL ON (udf(J1_TBL.i) <= udf(udf(J2_TBL.k)))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(udf('')) AS `xxx`, udf(i), udf(j), udf(t), udf(k)
+  FROM J1_TBL LEFT OUTER JOIN J2_TBL USING (i)
+  ORDER BY udf(udf(i)), udf(k), udf(t)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(i), udf(j), udf(t), udf(k)
+  FROM J1_TBL LEFT JOIN J2_TBL USING (i)
+  ORDER BY udf(i), udf(udf(k)), udf(t)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(udf(i)), udf(j), udf(t), udf(k)
+  FROM J1_TBL RIGHT OUTER JOIN J2_TBL USING (i)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(i), udf(udf(j)), udf(t), udf(k)
+  FROM J1_TBL RIGHT JOIN J2_TBL USING (i)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(i), udf(j), udf(udf(t)), udf(k)
+  FROM J1_TBL FULL OUTER JOIN J2_TBL USING (i)
+  ORDER BY udf(udf(i)), udf(k), udf(t)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(i), udf(j), t, udf(udf(k))
+  FROM J1_TBL FULL JOIN J2_TBL USING (i)
+  ORDER BY udf(udf(i)), udf(k), udf(udf(t))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(i), udf(j), udf(t), udf(udf(k))
+  FROM J1_TBL LEFT JOIN J2_TBL USING (i) WHERE (udf(k) = 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf('') AS `xxx`, udf(i), udf(j), udf(t), udf(k)
+  FROM J1_TBL LEFT JOIN J2_TBL USING (i) WHERE (udf(udf(i)) = udf(1))
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t1 (name STRING, n INTEGER) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t2 (name STRING, n INTEGER) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t3 (name STRING, n INTEGER) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t1 VALUES ( 'bb', 11 )
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t2 VALUES ( 'bb', 12 )
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t2 VALUES ( 'cc', 22 )
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t2 VALUES ( 'ee', 42 )
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t3 VALUES ( 'bb', 13 )
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t3 VALUES ( 'cc', 23 )
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO t3 VALUES ( 'dd', 33 )
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM t1 FULL JOIN t2 USING (name) FULL JOIN t3 USING (name)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+(SELECT udf(name) as name, t2.n FROM t2) as s2
+INNER JOIN
+(SELECT udf(udf(name)) as name, t3.n FROM t3) s3
+USING (name)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+(SELECT udf(udf(name)) as name, t2.n FROM t2) as s2
+LEFT JOIN
+(SELECT udf(name) as name, t3.n FROM t3) s3
+USING (name)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(name), udf(udf(s2.n)), udf(s3.n) FROM
+(SELECT * FROM t2) as s2
+FULL JOIN
+(SELECT * FROM t3) s3
+USING (name)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+(SELECT udf(udf(name)) as name, udf(n) as s2_n, udf(2) as s2_2 FROM t2) as s2
+NATURAL INNER JOIN
+(SELECT udf(name) as name, udf(udf(n)) as s3_n, udf(3) as s3_2 FROM t3) s3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+(SELECT udf(name) as name, udf(udf(n)) as s2_n, 2 as s2_2 FROM t2) as s2
+NATURAL LEFT JOIN
+(SELECT udf(udf(name)) as name, udf(n) as s3_n, 3 as s3_2 FROM t3) s3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+(SELECT udf(name) as name, udf(n) as s2_n, 2 as s2_2 FROM t2) as s2
+NATURAL FULL JOIN
+(SELECT udf(udf(name)) as name, udf(udf(n)) as s3_n, 3 as s3_2 FROM t3) s3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+(SELECT udf(udf(name)) as name, udf(n) as s1_n, 1 as s1_1 FROM t1) as s1
+NATURAL INNER JOIN
+(SELECT udf(name) as name, udf(n) as s2_n, 2 as s2_2 FROM t2) as s2
+NATURAL INNER JOIN
+(SELECT udf(udf(udf(name))) as name, udf(n) as s3_n, 3 as s3_2 FROM t3) s3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+(SELECT udf(name) as name, udf(n) as s1_n, udf(udf(1)) as s1_1 FROM t1) as s1
+NATURAL FULL JOIN
+(SELECT udf(name) as name, udf(udf(n)) as s2_n, udf(2) as s2_2 FROM t2) as s2
+NATURAL FULL JOIN
+(SELECT udf(udf(name)) as name, udf(n) as s3_n, udf(3) as s3_2 FROM t3) s3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT name, udf(udf(s1_n)), udf(s2_n), udf(s3_n) FROM
+(SELECT name, udf(udf(n)) as s1_n FROM t1) as s1
+NATURAL FULL JOIN
+  (SELECT * FROM
+    (SELECT name, udf(n) as s2_n FROM t2) as s2
+    NATURAL FULL JOIN
+    (SELECT name, udf(udf(n)) as s3_n FROM t3) as s3
+  ) ss2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+(SELECT name, n as s1_n FROM t1) as s1
+NATURAL FULL JOIN
+  (SELECT * FROM
+    (SELECT name, udf(udf(n)) as s2_n, 2 as s2_2 FROM t2) as s2
+    NATURAL FULL JOIN
+    (SELECT name, udf(n) as s3_n FROM t3) as s3
+  ) ss2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT s1.name, udf(s1_n), s2.name, udf(udf(s2_n)) FROM
+  (SELECT name, udf(n) as s1_n FROM t1) as s1
+FULL JOIN
+  (SELECT name, 2 as s2_n FROM t2) as s2
+ON (udf(udf(s1_n)) = udf(s2_n))
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view x as select * from
+  (values (1,11), (2,22), (3,null), (4,44), (5,null))
+  as v(x1, x2)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view y as select * from
+  (values (1,111), (2,222), (3,333), (4,null))
+  as v(y1, y2)
+-- !outcome ACCEPTED
+
+-- !query
+select udf(udf(x1)), udf(x2) from x
+-- !outcome ACCEPTED
+
+-- !query
+select udf(y1), udf(udf(y2)) from y
+-- !outcome ACCEPTED
+
+-- !query
+select * from x left join y on (udf(x1) = udf(udf(y1)) and udf(x2) is not null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from x left join y on (udf(udf(x1)) = udf(y1) and udf(y2) is not null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from (x left join y on (udf(x1) = udf(udf(y1)))) left join x xx(xx1,xx2)
+on (udf(udf(x1)) = udf(xx1))
+-- !outcome ACCEPTED
+
+-- !query
+select * from (x left join y on (udf(x1) = udf(y1))) left join x xx(xx1,xx2)
+on (udf(x1) = xx1 and udf(x2) is not null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from (x left join y on (x1 = udf(y1))) left join x xx(xx1,xx2)
+on (udf(x1) = udf(udf(xx1)) and udf(y2) is not null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from (x left join y on (udf(x1) = y1)) left join x xx(xx1,xx2)
+on (udf(udf(x1)) = udf(xx1) and udf(udf(xx2)) is not null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from (x left join y on (udf(udf(x1)) = udf(udf(y1)))) left join x xx(xx1,xx2)
+on (udf(x1) = udf(xx1)) where (udf(x2) is not null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from (x left join y on (udf(x1) = udf(y1))) left join x xx(xx1,xx2)
+on (udf(x1) = xx1) where (udf(y2) is not null)
+-- !outcome ACCEPTED
+
+-- !query
+select * from (x left join y on (udf(x1) = udf(y1))) left join x xx(xx1,xx2)
+on (x1 = udf(xx1)) where (xx2 is not null)
+-- !outcome ACCEPTED
+
+-- !query
+select udf(udf(count(*))) from tenk1 a where udf(udf(unique1)) in
+  (select udf(unique1) from tenk1 b join tenk1 c using (unique1)
+   where udf(udf(b.unique2)) = udf(42))
+-- !outcome ACCEPTED
+
+-- !query
+select udf(count(*)) from tenk1 x where
+  udf(x.unique1) in (select udf(a.f1) from int4_tbl a,float8_tbl b where udf(udf(a.f1))=b.f1) and
+  udf(x.unique1) = 0 and
+  udf(x.unique1) in (select aa.f1 from int4_tbl aa,float8_tbl bb where aa.f1=udf(udf(bb.f1)))
+-- !outcome ACCEPTED
+
+-- !query
+select udf(udf(count(*))) from tenk1 x where
+  udf(x.unique1) in (select udf(a.f1) from int4_tbl a,float8_tbl b where udf(udf(a.f1))=b.f1) and
+  udf(x.unique1) = 0 and
+  udf(udf(x.unique1)) in (select udf(aa.f1) from int4_tbl aa,float8_tbl bb where udf(aa.f1)=udf(udf(bb.f1)))
+-- !outcome ACCEPTED
+
+-- !query
+select * from int8_tbl i1 left join (int8_tbl i2 join
+  (select udf(123) as x) ss on udf(udf(i2.q1)) = udf(x)) on udf(udf(i1.q2)) = udf(udf(i2.q2))
+order by udf(udf(1)), 2
+-- !outcome ACCEPTED
+
+-- !query
+select udf(count(*))
+from
+  (select udf(t3.tenthous) as x1, udf(coalesce(udf(t1.stringu1), udf(t2.stringu1))) as x2
+   from tenk1 t1
+   left join tenk1 t2 on udf(t1.unique1) = udf(t2.unique1)
+   join tenk1 t3 on t1.unique2 = udf(t3.unique2)) ss,
+  tenk1 t4,
+  tenk1 t5
+where udf(t4.thousand) = udf(t5.unique1) and udf(udf(ss.x1)) = t4.tenthous and udf(ss.x2) = udf(udf(t5.stringu1))
+-- !outcome ACCEPTED
+
+-- !query
+select udf(a.f1), udf(b.f1), udf(t.thousand), udf(t.tenthous) from
+  tenk1 t,
+  (select udf(udf(sum(udf(f1))+1)) as f1 from int4_tbl i4a) a,
+  (select udf(sum(udf(f1))) as f1 from int4_tbl i4b) b
+where b.f1 = udf(t.thousand) and udf(a.f1) = udf(b.f1) and udf((udf(a.f1)+udf(b.f1)+999)) = udf(udf(t.tenthous))
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  j1_tbl full join
+  (select * from j2_tbl order by udf(udf(j2_tbl.i)) desc, udf(j2_tbl.k) asc) j2_tbl
+  on udf(j1_tbl.i) = udf(j2_tbl.i) and udf(j1_tbl.i) = udf(j2_tbl.k)
+-- !outcome ACCEPTED
+
+-- !query
+select udf(count(*)) from
+  (select * from tenk1 x order by udf(x.thousand), udf(udf(x.twothousand)), x.fivethous) x
+  left join
+  (select * from tenk1 y order by udf(y.unique2)) y
+  on udf(x.thousand) = y.unique2 and x.twothousand = udf(y.hundred) and x.fivethous = y.unique2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t3
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE J1_TBL
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE J2_TBL
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view tt1 as select * from
+  (values (1, 11), (2, NULL))
+  as v(tt1_id, joincol)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view tt2 as select * from
+  (values (21, 11), (22, 11))
+  as v(tt2_id, joincol)
+-- !outcome ACCEPTED
+
+-- !query
+select tt1.*, tt2.* from tt1 left join tt2 on udf(udf(tt1.joincol)) = udf(tt2.joincol)
+-- !outcome ACCEPTED
+
+-- !query
+select tt1.*, tt2.* from tt2 right join tt1 on udf(udf(tt1.joincol)) = udf(udf(tt2.joincol))
+-- !outcome ACCEPTED
+
+-- !query
+select udf(count(*)) from tenk1 a, tenk1 b
+  where udf(a.hundred) = b.thousand and udf(udf((b.fivethous % 10)) < 10)
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS tt3
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tt3(f1 int, f2 string) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO tt3 SELECT x.id, repeat('xyzzy', 100) FROM range(1,10001) x
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS tt4
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tt4(f1 int) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO tt4 VALUES (0),(1),(9999)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(udf(a.f1)) as f1
+FROM tt4 a
+LEFT JOIN (
+        SELECT b.f1
+        FROM tt3 b LEFT JOIN tt3 c ON udf(b.f1) = udf(c.f1)
+        WHERE udf(c.f1) IS NULL
+) AS d ON udf(a.f1) = d.f1
+WHERE udf(udf(d.f1)) IS NULL
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view tt5 as select * from
+  (values (1, 10), (1, 11))
+  as v(f1, f2)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view tt6 as select * from
+  (values (1, 9), (1, 2), (2, 9))
+  as v(f1, f2)
+-- !outcome ACCEPTED
+
+-- !query
+select * from tt5,tt6 where udf(tt5.f1) = udf(tt6.f1) and udf(tt5.f1) = udf(udf(tt5.f2) - udf(tt6.f2))
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view xx as select * from
+  (values (1), (2), (3))
+  as v(pkxx)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view yy as select * from
+  (values (101, 1), (201, 2), (301, NULL))
+  as v(pkyy, pkxx)
+-- !outcome ACCEPTED
+
+-- !query
+select udf(udf(yy.pkyy)) as yy_pkyy, udf(yy.pkxx) as yy_pkxx, udf(yya.pkyy) as yya_pkyy,
+       udf(xxa.pkxx) as xxa_pkxx, udf(xxb.pkxx) as xxb_pkxx
+from yy
+     left join (SELECT * FROM yy where pkyy = 101) as yya ON udf(yy.pkyy) = udf(yya.pkyy)
+     left join xx xxa on udf(yya.pkxx) = udf(udf(xxa.pkxx))
+     left join xx xxb on udf(udf(coalesce (xxa.pkxx, 1))) = udf(xxb.pkxx)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view zt1 as select * from
+  (values (53))
+  as v(f1)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view zt2 as select * from
+  (values (53))
+  as v(f2)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view zt3(f3 int) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  zt2 left join zt3 on (udf(f2) = udf(udf(f3)))
+      left join zt1 on (udf(udf(f3)) = udf(f1))
+where udf(f2) = 53
+-- !outcome ACCEPTED
+
+-- !query
+create temp view zv1 as select *,'dummy' AS junk from zt1
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  zt2 left join zt3 on (f2 = udf(f3))
+      left join zv1 on (udf(f3) = f1)
+where udf(udf(f2)) = 53
+-- !outcome ACCEPTED
+
+-- !query
+select udf(a.unique2), udf(a.ten), udf(b.tenthous), udf(b.unique2), udf(b.hundred)
+from tenk1 a left join tenk1 b on a.unique2 = udf(b.tenthous)
+where udf(a.unique1) = 42 and
+      ((udf(b.unique2) is null and udf(a.ten) = 2) or udf(udf(b.hundred)) = udf(udf(3)))
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view a (i integer) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view b (x integer, y integer) using parquet
+-- !outcome ACCEPTED
+
+-- !query
+select * from a left join b on udf(i) = x and i = udf(y) and udf(x) = udf(i)
+-- !outcome ACCEPTED
+
+-- !query
+select udf(t1.q2), udf(count(t2.q1, t2.q2))
+from int8_tbl t1 left join int8_tbl t2 on (udf(udf(t1.q2)) = t2.q1)
+group by udf(t1.q2) order by 1
+-- !outcome ACCEPTED
+
+-- !query
+select udf(udf(t1.q2)), udf(count(t2.q1, t2.q2))
+from int8_tbl t1 left join (select * from int8_tbl) t2 on (udf(udf(t1.q2)) = udf(t2.q1))
+group by udf(udf(t1.q2)) order by 1
+-- !outcome ACCEPTED
+
+-- !query
+select udf(t1.q2) as q2, udf(udf(count(t2.q1, t2.q2)))
+from int8_tbl t1 left join
+  (select udf(q1) as q1, case when q2=1 then 1 else q2 end as q2 from int8_tbl) t2
+  on (udf(t1.q2) = udf(t2.q1))
+group by t1.q2 order by 1
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view a as select * from
+  (values ('p'), ('q'))
+  as v(code)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view b as select * from
+  (values ('p', 1), ('p', 2))
+  as v(a, num)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view c as select * from
+  (values ('A', 'p'), ('B', 'q'), ('C', null))
+  as v(name, a)
+-- !outcome ACCEPTED
+
+-- !query
+select udf(c.name), udf(ss.code), udf(ss.b_cnt), udf(ss.const)
+from c left join
+  (select a.code, coalesce(b_grp.cnt, 0) as b_cnt, -1 as const
+   from a left join
+     (select udf(count(1)) as cnt, b.a as a from b group by b.a) as b_grp
+     on udf(a.code) = udf(udf(b_grp.a))
+  ) as ss
+  on (udf(udf(c.a)) = udf(ss.code))
+order by c.name
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+( SELECT 1 as key1 ) sub1
+LEFT JOIN
+( SELECT sub3.key3, sub4.value2, COALESCE(sub4.value2, 66) as value3 FROM
+    ( SELECT 1 as key3 ) sub3
+    LEFT JOIN
+    ( SELECT udf(sub5.key5) as key5, udf(udf(COALESCE(sub6.value1, 1))) as value2 FROM
+        ( SELECT 1 as key5 ) sub5
+        LEFT JOIN
+        ( SELECT 2 as key6, 42 as value1 ) sub6
+        ON sub5.key5 = udf(sub6.key6)
+    ) sub4
+    ON udf(sub4.key5) = sub3.key3
+) sub2
+ON udf(udf(sub1.key1)) = udf(udf(sub2.key3))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+( SELECT 1 as key1 ) sub1
+LEFT JOIN
+( SELECT udf(sub3.key3) as key3, udf(value2), udf(COALESCE(value2, 66)) as value3 FROM
+    ( SELECT 1 as key3 ) sub3
+    LEFT JOIN
+    ( SELECT sub5.key5, COALESCE(sub6.value1, 1) as value2 FROM
+        ( SELECT 1 as key5 ) sub5
+        LEFT JOIN
+        ( SELECT 2 as key6, 42 as value1 ) sub6
+        ON udf(udf(sub5.key5)) = sub6.key6
+    ) sub4
+    ON sub4.key5 = sub3.key3
+) sub2
+ON sub1.key1 = udf(udf(sub2.key3))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT udf(qq), udf(udf(unique1))
+  FROM
+  ( SELECT udf(COALESCE(q1, 0)) AS qq FROM int8_tbl a ) AS ss1
+  FULL OUTER JOIN
+  ( SELECT udf(udf(COALESCE(q2, -1))) AS qq FROM int8_tbl b ) AS ss2
+  USING (qq)
+  INNER JOIN tenk1 c ON udf(qq) = udf(unique2)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view nt1 as select * from
+  (values(1,true,true), (2,true,false), (3,false,false))
+  as v(id, a1, a2)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view nt2 as select * from
+  (values(1,1,true,true), (2,2,true,false), (3,3,false,false))
+  as v(id, nt1_id, b1, b2)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view nt3 as select * from
+  (values(1,1,true), (2,2,false), (3,3,true))
+  as v(id, nt2_id, c1)
+-- !outcome ACCEPTED
+
+-- !query
+select udf(nt3.id)
+from nt3 as nt3
+  left join
+    (select nt2.*, (udf(nt2.b1) and udf(ss1.a3)) AS b3
+     from nt2 as nt2
+       left join
+         (select nt1.*, (udf(nt1.id) is not null) as a3 from nt1) as ss1
+         on ss1.id = udf(udf(nt2.nt1_id))
+    ) as ss2
+    on udf(ss2.id) = nt3.nt2_id
+where udf(nt3.id) = 1 and udf(ss2.b3)
+-- !outcome ACCEPTED
+
+-- !query
+select * from int4_tbl a full join int4_tbl b on true
+-- !outcome ACCEPTED
+
+-- !query
+select * from int4_tbl a full join int4_tbl b on false
+-- !outcome ACCEPTED
+
+-- !query
+select udf(count(*)) from
+  tenk1 a join tenk1 b on udf(a.unique1) = udf(b.unique2)
+  left join tenk1 c on udf(a.unique2) = udf(b.unique1) and udf(c.thousand) = udf(udf(a.thousand))
+  join int4_tbl on udf(b.thousand) = f1
+-- !outcome ACCEPTED
+
+-- !query
+select udf(b.unique1) from
+  tenk1 a join tenk1 b on udf(a.unique1) = udf(b.unique2)
+  left join tenk1 c on udf(b.unique1) = 42 and c.thousand = udf(a.thousand)
+  join int4_tbl i1 on udf(b.thousand) = udf(udf(f1))
+  right join int4_tbl i2 on udf(udf(i2.f1)) = udf(b.tenthous)
+  order by udf(1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+(
+  select udf(unique1), udf(q1), udf(udf(coalesce(unique1, -1)) + udf(q1)) as fault
+  from int8_tbl left join tenk1 on (udf(q2) = udf(unique2))
+) ss
+where udf(fault) = udf(122)
+order by udf(fault)
+-- !outcome ACCEPTED
+
+-- !query
+select udf(q1), udf(unique2), udf(thousand), udf(hundred)
+  from int8_tbl a left join tenk1 b on udf(q1) = udf(unique2)
+  where udf(coalesce(thousand,123)) = udf(q1) and udf(q1) = udf(udf(coalesce(hundred,123)))
+-- !outcome ACCEPTED
+
+-- !query
+select udf(f1), udf(unique2), case when udf(udf(unique2)) is null then udf(f1) else 0 end
+  from int4_tbl a left join tenk1 b on udf(f1) = udf(udf(unique2))
+  where (case when udf(unique2) is null then udf(f1) else 0 end) = 0
+-- !outcome ACCEPTED
+
+-- !query
+select udf(a.unique1), udf(b.unique1), udf(c.unique1), udf(coalesce(b.twothousand, a.twothousand))
+  from tenk1 a left join tenk1 b on udf(b.thousand) = a.unique1                       left join tenk1 c on udf(c.unique2) = udf(coalesce(b.twothousand, a.twothousand))
+  where a.unique2 < udf(10) and udf(udf(coalesce(b.twothousand, a.twothousand))) = udf(44)
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  text_tbl t1
+  inner join int8_tbl i8
+  on udf(i8.q2) = udf(udf(456))
+  right join text_tbl t2
+  on udf(t1.f1) = udf(udf('doh!'))
+  left join int4_tbl i4
+  on udf(udf(i8.q1)) = i4.f1
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  (select udf(udf(1)) as id) as xx
+  left join
+    (tenk1 as a1 full join (select udf(1) as id) as yy on (udf(a1.unique1) = udf(yy.id)))
+  on (xx.id = udf(udf(coalesce(yy.id))))
+-- !outcome ACCEPTED
+
+-- !query
+select udf(a.q2), udf(b.q1)
+  from int8_tbl a left join int8_tbl b on udf(a.q2) = coalesce(b.q1, 1)
+  where udf(udf(coalesce(b.q1, 1)) > 0)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view parent as select * from
+  (values (1, 10), (2, 20), (3, 30))
+  as v(k, pd)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view child as select * from
+  (values (1, 100), (4, 400))
+  as v(k, cd)
+-- !outcome ACCEPTED
+
+-- !query
+select p.* from parent p left join child c on (udf(p.k) = udf(c.k))
+-- !outcome ACCEPTED
+
+-- !query
+select p.*, linked from parent p
+  left join (select c.*, udf(udf(true)) as linked from child c) as ss
+  on (udf(p.k) = udf(udf(ss.k)))
+-- !outcome ACCEPTED
+
+-- !query
+select p.* from
+  parent p left join child c on (udf(p.k) = c.k)
+  where p.k = udf(1) and udf(udf(p.k)) = udf(udf(2))
+-- !outcome ACCEPTED
+
+-- !query
+select p.* from
+  (parent p left join child c on (udf(p.k) = c.k)) join parent x on p.k = udf(x.k)
+  where udf(p.k) = udf(1) and udf(udf(p.k)) = udf(udf(2))
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view a as select * from
+  (values (0), (1))
+  as v(id)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view b as select * from
+  (values (0, 0), (1, NULL))
+  as v(id, a_id)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM b LEFT JOIN a ON (udf(b.a_id) = udf(a.id)) WHERE (udf(udf(a.id)) IS NULL OR udf(a.id) > 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT b.* FROM b LEFT JOIN a ON (udf(b.a_id) = udf(a.id)) WHERE (udf(a.id) IS NULL OR udf(udf(a.id)) > 0)
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view innertab as select * from
+  (values (123L, 42L))
+  as v(id, dat1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM
+    (SELECT udf(1) AS x) ss1
+  LEFT JOIN
+    (SELECT udf(q1), udf(q2), udf(COALESCE(dat1, q1)) AS y
+     FROM int8_tbl LEFT JOIN innertab ON udf(udf(q2)) = id) ss2
+  ON true
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  int8_tbl x join (int4_tbl x cross join int4_tbl y) j on udf(q1) = udf(f1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  int8_tbl x join (int4_tbl x cross join int4_tbl y) j on udf(q1) = udf(y.f1)
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  int8_tbl x join (int4_tbl x cross join int4_tbl y(ff)) j on udf(q1) = udf(udf(f1))
+-- !outcome ACCEPTED
+
+-- !query
+select udf(t1.uunique1) from
+  tenk1 t1 join tenk2 t2 on t1.two = udf(t2.two)
+-- !outcome ACCEPTED
+
+-- !query
+select udf(udf(t2.uunique1)) from
+  tenk1 t1 join tenk2 t2 on udf(t1.two) = t2.two
+-- !outcome ACCEPTED
+
+-- !query
+select udf(uunique1) from
+  tenk1 t1 join tenk2 t2 on udf(t1.two) = udf(t2.two)
+-- !outcome ACCEPTED
+
+-- !query
+select unique2, x.*
+from tenk1 a, lateral (select * from int4_tbl b where f1 = a.unique1) x
+-- !outcome ACCEPTED
+
+-- !query
+select unique2, x.*
+from int4_tbl x, lateral (select unique2 from tenk1 where f1 = unique1) ss
+-- !outcome ACCEPTED
+
+-- !query
+select unique2, x.*
+from int4_tbl x left join lateral (select unique1, unique2 from tenk1 where f1 = unique1) ss on true
+-- !outcome ACCEPTED
+
+-- !query
+select * from (select f1/2 as x from int4_tbl) ss1 join int4_tbl i4 on x = f1,
+  lateral (select x) ss2(y)
+-- !outcome ACCEPTED
+
+-- !query
+select * from ((select f1/2 as x from int4_tbl) ss1 join int4_tbl i4 on x = f1) j,
+  lateral (select x) ss2(y)
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  int8_tbl x left join (select q1,coalesce(q2,0) q2 from int8_tbl) y on x.q2 = y.q1,
+  lateral (select x.q1,y.q1,y.q2) v(xq1,yq1,yq2)
+-- !outcome ACCEPTED
+
+-- !query
+select x.* from
+  int8_tbl x left join (select q1,coalesce(q2,0) q2 from int8_tbl) y on x.q2 = y.q1,
+  lateral (select x.q1,y.q1,y.q2) v(xq1,yq1,yq2)
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  int8_tbl a left join
+  lateral (select *, a.q2 as x from int8_tbl b) ss on a.q2 = ss.q1
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  int8_tbl a left join
+  lateral (select *, coalesce(a.q2, 42) as x from int8_tbl b) ss on a.q2 = ss.q1
+-- !outcome ACCEPTED
+
+-- !query
+select * from int4_tbl i left join
+  lateral (select * from int2_tbl j where i.f1 = j.f1) k on true
+-- !outcome ACCEPTED
+
+-- !query
+select * from
+  int8_tbl a left join lateral
+  (select b.q1 as bq1, c.q1 as cq1, least(a.q1,b.q1,c.q1) from
+   int8_tbl b cross join int8_tbl c) ss
+  on a.q2 = ss.bq1
+-- !outcome ACCEPTED
+
+-- !query
+select udf(udf(f1,g)) from int4_tbl a, (select udf(udf(f1)) as g) ss
+-- !outcome ACCEPTED
+
+-- !query
+select udf(f1,g) from int4_tbl a, (select a.f1 as g) ss
+-- !outcome ACCEPTED
+
+-- !query
+select udf(udf(f1,g)) from int4_tbl a cross join (select udf(f1) as g) ss
+-- !outcome ACCEPTED
+
+-- !query
+select udf(f1,g) from int4_tbl a cross join (select udf(udf(a.f1)) as g) ss
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE j1 (id1 int, id2 int) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE j2 (id1 int, id2 int) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO j1 values(1,1),(1,2)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO j2 values(1,1)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO j2 values(1,2)
+-- !outcome ACCEPTED
+
+-- !query
+select * from j1
+inner join j2 on udf(j1.id1) = udf(j2.id1) and udf(udf(j1.id2)) = udf(j2.id2)
+where udf(j1.id1) % 1000 = 1 and udf(udf(j2.id1) % 1000) = 1
+-- !outcome ACCEPTED
+
+-- !query
+drop table j1
+-- !outcome ACCEPTED
+
+-- !query
+drop table j2
+-- !outcome ACCEPTED

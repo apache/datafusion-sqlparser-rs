@@ -1,0 +1,75 @@
+-- !query
+select parse_url('http://userinfo@spark.apache.org/path?query=1#Ref', 'HOST')
+-- !outcome ACCEPTED
+
+-- !query
+select parse_url('http://userinfo@spark.apache.org/path?query=1#Ref', 'PATH')
+-- !outcome ACCEPTED
+
+-- !query
+select parse_url('http://userinfo@spark.apache.org/path?query=1#Ref', 'QUERY')
+-- !outcome ACCEPTED
+
+-- !query
+select parse_url('http://userinfo@spark.apache.org/path?query=1#Ref', 'REF')
+-- !outcome ACCEPTED
+
+-- !query
+select parse_url('http://userinfo@spark.apache.org/path?query=1#Ref', 'PROTOCOL')
+-- !outcome ACCEPTED
+
+-- !query
+select parse_url('http://userinfo@spark.apache.org/path?query=1#Ref', 'FILE')
+-- !outcome ACCEPTED
+
+-- !query
+select parse_url('http://userinfo@spark.apache.org/path?query=1#Ref', 'AUTHORITY')
+-- !outcome ACCEPTED
+
+-- !query
+select parse_url('http://userinfo@spark.apache.org/path?query=1#Ref', 'USERINFO')
+-- !outcome ACCEPTED
+
+-- !query
+select url_encode('https://spark.apache.org')
+-- !outcome ACCEPTED
+
+-- !query
+select url_encode('inva lid://user:pass@host/file\\;param?query\\;p2')
+-- !outcome ACCEPTED
+
+-- !query
+select url_encode(null)
+-- !outcome ACCEPTED
+
+-- !query
+select url_decode('https%3A%2F%2Fspark.apache.org')
+-- !outcome ACCEPTED
+
+-- !query
+select url_decode('http%3A%2F%2spark.apache.org')
+-- !outcome ACCEPTED
+
+-- !query
+select url_decode('inva lid://user:pass@host/file\\;param?query\\;p2')
+-- !outcome ACCEPTED
+
+-- !query
+select url_decode(null)
+-- !outcome ACCEPTED
+
+-- !query
+select try_url_decode('https%3A%2F%2Fspark.apache.org')
+-- !outcome ACCEPTED
+
+-- !query
+select try_url_decode('http%3A%2F%2spark.apache.org')
+-- !outcome ACCEPTED
+
+-- !query
+select try_url_decode('inva lid://user:pass@host/file\\;param?query\\;p2')
+-- !outcome ACCEPTED
+
+-- !query
+select try_url_decode(null)
+-- !outcome ACCEPTED

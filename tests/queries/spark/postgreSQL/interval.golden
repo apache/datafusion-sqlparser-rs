@@ -1,0 +1,95 @@
+-- !query
+SELECT interval '999' second
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '999' minute
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '999' hour
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '999' day
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '999' month
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '1' year
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '2' month
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '3' day
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '4' hour
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '5' minute
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '6' second
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '1-2' year to month
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '1 2:03' day to hour
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT interval '1 2:03:04' day to hour
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT interval '1 2:03' day to minute
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '1 2:03:04' day to minute
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT interval '1 2:03' day to second
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT interval '1 2:03:04' day to second
+-- !outcome ACCEPTED
+
+-- !query
+SELECT interval '1 2:03' hour to minute
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT interval '1 2:03:04' hour to minute
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT interval '1 2:03' hour to second
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT interval '1 2:03:04' hour to second
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT interval '1 2:03' minute to second
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SELECT interval '1 2:03:04' minute to second
+-- !outcome OTHER_PARSE_ERROR

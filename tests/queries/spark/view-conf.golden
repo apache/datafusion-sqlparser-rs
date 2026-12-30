@@ -1,0 +1,45 @@
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW testData AS SELECT * FROM VALUES
+('a', 1), ('a', 2), ('b', 1), ('b', 2), ('c', 1), ('c', 2), (null, 1), ('c', null), (null, null)
+AS testData(ColumnA, ColumnB)
+-- !outcome ACCEPTED
+
+-- !query
+SET spark.sql.ansi.enabled = false
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW view_ansi AS SELECT ColumnA + 1 FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+SET spark.sql.ansi.enabled = true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM view_ansi
+-- !outcome ACCEPTED
+
+-- !query
+SET spark.sql.caseSensitive = false
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW view_case_sensitivity AS SELECT CoLuMNa FROM testData
+-- !outcome ACCEPTED
+
+-- !query
+SET spark.sql.caseSensitive = true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM view_case_sensitivity
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS view_ansi
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS view_case_sensitivity
+-- !outcome ACCEPTED

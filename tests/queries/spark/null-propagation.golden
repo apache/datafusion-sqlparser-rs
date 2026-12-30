@@ -1,0 +1,15 @@
+-- !query
+SELECT COUNT(NULL) FROM VALUES 1, 2, 3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT COUNT(1 + NULL) FROM VALUES 1, 2, 3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT COUNT(NULL) OVER () FROM VALUES 1, 2, 3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT COUNT(1 + NULL) OVER () FROM VALUES 1, 2, 3
+-- !outcome ACCEPTED

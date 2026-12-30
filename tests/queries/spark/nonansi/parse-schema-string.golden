@@ -1,0 +1,15 @@
+-- !query
+select from_csv('1', 'create INT')
+-- !outcome ACCEPTED
+
+-- !query
+select from_csv('1', 'cube INT')
+-- !outcome ACCEPTED
+
+-- !query
+select from_json('{"create":1}', 'create INT')
+-- !outcome ACCEPTED
+
+-- !query
+select from_json('{"cube":1}', 'cube INT')
+-- !outcome ACCEPTED

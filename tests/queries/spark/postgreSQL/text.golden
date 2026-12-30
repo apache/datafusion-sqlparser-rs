@@ -1,0 +1,173 @@
+-- !query
+SELECT string('this is a text string') = string('this is a text string') AS true
+-- !outcome ACCEPTED
+
+-- !query
+SELECT string('this is a text string') = string('this is a text strin') AS `false`
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE TEXT_TBL (f1 string) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO TEXT_TBL VALUES ('doh!')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO TEXT_TBL VALUES ('hi de ho neighbor')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS two, * FROM TEXT_TBL
+-- !outcome ACCEPTED
+
+-- !query
+select length(42)
+-- !outcome ACCEPTED
+
+-- !query
+select string('four: ') || 2+2
+-- !outcome ACCEPTED
+
+-- !query
+select 'four: ' || 2+2
+-- !outcome ACCEPTED
+
+-- !query
+select 3 || 4.0
+-- !outcome ACCEPTED
+
+-- !query
+/*
+ * various string functions
+ */
+select concat('one')
+-- !outcome ACCEPTED
+
+-- !query
+select concat(1,2,3,'hello',true, false, to_date('20100309','yyyyMMdd'))
+-- !outcome ACCEPTED
+
+-- !query
+select concat_ws('#','one')
+-- !outcome ACCEPTED
+
+-- !query
+select concat_ws('#',1,2,3,'hello',true, false, to_date('20100309','yyyyMMdd'))
+-- !outcome ACCEPTED
+
+-- !query
+select concat_ws(',',10,20,null,30)
+-- !outcome ACCEPTED
+
+-- !query
+select concat_ws('',10,20,null,30)
+-- !outcome ACCEPTED
+
+-- !query
+select concat_ws(NULL,10,20,null,30) is null
+-- !outcome ACCEPTED
+
+-- !query
+select reverse('abcde')
+-- !outcome ACCEPTED
+
+-- !query
+select i, left('ahoj', i), right('ahoj', i) from range(-5, 6) t(i) order by i
+-- !outcome ACCEPTED
+
+-- !query
+/*
+ * format
+ */
+select format_string(NULL)
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('Hello')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('Hello %s', 'World')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('Hello %%')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('Hello %%%%')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('Hello %s %s', 'World')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('Hello %s')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('Hello %x', 20)
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('%1$s %3$s', 1, 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('%1$s %12$s', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('%1$s %4$s', 1, 2, 3)
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('%1$s %13$s', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('%0$s', 'Hello')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('Hello %s %1$s %s', 'World', 'Hello again')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('Hello %s %s, %2$s %2$s', 'World', 'Hello again')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('>>%10s<<', 'Hello')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('>>%10s<<', NULL)
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('>>%10s<<', '')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('>>%-10s<<', '')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('>>%-10s<<', 'Hello')
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('>>%-10s<<', NULL)
+-- !outcome ACCEPTED
+
+-- !query
+select format_string('>>%1$10s<<', 'Hello')
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE TEXT_TBL
+-- !outcome ACCEPTED

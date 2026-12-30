@@ -1,0 +1,7 @@
+-- !query
+SELECT * from SQL_KEYWORDS()
+-- !outcome ACCEPTED
+
+-- !query
+SELECT keyword from SQL_KEYWORDS() WHERE reserved
+-- !outcome ACCEPTED

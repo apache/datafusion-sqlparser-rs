@@ -1,0 +1,393 @@
+-- !query
+CREATE TABLE FLOAT8_TBL(f1 double) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT8_TBL VALUES (double('    0.0   '))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT8_TBL VALUES (double('1004.30  '))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT8_TBL VALUES (double('   -34.84'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT8_TBL VALUES (double('1.2345678901234e+200'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT8_TBL VALUES (double('1.2345678901234e-200'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('10e400')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('-10e400')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('10e-400')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('-10e-400')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('NaN')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('nan')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('   NAN  ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('infinity')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('          -INFINiTY   ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('N A N')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('NaN x')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double(' INFINITY    x')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('Infinity') + 100.0
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('Infinity') / double('Infinity')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double('NaN') / double('NaN')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT double(decimal('nan'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, * FROM FLOAT8_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS four, f.* FROM FLOAT8_TBL f WHERE f.f1 <> '1004.3'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS one, f.* FROM FLOAT8_TBL f WHERE f.f1 = '1004.3'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.* FROM FLOAT8_TBL f WHERE '1004.3' > f.f1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.* FROM FLOAT8_TBL f WHERE  f.f1 < '1004.3'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS four, f.* FROM FLOAT8_TBL f WHERE '1004.3' >= f.f1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS four, f.* FROM FLOAT8_TBL f WHERE  f.f1 <= '1004.3'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.f1, f.f1 * '-10' AS x
+   FROM FLOAT8_TBL f
+   WHERE f.f1 > '0.0'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.f1, f.f1 + '-10' AS x
+   FROM FLOAT8_TBL f
+   WHERE f.f1 > '0.0'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.f1, f.f1 / '-10' AS x
+   FROM FLOAT8_TBL f
+   WHERE f.f1 > '0.0'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.f1, f.f1 - '-10' AS x
+   FROM FLOAT8_TBL f
+   WHERE f.f1 > '0.0'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, f.f1, round(f.f1) AS round_f1
+   FROM FLOAT8_TBL f
+-- !outcome ACCEPTED
+
+-- !query
+select ceil(f1) as ceil_f1 from float8_tbl f
+-- !outcome ACCEPTED
+
+-- !query
+select ceiling(f1) as ceiling_f1 from float8_tbl f
+-- !outcome ACCEPTED
+
+-- !query
+select floor(f1) as floor_f1 from float8_tbl f
+-- !outcome ACCEPTED
+
+-- !query
+select sign(f1) as sign_f1 from float8_tbl f
+-- !outcome ACCEPTED
+
+-- !query
+SELECT sqrt(double('64')) AS eight
+-- !outcome ACCEPTED
+
+-- !query
+SELECT power(double('144'), double('0.5'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT power(double('NaN'), double('0.5'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT power(double('144'), double('NaN'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT power(double('NaN'), double('NaN'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT power(double('-1'), double('NaN'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT power(double('1'), double('NaN'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT power(double('NaN'), double('0'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS three, f.f1, exp(ln(f.f1)) AS exp_ln_f1
+   FROM FLOAT8_TBL f
+   WHERE f.f1 > '0.0'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, * FROM FLOAT8_TBL
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW UPDATED_FLOAT8_TBL as
+SELECT
+  CASE WHEN FLOAT8_TBL.f1 > '0.0' THEN FLOAT8_TBL.f1 * '-1' ELSE FLOAT8_TBL.f1 END AS f1
+FROM FLOAT8_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS bad, f.f1 * '1e200' from UPDATED_FLOAT8_TBL f
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, * FROM UPDATED_FLOAT8_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT sinh(double('1'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cosh(double('1'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT tanh(double('1'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT asinh(double('1'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT acosh(double('2'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT atanh(double('0.5'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT sinh(double('Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT sinh(double('-Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT sinh(double('NaN'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cosh(double('Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cosh(double('-Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT cosh(double('NaN'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT tanh(double('Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT tanh(double('-Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT tanh(double('NaN'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT asinh(double('Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT asinh(double('-Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT asinh(double('NaN'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT acosh(double('Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT acosh(double('-Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT acosh(double('NaN'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT atanh(double('Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT atanh(double('-Infinity'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT atanh(double('NaN'))
+-- !outcome ACCEPTED
+
+-- !query
+TRUNCATE TABLE FLOAT8_TBL
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT8_TBL VALUES (double('0.0'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT8_TBL VALUES (double('-34.84'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT8_TBL VALUES (double('-1004.30'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT8_TBL VALUES (double('-1.2345678901234e+200'))
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO FLOAT8_TBL VALUES (double('-1.2345678901234e-200'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS five, * FROM FLOAT8_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT smallint(double('32767.4'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT smallint(double('32767.6'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT smallint(double('-32768.4'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT smallint(double('-32768.6'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT int(double('2147483647.4'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT int(double('2147483647.6'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT int(double('-2147483648.4'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT int(double('-2147483648.6'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bigint(double('9223372036854773760'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bigint(double('9223372036854775807'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bigint(double('-9223372036854775808.5'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT bigint(double('-9223372036854780000'))
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE FLOAT8_TBL
+-- !outcome ACCEPTED

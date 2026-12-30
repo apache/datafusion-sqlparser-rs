@@ -1,0 +1,23 @@
+-- !query
+SELECT * FROM (SELECT * FROM testData) AS t WHERE key = 1
+-- !outcome ACCEPTED
+
+-- !query
+FROM (SELECT * FROM testData WHERE key = 1) AS t SELECT *
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM (SELECT * FROM testData) t WHERE key = 1
+-- !outcome ACCEPTED
+
+-- !query
+FROM (SELECT * FROM testData WHERE key = 1) t SELECT *
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM (SELECT * FROM testData) WHERE key = 1
+-- !outcome ACCEPTED
+
+-- !query
+FROM (SELECT * FROM testData WHERE key = 1) SELECT *
+-- !outcome ACCEPTED

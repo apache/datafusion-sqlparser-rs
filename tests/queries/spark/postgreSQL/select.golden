@@ -1,0 +1,180 @@
+-- !query
+create or replace temporary view onek2 as select * from onek
+-- !outcome ACCEPTED
+
+-- !query
+create or replace temporary view INT8_TBL as select * from values
+  (cast(trim('  123   ') as bigint), cast(trim('  456') as bigint)),
+  (cast(trim('123   ') as bigint),cast('4567890123456789' as bigint)),
+  (cast('4567890123456789' as bigint),cast('123' as bigint)),
+  (cast(+4567890123456789 as bigint),cast('4567890123456789' as bigint)),
+  (cast('+4567890123456789' as bigint),cast('-4567890123456789' as bigint))
+  as INT8_TBL(q1, q2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM onek
+   WHERE onek.unique1 < 10
+   ORDER BY onek.unique1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT onek.unique1, onek.stringu1 FROM onek
+   WHERE onek.unique1 < 20
+   ORDER BY unique1 DESC
+-- !outcome ACCEPTED
+
+-- !query
+SELECT onek.unique1, onek.stringu1 FROM onek
+   WHERE onek.unique1 > 980
+   ORDER BY stringu1 ASC
+-- !outcome ACCEPTED
+
+-- !query
+SELECT onek.unique1, onek.string4 FROM onek
+   WHERE onek.unique1 > 980
+   ORDER BY string4 ASC, unique1 DESC
+-- !outcome ACCEPTED
+
+-- !query
+SELECT onek.unique1, onek.string4 FROM onek
+   WHERE onek.unique1 > 980
+   ORDER BY string4 DESC, unique1 ASC
+-- !outcome ACCEPTED
+
+-- !query
+SELECT onek.unique1, onek.string4 FROM onek
+   WHERE onek.unique1 < 20
+   ORDER BY unique1 DESC, string4 ASC
+-- !outcome ACCEPTED
+
+-- !query
+SELECT onek.unique1, onek.string4 FROM onek
+   WHERE onek.unique1 < 20
+   ORDER BY unique1 ASC, string4 DESC
+-- !outcome ACCEPTED
+
+-- !query
+SELECT onek2.* FROM onek2 WHERE onek2.unique1 < 10
+-- !outcome ACCEPTED
+
+-- !query
+SELECT onek2.unique1, onek2.stringu1 FROM onek2
+    WHERE onek2.unique1 < 20
+    ORDER BY unique1 DESC
+-- !outcome ACCEPTED
+
+-- !query
+SELECT onek2.unique1, onek2.stringu1 FROM onek2
+   WHERE onek2.unique1 > 980
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tmp USING parquet AS
+SELECT two, stringu1, ten, string4
+FROM onek
+-- !outcome ACCEPTED
+
+-- !query
+select foo.* from (select 1) as foo
+-- !outcome ACCEPTED
+
+-- !query
+select foo.* from (select null) as foo
+-- !outcome ACCEPTED
+
+-- !query
+select foo.* from (select 'xyzzy',1,null) as foo
+-- !outcome ACCEPTED
+
+-- !query
+select * from onek, values(147, 'RFAAAA'), (931, 'VJAAAA') as v (i, j)
+    WHERE onek.unique1 = v.i and onek.stringu1 = v.j
+-- !outcome ACCEPTED
+
+-- !query
+VALUES (1,2), (3,4+4), (7,77.7)
+-- !outcome ACCEPTED
+
+-- !query
+VALUES (1,2), (3,4+4), (7,77.7)
+UNION ALL
+SELECT 2+2, 57
+UNION ALL
+TABLE int8_tbl
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW foo AS
+SELECT * FROM (values(42),(3),(10),(7),(null),(null),(1)) as foo (f1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM foo ORDER BY f1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM foo ORDER BY f1 ASC
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM foo ORDER BY f1 NULLS FIRST
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM foo ORDER BY f1 DESC
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM foo ORDER BY f1 DESC NULLS LAST
+-- !outcome ACCEPTED
+
+-- !query
+select * from onek2 where unique2 = 11 and stringu1 = 'ATAAAA'
+-- !outcome ACCEPTED
+
+-- !query
+select unique2 from onek2 where unique2 = 11 and stringu1 = 'ATAAAA'
+-- !outcome ACCEPTED
+
+-- !query
+select * from onek2 where unique2 = 11 and stringu1 < 'B'
+-- !outcome ACCEPTED
+
+-- !query
+select unique2 from onek2 where unique2 = 11 and stringu1 < 'B'
+-- !outcome ACCEPTED
+
+-- !query
+select unique2 from onek2 where unique2 = 11 and stringu1 < 'C'
+-- !outcome ACCEPTED
+
+-- !query
+select unique2 from onek2 where unique2 = 11 and stringu1 < 'B'
+-- !outcome ACCEPTED
+
+-- !query
+select unique1, unique2 from onek2
+  where (unique2 = 11 or unique1 = 0) and stringu1 < 'B'
+-- !outcome ACCEPTED
+
+-- !query
+select unique1, unique2 from onek2
+  where (unique2 = 11 and stringu1 < 'B') or unique1 = 0
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS x ORDER BY x
+-- !outcome ACCEPTED
+
+-- !query
+select * from (values (2),(null),(1)) v(k) where k = k order by k
+-- !outcome ACCEPTED
+
+-- !query
+select * from (values (2),(null),(1)) v(k) where k = k
+-- !outcome ACCEPTED
+
+-- !query
+drop table tmp
+-- !outcome ACCEPTED

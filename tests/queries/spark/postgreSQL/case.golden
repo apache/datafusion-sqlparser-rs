@@ -1,0 +1,203 @@
+-- !query
+CREATE TABLE CASE_TBL (
+  i integer,
+  f double
+) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE CASE2_TBL (
+  i integer,
+  j integer
+) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO CASE_TBL VALUES (1, 10.1)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO CASE_TBL VALUES (2, 20.2)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO CASE_TBL VALUES (3, -30.3)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO CASE_TBL VALUES (4, NULL)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO CASE2_TBL VALUES (1, -1)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO CASE2_TBL VALUES (2, -2)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO CASE2_TBL VALUES (3, -3)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO CASE2_TBL VALUES (2, -4)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO CASE2_TBL VALUES (1, NULL)
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO CASE2_TBL VALUES (NULL, -6)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '3' AS `One`,
+  CASE
+    WHEN 1 < 2 THEN 3
+  END AS `Simple WHEN`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '<NULL>' AS `One`,
+  CASE
+    WHEN 1 > 2 THEN 3
+  END AS `Simple default`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '3' AS `One`,
+  CASE
+    WHEN 1 < 2 THEN 3
+    ELSE 4
+  END AS `Simple ELSE`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '4' AS `One`,
+  CASE
+    WHEN 1 > 2 THEN 3
+    ELSE 4
+  END AS `ELSE default`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '6' AS `One`,
+  CASE
+    WHEN 1 > 2 THEN 3
+    WHEN 4 < 5 THEN 6
+    ELSE 7
+  END AS `Two WHEN with default`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '7' AS `None`,
+  CASE WHEN rand() < 0 THEN 1
+  END AS `NULL on no matches`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CASE WHEN 1=0 THEN 1/0 WHEN 1=1 THEN 1 ELSE 2/0 END
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CASE 1 WHEN 0 THEN 1/0 WHEN 1 THEN 1 ELSE 2/0 END
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CASE WHEN i > 100 THEN 1/0 ELSE 0 END FROM case_tbl
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CASE 'a' WHEN 'a' THEN 1 ELSE 2 END
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `Five`,
+  CASE
+    WHEN i >= 3 THEN i
+  END AS `>= 3 or Null`
+  FROM CASE_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `Five`,
+  CASE WHEN i >= 3 THEN (i + i)
+       ELSE i
+  END AS `Simplest Math`
+  FROM CASE_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `Five`, i AS `Value`,
+  CASE WHEN (i < 0) THEN 'small'
+       WHEN (i = 0) THEN 'zero'
+       WHEN (i = 1) THEN 'one'
+       WHEN (i = 2) THEN 'two'
+       ELSE 'big'
+  END AS `Category`
+  FROM CASE_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `Five`,
+  CASE WHEN ((i < 0) or (i < 0)) THEN 'small'
+       WHEN ((i = 0) or (i = 0)) THEN 'zero'
+       WHEN ((i = 1) or (i = 1)) THEN 'one'
+       WHEN ((i = 2) or (i = 2)) THEN 'two'
+       ELSE 'big'
+  END AS `Category`
+  FROM CASE_TBL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM CASE_TBL WHERE COALESCE(f,i) = 4
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM CASE_TBL WHERE NULLIF(f,i) = 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT COALESCE(a.f, b.i, b.j)
+  FROM CASE_TBL a, CASE2_TBL b
+-- !outcome ACCEPTED
+
+-- !query
+SELECT *
+  FROM CASE_TBL a, CASE2_TBL b
+  WHERE COALESCE(a.f, b.i, b.j) = 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS Five, NULLIF(a.i,b.i) AS `NULLIF(a.i,b.i)`,
+  NULLIF(b.i, 4) AS `NULLIF(b.i,4)`
+  FROM CASE_TBL a, CASE2_TBL b
+-- !outcome ACCEPTED
+
+-- !query
+SELECT '' AS `Two`, *
+  FROM CASE_TBL a, CASE2_TBL b
+  WHERE COALESCE(f,b.i) = 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT CASE
+  (CASE vol('bar')
+    WHEN 'foo' THEN 'it was foo!'
+    WHEN vol(null) THEN 'null input'
+    WHEN 'bar' THEN 'it was bar!' END
+  )
+  WHEN 'it was foo!' THEN 'foo recognized'
+  WHEN 'it was bar!' THEN 'bar recognized'
+  ELSE 'unrecognized' END
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE CASE_TBL
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE CASE2_TBL
+-- !outcome ACCEPTED

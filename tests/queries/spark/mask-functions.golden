@@ -1,0 +1,227 @@
+-- !query
+SELECT mask('AbCD123-@$#')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('AbCD123-@$#', 'Q')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('AbCD123-@$#', 'Q', 'q')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('AbCD123-@$#', 'Q', 'q', 'd')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('AbCD123-@$#', 'Q', 'q', 'd', 'o')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('AbCD123-@$#', 'Qa', 'qa', 'da', 'oa')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('AbCD123-@$#', NULL, 'q', 'd', 'o')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('AbCD123-@$#', NULL, NULL, 'd', 'o')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('AbCD123-@$#', NULL, NULL, NULL, 'o')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('AbCD123-@$#', NULL, NULL, NULL, NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(NULL, NULL, 'q', 'd', 'o')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(NULL, NULL, NULL, 'd', 'o')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(NULL, NULL, NULL, NULL, 'o')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('AbCD123-@$#', NULL, NULL, NULL, NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1) from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q') from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q', 'q')from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q', 'q', 'd') from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q', 'q', 'd', 'o') from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, NULL, 'q', 'd', 'o') from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, NULL, NULL, 'd', 'o') from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, NULL, NULL, NULL, 'o') from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, NULL, NULL, NULL, NULL) from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, NULL, 'q', 'd', 'o') from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q', NULL, 'd', 'o') from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q', 'q', NULL, 'o') from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q', 'q', 'd', NULL) from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(NULL, 'Q', 'q', 'd', NULL) from values ('AbCD123-@$#') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321', 'Q')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321', 'Q', 'q')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321', 'Q', 'q', 'd')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321', 'Q', 'q', 'd', '*')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321', NULL, 'q', 'd', '*')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321', NULL, NULL, 'd', '*')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321', NULL, NULL, NULL, '*')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321', NULL, NULL, NULL, NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(NULL, NULL, 'q', 'd', '*')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(NULL, NULL, NULL, 'd', '*')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(NULL, NULL, NULL, NULL, '*')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(NULL, NULL, NULL, NULL, NULL)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1) from values ('abcd-EFGH-8765-4321') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q') from values ('abcd-EFGH-8765-4321') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q', 'q')from values ('abcd-EFGH-8765-4321') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q', 'q', 'd') from values ('abcd-EFGH-8765-4321') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, 'Q', 'q', 'd', '*') from values ('abcd-EFGH-8765-4321') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, NULL, 'q', 'd', '*') from values ('abcd-EFGH-8765-4321') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, NULL, NULL, 'd', '*') from values ('abcd-EFGH-8765-4321') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, NULL, NULL, NULL, '*') from values ('abcd-EFGH-8765-4321') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, NULL, NULL, NULL, NULL) from values ('abcd-EFGH-8765-4321') as tab(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, replaceArg) from values('abcd-EFGH-8765-4321', 'a') as t(c1, replaceArg)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, replaceArg) from values('abcd-EFGH-8765-4321', 'ABC') as t(c1, replaceArg)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask(c1, replaceArg) from values('abcd-EFGH-8765-4321', 123) as t(c1, replaceArg)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321', 'A', 'w', '')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT mask('abcd-EFGH-8765-4321', 'A', 'abc')
+-- !outcome ACCEPTED

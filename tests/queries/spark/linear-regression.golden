@@ -1,0 +1,141 @@
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW testRegression AS SELECT * FROM VALUES
+(1, 10, null), (2, 10, 11), (2, 20, 22), (2, 25, null), (2, 30, 35), (2, null, 40)
+AS testRegression(k, y, x)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_count(y, x) FROM testRegression
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_count(y, x) FROM testRegression WHERE x IS NOT NULL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, count(*), regr_count(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, count(*) FILTER (WHERE x IS NOT NULL), regr_count(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_r2(y, x) FROM testRegression
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_r2(y, x) FROM testRegression WHERE x IS NOT NULL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, corr(y, x), regr_r2(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, corr(y, x) FILTER (WHERE x IS NOT NULL), regr_r2(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_avgx(y, x), regr_avgy(y, x) FROM testRegression
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_avgx(y, x), regr_avgy(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, avg(x), avg(y), regr_avgx(y, x), regr_avgy(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, avg(x) FILTER (WHERE x IS NOT NULL AND y IS NOT NULL), avg(y) FILTER (WHERE x IS NOT NULL AND y IS NOT NULL), regr_avgx(y, x), regr_avgy(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_sxx(y, x) FROM testRegression
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_sxx(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, regr_sxx(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, regr_sxx(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_sxy(y, x) FROM testRegression
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_sxy(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, regr_sxy(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, regr_sxy(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_syy(y, x) FROM testRegression
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_syy(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, regr_syy(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, regr_syy(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_slope(y, x) FROM testRegression
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_slope(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, regr_slope(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, regr_slope(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_intercept(y, x) FROM testRegression
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_intercept(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, regr_intercept(y, x) FROM testRegression GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT k, regr_intercept(y, x) FROM testRegression WHERE x IS NOT NULL AND y IS NOT NULL GROUP BY k
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_r2(k, x) FROM testRegression where k=2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT regr_r2(y, k) FROM testRegression where k=2
+-- !outcome ACCEPTED

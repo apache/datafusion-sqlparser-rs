@@ -1,0 +1,280 @@
+-- !query
+CREATE TABLE t (a STRING, b INT, c STRING, d STRING) USING parquet
+  OPTIONS (a '1', b '2', password 'password')
+  PARTITIONED BY (c, d) CLUSTERED BY (a) SORTED BY (b ASC) INTO 2 BUCKETS
+  COMMENT 'table_comment'
+  TBLPROPERTIES (t 'test', password 'password')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW temp_v AS SELECT * FROM t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW temp_Data_Source_View
+  USING org.apache.spark.sql.sources.DDLScanSource
+  OPTIONS (
+    From '1',
+    To '10',
+    Table 'test1')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW v AS SELECT * FROM t
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE t SET TBLPROPERTIES (e = '3')
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE t ADD PARTITION (c='Us', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE t
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED t AS JSON
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE t AS JSON
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+DESC FORMATTED t a AS JSON
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+DESC default.t
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE t
+-- !outcome ACCEPTED
+
+-- !query
+DESC FORMATTED t
+-- !outcome ACCEPTED
+
+-- !query
+DESC EXTENDED t
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE t UNSET TBLPROPERTIES (e)
+-- !outcome ACCEPTED
+
+-- !query
+DESC EXTENDED t
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE t UNSET TBLPROPERTIES (comment)
+-- !outcome ACCEPTED
+
+-- !query
+DESC EXTENDED t
+-- !outcome ACCEPTED
+
+-- !query
+DESC t PARTITION (c='Us', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+DESC EXTENDED t PARTITION (c='Us', d=1) AS JSON
+-- !outcome ACCEPTED
+
+-- !query
+DESC EXTENDED t PARTITION (c='Us', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+DESC FORMATTED t PARTITION (c='Us', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+DESC EXTENDED t PARTITION (C='Us', D=1)
+-- !outcome ACCEPTED
+
+-- !query
+DESC t PARTITION (c='Us', d=2)
+-- !outcome ACCEPTED
+
+-- !query
+DESC t PARTITION (c='Us')
+-- !outcome ACCEPTED
+
+-- !query
+DESC t PARTITION (c='Us', d)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+DROP SCHEMA IF EXISTS test_schema
+-- !outcome ACCEPTED
+
+-- !query
+CREATE SCHEMA test_schema DEFAULT COLLATION UNICODE
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE SCHEMA EXTENDED test_schema
+-- !outcome ACCEPTED
+
+-- !query
+ALTER SCHEMA test_schema DEFAULT COLLATION UTF8_LCASE
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE SCHEMA EXTENDED test_schema
+-- !outcome ACCEPTED
+
+-- !query
+DESC temp_v
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE temp_v
+-- !outcome ACCEPTED
+
+-- !query
+DESC FORMATTED temp_v
+-- !outcome ACCEPTED
+
+-- !query
+DESC EXTENDED temp_v
+-- !outcome ACCEPTED
+
+-- !query
+DESC temp_Data_Source_View
+-- !outcome ACCEPTED
+
+-- !query
+DESC temp_v PARTITION (c='Us', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+DESC v
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE v
+-- !outcome ACCEPTED
+
+-- !query
+DESC FORMATTED v
+-- !outcome ACCEPTED
+
+-- !query
+DESC EXTENDED v
+-- !outcome ACCEPTED
+
+-- !query
+DESC v PARTITION (c='Us', d=1)
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN DESC t
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN DESC EXTENDED t
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN EXTENDED DESC t
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN DESCRIBE t b
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN DESCRIBE t PARTITION (c='Us', d=2)
+-- !outcome ACCEPTED
+
+-- !query
+EXPLAIN DESCRIBE EXTENDED t PARTITION (c='Us', d=2) AS JSON
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE d (a STRING DEFAULT 'default-value', b INT DEFAULT 42) USING parquet COMMENT 'table_comment'
+-- !outcome ACCEPTED
+
+-- !query
+DESC d
+-- !outcome ACCEPTED
+
+-- !query
+DESC EXTENDED d
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED d
+-- !outcome ACCEPTED
+
+-- !query
+DESC FORMATTED d
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE e (a STRING DEFAULT CONCAT('a\n b\n ', 'c\n d'), b INT DEFAULT 42) USING parquet COMMENT 'table_comment'
+-- !outcome ACCEPTED
+
+-- !query
+DESC e
+-- !outcome ACCEPTED
+
+-- !query
+DESC EXTENDED e
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED e
+-- !outcome ACCEPTED
+
+-- !query
+DESC FORMATTED e
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE f USING json PARTITIONED BY (B, C) AS SELECT 'APACHE' A, CAST('SPARK' AS BINARY) B, TIMESTAMP'2018-11-17 13:33:33' C
+-- !outcome ACCEPTED
+
+-- !query
+DESC FORMATTED f PARTITION (B='SPARK', C=TIMESTAMP'2018-11-17 13:33:33')
+-- !outcome ACCEPTED
+
+-- !query
+DESC TABLE EXTENDED f PARTITION (B='SPARK', C=TIMESTAMP'2018-11-17 13:33:33') AS JSON
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW temp_v
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW temp_Data_Source_View
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE d
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE e
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE f
+-- !outcome ACCEPTED

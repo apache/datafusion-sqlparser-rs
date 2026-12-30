@@ -1,0 +1,186 @@
+-- !query
+create temp view l (a, b)
+as values
+    (1, 2.0),
+    (1, 2.0),
+    (2, 1.0),
+    (2, 1.0),
+    (3, 3.0),
+    (null, null),
+    (null, 5.0),
+    (6, null)
+-- !outcome ACCEPTED
+
+-- !query
+create temp view r (c, d)
+as values
+    (2, 3.0),
+    (2, 3.0),
+    (3, 2.0),
+    (4, 1.0),
+    (null, null),
+    (null, 5.0),
+    (6, null)
+-- !outcome ACCEPTED
+
+-- !query
+select *, (select count(*) from r where l.a = r.c) from l
+-- !outcome ACCEPTED
+
+-- !query
+select *, (select count(*) from r where l.a = r.c group by c) from l
+-- !outcome ACCEPTED
+
+-- !query
+select *, (select count(*) from r where l.a = r.c group by 'constant') from l
+-- !outcome ACCEPTED
+
+-- !query
+select *, (
+  select (count(*)) is null
+  from r
+  where l.a = r.c)
+from l
+-- !outcome ACCEPTED
+
+-- !query
+select *, (
+  select (count(*)) is null
+  from r
+  where l.a = r.c
+  group by r.c)
+from l
+-- !outcome ACCEPTED
+
+-- !query
+select *, (select count(*) from r where l.a = r.c having count(*) <= 1) from l
+-- !outcome ACCEPTED
+
+-- !query
+select *, (select count(*) from r where l.a = r.c having count(*) >= 2) from l
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW null_view(a, b) AS SELECT CAST(null AS int), CAST(null as int)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  (
+    SELECT
+      COUNT(null_view.a) AS result
+    FROM
+      null_view
+    WHERE
+      null_view.a = l.a
+  )
+FROM
+  l
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  (
+    SELECT
+      COUNT(null_view.a) AS result
+    FROM
+      null_view
+    WHERE
+      null_view.a = l.a
+    having count(*) > -1
+  )
+FROM
+  l
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  (
+    SELECT
+      COUNT(null_view.a) AS result
+    FROM
+      null_view
+    INNER JOIN r
+      ON r.c = null_view.a
+      AND r.c IS NOT NULL
+    WHERE
+      null_view.a = l.a
+  )
+FROM
+  l
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+(
+  SELECT
+    COUNT(null_view.a) AS result
+  FROM
+    null_view
+  INNER JOIN r
+    ON r.c = null_view.a
+    AND r.c IS NOT NULL
+  WHERE
+    null_view.a = l.a
+  HAVING COUNT(*) > -1
+)
+FROM
+  l
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+  (
+    SELECT
+      COUNT(f.a) AS result
+    FROM
+    (
+        SELECT a, b FROM null_view
+        INTERSECT
+        SELECT c, d FROM r WHERE c IS NOT NULL
+    ) AS f
+    WHERE
+      f.a = l.a
+  )
+FROM
+  l
+-- !outcome ACCEPTED
+
+-- !query
+SELECT
+(
+  SELECT
+    COUNT(f.a) AS result
+  FROM
+  (
+      SELECT a, b FROM null_view
+      INTERSECT
+      SELECT c, d FROM r WHERE c IS NOT NULL
+  ) AS f
+  WHERE
+    f.a = l.a
+  HAVING COUNT(*) > -1
+)
+FROM
+  l
+-- !outcome ACCEPTED
+
+-- !query
+set spark.sql.optimizer.decorrelateSubqueryLegacyIncorrectCountHandling.enabled = true
+-- !outcome ACCEPTED
+
+-- !query
+select *, (select count(*) from r where l.a = r.c) from l
+-- !outcome ACCEPTED
+
+-- !query
+select *, (select count(*) from r where l.a = r.c group by c) from l
+-- !outcome ACCEPTED
+
+-- !query
+select *, (select count(*) from r where l.a = r.c group by 'constant') from l
+-- !outcome ACCEPTED
+
+-- !query
+reset spark.sql.optimizer.decorrelateSubqueryLegacyIncorrectCountHandling.enabled
+-- !outcome ACCEPTED

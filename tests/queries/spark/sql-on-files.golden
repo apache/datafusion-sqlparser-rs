@@ -1,0 +1,91 @@
+-- !query
+CREATE DATABASE IF NOT EXISTS sql_on_files
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE sql_on_files.test_parquet USING PARQUET AS SELECT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM parquet.``
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM parquet.`/file/not/found`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM parquet.`${spark.sql.warehouse.dir}/sql_on_files.db/test_parquet`
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE sql_on_files.test_parquet
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE sql_on_files.test_orc USING ORC AS SELECT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM orc.``
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM orc.`/file/not/found`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM orc.`${spark.sql.warehouse.dir}/sql_on_files.db/test_orc`
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE sql_on_files.test_orc
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE sql_on_files.test_csv USING CSV AS SELECT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM csv.``
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM csv.`/file/not/found`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM csv.`${spark.sql.warehouse.dir}/sql_on_files.db/test_csv`
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE sql_on_files.test_csv
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE sql_on_files.test_json USING JSON AS SELECT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM json.``
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM json.`/file/not/found`
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM json.`${spark.sql.warehouse.dir}/sql_on_files.db/test_json`
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE sql_on_files.test_json
+-- !outcome ACCEPTED
+
+-- !query
+DROP DATABASE sql_on_files
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM json.`https://raw.githubusercontent.com/apache/spark/refs/heads/master/examples/src/main/resources/employees.json`
+-- !outcome ACCEPTED

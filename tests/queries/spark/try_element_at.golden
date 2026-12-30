@@ -1,0 +1,31 @@
+-- !query
+SELECT try_element_at(array(1, 2, 3), 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_element_at(array(1, 2, 3), 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_element_at(array(1, 2, 3), 3)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_element_at(array(1, 2, 3), 4)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_element_at(array(1, 2, 3), -1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_element_at(array(1, 2, 3), -4)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_element_at(map('a','b'), 'a')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT try_element_at(map('a','b'), 'abc')
+-- !outcome ACCEPTED

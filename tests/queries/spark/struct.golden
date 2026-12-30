@@ -1,0 +1,59 @@
+-- !query
+CREATE TEMPORARY VIEW tbl_x AS VALUES
+  (1, NAMED_STRUCT('C', 'gamma', 'D', 'delta')),
+  (2, NAMED_STRUCT('C', 'epsilon', 'D', 'eta')),
+  (3, NAMED_STRUCT('C', 'theta', 'D', 'iota'))
+  AS T(ID, ST)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT STRUCT('alpha', 'beta') ST
+-- !outcome ACCEPTED
+
+-- !query
+SELECT STRUCT('alpha' AS A, 'beta' AS B) ST
+-- !outcome ACCEPTED
+
+-- !query
+SELECT ID, STRUCT(ST.*) NST FROM tbl_x
+-- !outcome ACCEPTED
+
+-- !query
+SELECT ID, STRUCT(ST.*,CAST(ID AS STRING) AS E) NST FROM tbl_x
+-- !outcome ACCEPTED
+
+-- !query
+SELECT ID, STRUCT(CAST(ID AS STRING) AS AA, ST.*) NST FROM tbl_x
+-- !outcome ACCEPTED
+
+-- !query
+SELECT ID, STRUCT(ST.*).C NST FROM tbl_x
+-- !outcome ACCEPTED
+
+-- !query
+SELECT ID, STRUCT(ST.C, ST.D).D NST FROM tbl_x
+-- !outcome ACCEPTED
+
+-- !query
+SELECT ID, STRUCT(ST.C as STC, ST.D as STD).STD FROM tbl_x
+-- !outcome ACCEPTED
+
+-- !query
+SELECT STRUCT(1 AS a) AS b, b AS c
+-- !outcome ACCEPTED
+
+-- !query
+SELECT STRUCT(col1 AS a) AS b, b AS c FROM VALUES(1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT STRUCT(1 AS a) AS b, b AS c GROUP BY b
+-- !outcome ACCEPTED
+
+-- !query
+SELECT STRUCT(col1 AS a) AS b, b AS c FROM VALUES(1) GROUP BY b
+-- !outcome ACCEPTED
+
+-- !query
+SELECT MAX(STRUCT(1 AS a)), 2 AS b, b AS c GROUP BY b
+-- !outcome ACCEPTED

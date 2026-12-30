@@ -1,0 +1,43 @@
+-- !query
+SELECT array_join(array(true, false), ', ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array_join(array(2Y, 1Y), ', ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array_join(array(2S, 1S), ', ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array_join(array(2, 1), ', ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array_join(array(2L, 1L), ', ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array_join(array(9223372036854775809, 9223372036854775808), ', ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array_join(array(2.0D, 1.0D), ', ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array_join(array(float(2.0), float(1.0)), ', ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array_join(array(date '2016-03-14', date '2016-03-13'), ', ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array_join(array(timestamp '2016-11-15 20:54:00.000', timestamp '2016-11-12 20:54:00.000'), ', ')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT array_join(array('a', 'b'), ', ')
+-- !outcome ACCEPTED

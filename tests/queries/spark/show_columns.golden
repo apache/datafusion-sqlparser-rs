@@ -1,0 +1,99 @@
+-- !query
+CREATE DATABASE showdb
+-- !outcome ACCEPTED
+
+-- !query
+USE showdb
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE showcolumn1 (col1 int, `col 2` int) USING json
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE showcolumn2 (price int, qty int, year int, month int) USING parquet partitioned by (year, month)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW showColumn3 (col3 int, `col 4` int) USING json
+-- !outcome ACCEPTED
+
+-- !query
+CREATE GLOBAL TEMP VIEW showColumn4 AS SELECT 1 as col1, 'abc' as `col 5`
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showcolumn1
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showdb.showcolumn1
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showcolumn1 FROM showdb
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showcolumn2 IN showdb
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN badtable FROM showdb
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showdb.showcolumn1 from SHOWDB
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showdb.showcolumn1 FROM baddb
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showcolumn3
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showdb.showcolumn3
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showcolumn3 FROM showdb
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showcolumn4
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN global_temp.showcolumn4
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS IN showcolumn4 FROM global_temp
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE showcolumn1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE showColumn2
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW  showcolumn3
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW  global_temp.showcolumn4
+-- !outcome ACCEPTED
+
+-- !query
+use default
+-- !outcome ACCEPTED
+
+-- !query
+DROP DATABASE showdb
+-- !outcome ACCEPTED

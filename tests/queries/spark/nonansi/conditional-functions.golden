@@ -1,0 +1,80 @@
+-- !query
+CREATE TABLE conditional_t USING PARQUET AS SELECT c1, c2 FROM VALUES(1d, 0),(2d, 1),(null, 1),(CAST('NaN' AS DOUBLE), 0) AS t(c1, c2)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT nanvl(c2, c1/c2 + c1/c2) FROM conditional_t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT nanvl(c2, 1/0) FROM conditional_t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT nanvl(1-0, 1/0) FROM conditional_t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT if(c2 >= 0, 1-0, 1/0) from conditional_t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT if(1 == 1, 1, 1/0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT if(1 != 1, 1/0, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT coalesce(c2, 1/0) from conditional_t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT coalesce(1, 1/0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT coalesce(null, 1, 1/0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT case when c2 >= 0 then 1 else 1/0 end from conditional_t
+-- !outcome ACCEPTED
+
+-- !query
+SELECT case when 1 < 2 then 1 else 1/0 end
+-- !outcome ACCEPTED
+
+-- !query
+SELECT case when 1 > 2 then 1/0 else 1 end
+-- !outcome ACCEPTED
+
+-- !query
+SELECT nullifzero(0),
+  nullifzero(cast(0 as tinyint)),
+  nullifzero(cast(0 as bigint)),
+  nullifzero('0'),
+  nullifzero(0.0),
+  nullifzero(1),
+  nullifzero(null)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT nullifzero('abc')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT zeroifnull(null),
+  zeroifnull(1),
+  zeroifnull(cast(1 as tinyint)),
+  zeroifnull(cast(1 as bigint))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT zeroifnull('abc')
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE conditional_t
+-- !outcome ACCEPTED

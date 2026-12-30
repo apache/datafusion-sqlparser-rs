@@ -1,0 +1,42 @@
+-- !query
+create table t as
+  select named_struct('u', named_struct('member0', member0, 'member1', member1)) as s
+  from values (1, null), (null,  'a') tab(member0, member1)
+-- !outcome ACCEPTED
+
+-- !query
+declare avro_schema string
+-- !outcome ACCEPTED
+
+-- !query
+set variable avro_schema =
+  '{ "type": "record", "name": "struct", "fields": [{ "name": "u", "type": ["int","string"] }] }'
+-- !outcome ACCEPTED
+
+-- !query
+select from_avro(s, 42, map()) from t
+-- !outcome ACCEPTED
+
+-- !query
+select from_avro(s, avro_schema, 42) from t
+-- !outcome ACCEPTED
+
+-- !query
+select to_avro(s, 42) from t
+-- !outcome ACCEPTED
+
+-- !query
+select to_avro(s, avro_schema) as result from t
+-- !outcome ACCEPTED
+
+-- !query
+select from_avro(result, avro_schema, map()).u from (select null as result)
+-- !outcome ACCEPTED
+
+-- !query
+drop temporary variable avro_schema
+-- !outcome ACCEPTED
+
+-- !query
+drop table t
+-- !outcome ACCEPTED

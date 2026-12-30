@@ -1,0 +1,1043 @@
+-- !query
+SET spark.sql.ansi.enabled = true
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE title STRING
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = '-- Basic sanity --'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE var1 INT = 5
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 6
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'Create Variable - Success Cases'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE VARIABLE var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'Expect: INT, NULL', typeof(var1), var1
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 DOUBLE
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'Expect: DOUBLE, NULL', typeof(var1), var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 TIMESTAMP
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'Expect: TIMESTAMP, NULL', typeof(var1), var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'Create Variable - Failure Cases'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE VARIABLE IF NOT EXISTS var1 INT
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP TEMPORARY VARIABLE IF EXISTS var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'Drop Variable'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE VAR var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VAR var1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE IF EXISTS var1
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE VARIABLE var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+DROP VARIABLE var1
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP VARIABLE system.session.var1
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'Test qualifiers - success'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE VARIABLE var1 INT DEFAULT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 as Expected, var1 as Unqualified, session.var1 AS SchemaQualified, system.session.var1 AS fullyQualified
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 2 as Expected, var1 as Unqualified, session.var1 AS SchemaQualified, system.session.var1 AS fullyQualified
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE session.var1 INT DEFAULT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 as Expected, var1 as Unqualified, session.var1 AS SchemaQualified, system.session.var1 AS fullyQualified
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE session.var1 = 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 2 as Expected, var1 as Unqualified, session.var1 AS SchemaQualified, system.session.var1 AS fullyQualified
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE system.session.var1 INT DEFAULT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 as Expected, var1 as Unqualified, session.var1 AS SchemaQualified, system.session.var1 AS fullyQualified
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE system.session.var1 = 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 2 as Expected, var1 as Unqualified, session.var1 AS SchemaQualified, system.session.var1 AS fullyQualified
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE sySteM.sEssIon.vAr1 INT DEFAULT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 as Expected, var1 as Unqualified, sessIon.Var1 AS SchemaQualified, System.sessiOn.var1 AS fullyQualified
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE sYstem.sesSiOn.vaR1 = 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 2 as Expected, VAR1 as Unqualified, SESSION.VAR1 AS SchemaQualified, SYSTEM.SESSION.VAR1 AS fullyQualified
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE session.var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE system.session.var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE sysTem.sesSion.vAr1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'Test variable in aggregate'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT (SELECT MAX(id) FROM RANGE(10) WHERE id < title) FROM VALUES 1, 2 AS t(title)
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'Test qualifiers - fail'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE builtin.var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE system.sesion.var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE sys.session.var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var
+-- !outcome ACCEPTED
+
+-- !query
+SELECT ses.var1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT b.sesson.var1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT builtn.session.var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE ses.var1 = 1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE builtn.session.var1 = 1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'Test DEFAULT on create - success'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS Expected, var1 AS result
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 DOUBLE DEFAULT 1 + RAND(5)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT true AS Expected, var1 >= 1 AS result
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 = 'Hello'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'STRING, Hello' AS Expected, typeof(var1) AS type, var1 AS result
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 DEFAULT NULL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'VOID, NULL' AS Expected, typeof(var1) AS type, var1 AS result
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE INT DEFAULT 5.0
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'INT, 5' AS Expected, typeof(var1) AS type, var1 AS result
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 MAP<string, double> DEFAULT MAP('Hello', 5.1, 'World', -7.1E10)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'MAP<string, double>, [Hello -> 5.1, World -> -7E10]' AS Expected, typeof(var1) AS type, var1 AS result
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT NULL
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'NULL' AS Expected, var1 AS result
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 STRING DEFAULT CURRENT_DATABASE()
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 'true' AS Expected, length(var1) > 0 AS result
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE var1
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SET VARIABLE title = 'Test DEFAULT on create - failures'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT (SELECT c1 FROM VALUES(1) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 1 / 0
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 SMALLINT DEFAULT 100000
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'SET VARIABLE - single target'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 5
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 7
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VAR var1 = 8
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = (SELECT c1 FROM VALUES(1) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = (SELECT c1 FROM VALUES(1) AS T(c1) WHERE 1=0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `null`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = (SELECT c1 FROM VALUES(1.0) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = (SELECT c1 FROM VALUES(1.0E10) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = (SELECT c1 FROM VALUES(1), (2) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = (SELECT c1, c1 FROM VALUES(1), (2) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = (SELECT c1 FROM VALUES('hello') AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 5
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = var1 + 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'SET VARIABLE - comma separated target'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 5
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var2 STRING DEFAULT 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var3 DOUBLE DEFAULT 2
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 6, var2 = 'world', var3 = pi()
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `6`, var2 AS `world` , var3 as `3.14...`
+-- !outcome ACCEPTED
+
+-- !query
+SET VAR var1 = 7, var2 = 'universe', var3 = -1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `7`, var2 AS `universe` , var3 as `-1`
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 5
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var2 STRING DEFAULT 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var3 DOUBLE DEFAULT 2
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = var3, var2 = ascii(var1), var3 = var1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `2`, var2 AS `104`, var3 AS `5`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = var3, var2 = INTERVAL'5' HOUR, var3 = var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 1, var2 = 0, vAr1 = 1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var3
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'DECLARE VARIABLE - multiple variables declared at once'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE VARIABLE var1, var2, var3 INT
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE VARIABLE var4, var5, var6 INT DEFAULT CAST(RAND(0) * 10 AS INT)
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE VARIABLE var7, var8, var9 DEFAULT 5
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var4 = var5, var4 = var6, var5 = var6
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1, var2, var3 DOUBLE
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var4, var5, var6 DOUBLE DEFAULT RAND(0)
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var7, var8, var9 DEFAULT 1.5
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var4 = var5, var4 = var6, var5 = var6
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var3
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var4
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var5
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var6
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var7
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var8
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var9
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'DECLARE VARIABLE - duplicate names'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE VARIABLE var1, var2, vAr1 INT
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1, var2, vAr1 INT
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'SET VARIABLE - row assignment'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 5
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var2 STRING DEFAULT 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var3 DOUBLE DEFAULT 2
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1) = (SELECT c1 FROM VALUES(1) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VAR (var1) = (SELECT c1 FROM VALUES(2) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1, var2) = (SELECT c1, c2 FROM VALUES(10, 11) AS T(c1, c2))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `10`, var2 AS `11`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1, var2, var3) = (SELECT c1, c2, c3 FROM VALUES(100, 110, 120) AS T(c1, c2, c3))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `100`, var2 AS `110`, var3 AS `120`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1, var2, var3) = (SELECT c1, c2, c3 FROM VALUES(100, 110, 120) AS T(c1, c2, c3) WHERE 1 = 0)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `NULL`, var2 AS `NULL`, var3 AS `NULL`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE () = (SELECT 1)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+SET VARIABLE (var1, var2, var3) = (SELECT c1, c2, c3 FROM VALUES(100, 110, 120), (-100, -110, -120) AS T(c1, c2, c3))
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1, var2, var3) = (SELECT c1, c2 FROM VALUES(100, 110, 120) AS T(c1, c2, c3))
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1, var2, var3) = (SELECT c1, c2, c3, c1 FROM VALUES(100, 110, 120) AS T(c1, c2, c3))
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1, var2, var1) = (SELECT c1, c2, c3, c1 FROM VALUES(100, 110, 120) AS T(c1, c2, c3))
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var3
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'DEFAULT expression usage'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 STRING DEFAULT 'default1'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var2 STRING DEFAULT 'default2'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var3 STRING DEFAULT 'default3'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = DEFAULT
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `default`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'hello1'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'hello2'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'hello3'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = DEFAULT, var2 = DEFAULT, var3 = DEFAULT
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `default1`, var2 AS `default2`, var3 AS `default3`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1) = (SELECT DEFAULT FROM VALUES(1) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `default`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1) = (SELECT DEFAULT FROM VALUES('world') AS T(default))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `world`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1) = (SELECT DEFAULT FROM VALUES(1) AS T(c1) LIMIT 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `default`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1) = (SELECT DEFAULT FROM VALUES(1),(2),(3) AS T(c1) LIMIT 1 OFFSET 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `default`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1) = (SELECT DEFAULT FROM VALUES(1),(2),(3) AS T(c1) OFFSET 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `default`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1) = (WITH v1(c1) AS (VALUES(1) AS T(c1)) SELECT DEFAULT FROM VALUES(1),(2),(3) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `default`
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = 'Hello' || DEFAULT
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1) = (VALUES(DEFAULT))
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE (var1) = (WITH v1(c1) AS (VALUES(1) AS T(c1)) SELECT DEFAULT + 1 FROM VALUES(1),(2),(3) AS T(c1))
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE var1 = session.default
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var3
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'SET command'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 1
+-- !outcome ACCEPTED
+
+-- !query
+SET x.var1 = 5
+-- !outcome ACCEPTED
+
+-- !query
+SET x = 5
+-- !outcome ACCEPTED
+
+-- !query
+SET system.x.var = 5
+-- !outcome ACCEPTED
+
+-- !query
+SET x.session.var1 = 5
+-- !outcome ACCEPTED
+
+-- !query
+SET var1 = 5
+-- !outcome ACCEPTED
+
+-- !query
+SET session.var1 = 5
+-- !outcome ACCEPTED
+
+-- !query
+SET system.session.var1 = 5
+-- !outcome ACCEPTED
+
+-- !query
+SET vAr1 = 5
+-- !outcome ACCEPTED
+
+-- !query
+SET seSSion.var1 = 5
+-- !outcome ACCEPTED
+
+-- !query
+SET sYStem.session.var1 = 5
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 AS `2` FROM VALUES(2) AS T(var1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT c1 AS `2` FROM VALUES(2) AS T(var1), LATERAL(SELECT var1) AS TT(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT session.var1 AS `1` FROM VALUES(2) AS T(var1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT c1 AS `1` FROM VALUES(2) AS T(var1), LATERAL(SELECT session.var1) AS TT(c1)
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'variable references -- visibility'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 1
+-- !outcome ACCEPTED
+
+-- !query
+VALUES (var1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT sum(var1) FROM VALUES(1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT var1 + SUM(0) FROM VALUES(1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT substr('12345', var1, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 FROM VALUES(1, 2) AS T(c1, c2) GROUP BY c1 + var1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT c1, sum(c2) FROM VALUES(1, 2) AS T(c1, c2) GROUP BY c1 HAVING sum(c1) != var1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 FROM VALUES(1) AS T(c1) WHERE c1 IN (var1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT sum(c1) FILTER (c1 != var1) FROM VALUES(1, 2), (2, 3) AS T(c1, c2)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT array(1, 2, 4)[var1]
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 FROM VALUES(1) AS T(c1) WHERE c1 = var1
+-- !outcome ACCEPTED
+
+-- !query
+WITH v1 AS (SELECT var1 AS c1) SELECT c1 AS `1` FROM v1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE TEMPORARY VIEW v AS SELECT var1 AS c1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW v
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'variable references -- prohibited'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 INT DEFAULT 1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW v AS SELECT var1 AS c1
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS V
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED
+
+-- !query
+SET VARIABLE title = 'variable references -- test constant folding'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE OR REPLACE VARIABLE var1 STRING DEFAULT 'a INT'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT from_json('{"a": 1}', var1)
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE var1
+-- !outcome ACCEPTED

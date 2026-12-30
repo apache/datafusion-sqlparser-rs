@@ -1,0 +1,127 @@
+-- !query
+CREATE TEMPORARY VIEW t AS SELECT 'aa' as a
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as byte) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as short) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as int) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as long) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as float) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as double) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as decimal) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as boolean) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as timestamp) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as date) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as binary) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as array<string>) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as struct<s:string>) from t
+-- !outcome ACCEPTED
+
+-- !query
+select cast(a as map<string, string>) from t
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp(a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select to_timestamp('2018-01-01', a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select to_unix_timestamp(a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select to_unix_timestamp('2018-01-01', a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select unix_timestamp(a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select unix_timestamp('2018-01-01', a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select from_unixtime(a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select from_unixtime('2018-01-01', a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select next_day(a, 'MO') from t
+-- !outcome ACCEPTED
+
+-- !query
+select next_day('2018-01-01', a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select trunc(a, 'MM') from t
+-- !outcome ACCEPTED
+
+-- !query
+select trunc('2018-01-01', a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select unhex('-123')
+-- !outcome ACCEPTED
+
+-- !query
+select sha2(a, a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select get_json_object(a, a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select json_tuple(a, a) from t
+-- !outcome ACCEPTED
+
+-- !query
+select from_json(a, 'a INT') from t
+-- !outcome ACCEPTED

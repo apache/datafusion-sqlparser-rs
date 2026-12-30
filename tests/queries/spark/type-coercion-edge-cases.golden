@@ -1,0 +1,19 @@
+-- !query
+CREATE TABLE t1(col1 TIMESTAMP, col2 MAP<BIGINT, DOUBLE>)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT MEAN(col1) FROM t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col2.field FROM t1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT NULL:a AS b
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE t1
+-- !outcome ACCEPTED

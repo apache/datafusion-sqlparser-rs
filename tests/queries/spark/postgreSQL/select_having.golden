@@ -1,0 +1,91 @@
+-- !query
+CREATE TABLE test_having (a int, b int, c string, d string) USING parquet
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO test_having VALUES (0, 1, 'XXXX', 'A')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO test_having VALUES (1, 2, 'AAAA', 'b')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO test_having VALUES (2, 2, 'AAAA', 'c')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO test_having VALUES (3, 3, 'BBBB', 'D')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO test_having VALUES (4, 3, 'BBBB', 'e')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO test_having VALUES (5, 3, 'bbbb', 'F')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO test_having VALUES (6, 4, 'cccc', 'g')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO test_having VALUES (7, 4, 'cccc', 'h')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO test_having VALUES (8, 4, 'CCCC', 'I')
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO test_having VALUES (9, 4, 'CCCC', 'j')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT b, c FROM test_having
+	GROUP BY b, c HAVING count(*) = 1 ORDER BY b, c
+-- !outcome ACCEPTED
+
+-- !query
+SELECT b, c FROM test_having
+	GROUP BY b, c HAVING b = 3 ORDER BY b, c
+-- !outcome ACCEPTED
+
+-- !query
+SELECT c, max(a) FROM test_having
+	GROUP BY c HAVING count(*) > 2 OR min(a) = max(a)
+	ORDER BY c
+-- !outcome ACCEPTED
+
+-- !query
+SELECT min(a), max(a) FROM test_having HAVING min(a) = max(a)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT min(a), max(a) FROM test_having HAVING min(a) < max(a)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT a FROM test_having HAVING min(a) < max(a)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS one FROM test_having HAVING a > 1
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS one FROM test_having HAVING 1 > 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS one FROM test_having HAVING 1 < 2
+-- !outcome ACCEPTED
+
+-- !query
+SELECT 1 AS one FROM test_having WHERE 1/a = 1 HAVING 1 < 2
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE test_having
+-- !outcome ACCEPTED

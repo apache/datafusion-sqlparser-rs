@@ -1,0 +1,979 @@
+-- !query
+SET hivevar:colname = 'c'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER(${colname} || '_1') FROM VALUES(1) AS T(c_1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER('c1') FROM VALUES(1) AS T(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER('t.c1') FROM VALUES(1) AS T(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER('`t`.c1') FROM VALUES(1) AS T(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER('`c 1`') FROM VALUES(1) AS T(`c 1`)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER('``') FROM VALUES(1) AS T(``)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER('c' || '1') FROM VALUES(1) AS T(c1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE SCHEMA IF NOT EXISTS s
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE s.tab(c1 INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+USE SCHEMA s
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO IDENTIFIER('ta' || 'b') VALUES(1)
+-- !outcome ACCEPTED
+
+-- !query
+DELETE FROM IDENTIFIER('ta' || 'b') WHERE 1=0
+-- !outcome ACCEPTED
+
+-- !query
+UPDATE IDENTIFIER('ta' || 'b') SET c1 = 2
+-- !outcome ACCEPTED
+
+-- !query
+MERGE INTO IDENTIFIER('ta' || 'b') AS t USING IDENTIFIER('ta' || 'b') AS s ON s.c1 = t.c1
+  WHEN MATCHED THEN UPDATE SET c1 = 3
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM IDENTIFIER('tab')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM IDENTIFIER('s.tab')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM IDENTIFIER('`s`.`tab`')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM IDENTIFIER('t' || 'a' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+USE SCHEMA default
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE s.tab
+-- !outcome ACCEPTED
+
+-- !query
+DROP SCHEMA s
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER('COAL' || 'ESCE')(NULL, 1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER('abs')(c1) FROM VALUES(-1) AS T(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM IDENTIFIER('ra' || 'nge')(0, 1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE IDENTIFIER('tab')(c1 INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS IDENTIFIER('ta' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE SCHEMA identifier_clauses
+-- !outcome ACCEPTED
+
+-- !query
+USE identifier_clauses
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE IDENTIFIER('ta' || 'b')(c1 INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS IDENTIFIER('identifier_clauses.' || 'tab')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE IDENTIFIER('identifier_clauses.' || 'tab')(c1 INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+REPLACE TABLE IDENTIFIER('identifier_clauses.' || 'tab')(c1 INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+CACHE TABLE IDENTIFIER('ta' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+UNCACHE TABLE IDENTIFIER('ta' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS IDENTIFIER('ta' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+USE default
+-- !outcome ACCEPTED
+
+-- !query
+DROP SCHEMA identifier_clauses
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tab(c1 INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO tab VALUES (1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT c1 FROM tab
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE IDENTIFIER('ta' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+ANALYZE TABLE IDENTIFIER('ta' || 'b') COMPUTE STATISTICS
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE IDENTIFIER('ta' || 'b') ADD COLUMN c2 INT
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TBLPROPERTIES IDENTIFIER('ta' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS FROM IDENTIFIER('ta' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+COMMENT ON TABLE IDENTIFIER('ta' || 'b') IS 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+REFRESH TABLE IDENTIFIER('ta' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+REPAIR TABLE IDENTIFIER('ta' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+TRUNCATE TABLE IDENTIFIER('ta' || 'b')
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS tab
+-- !outcome ACCEPTED
+
+-- !query
+CREATE OR REPLACE VIEW IDENTIFIER('v')(c1) AS VALUES(1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM v
+-- !outcome ACCEPTED
+
+-- !query
+ALTER VIEW IDENTIFIER('v') AS VALUES(2)
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IDENTIFIER('v')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY VIEW IDENTIFIER('v')(c1) AS VALUES(1)
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IDENTIFIER('v')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE SCHEMA IDENTIFIER('id' || 'ent')
+-- !outcome ACCEPTED
+
+-- !query
+ALTER SCHEMA IDENTIFIER('id' || 'ent') SET PROPERTIES (somekey = 'somevalue')
+-- !outcome ACCEPTED
+
+-- !query
+ALTER SCHEMA IDENTIFIER('id' || 'ent') SET LOCATION 'someloc'
+-- !outcome ACCEPTED
+
+-- !query
+COMMENT ON SCHEMA IDENTIFIER('id' || 'ent') IS 'some comment'
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE SCHEMA IDENTIFIER('id' || 'ent')
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLES IN IDENTIFIER('id' || 'ent')
+-- !outcome ACCEPTED
+
+-- !query
+SHOW TABLE EXTENDED IN IDENTIFIER('id' || 'ent') LIKE 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+USE IDENTIFIER('id' || 'ent')
+-- !outcome ACCEPTED
+
+-- !query
+SHOW CURRENT SCHEMA
+-- !outcome ACCEPTED
+
+-- !query
+USE SCHEMA IDENTIFIER('id' || 'ent')
+-- !outcome ACCEPTED
+
+-- !query
+USE SCHEMA default
+-- !outcome ACCEPTED
+
+-- !query
+DROP SCHEMA IDENTIFIER('id' || 'ent')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE SCHEMA ident
+-- !outcome ACCEPTED
+
+-- !query
+CREATE FUNCTION IDENTIFIER('ident.' || 'myDoubleAvg') AS 'test.org.apache.spark.sql.MyDoubleAvg'
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE FUNCTION IDENTIFIER('ident.' || 'myDoubleAvg')
+-- !outcome ACCEPTED
+
+-- !query
+REFRESH FUNCTION IDENTIFIER('ident.' || 'myDoubleAvg')
+-- !outcome ACCEPTED
+
+-- !query
+DROP FUNCTION IDENTIFIER('ident.' || 'myDoubleAvg')
+-- !outcome ACCEPTED
+
+-- !query
+DROP SCHEMA ident
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY FUNCTION IDENTIFIER('my' || 'DoubleAvg') AS 'test.org.apache.spark.sql.MyDoubleAvg'
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY FUNCTION IDENTIFIER('my' || 'DoubleAvg')
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE var = 'sometable'
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE IDENTIFIER(var)(c1 INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+SET VAR var = 'c1'
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER(var) FROM VALUES(1) AS T(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SET VAR var = 'some'
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IDENTIFIER(var || 'table')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER('c 1') FROM VALUES(1) AS T(`c 1`)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT IDENTIFIER('') FROM VALUES(1) AS T(``)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+VALUES(IDENTIFIER(CAST(NULL AS STRING)))
+-- !outcome ACCEPTED
+
+-- !query
+VALUES(IDENTIFIER(1))
+-- !outcome ACCEPTED
+
+-- !query
+VALUES(IDENTIFIER(SUBSTR('HELLO', 1, RAND() + 1)))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT `IDENTIFIER`('abs')(c1) FROM VALUES(-1) AS T(c1)
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE t(col1 INT)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM IDENTIFIER((SELECT 't'))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM (SELECT IDENTIFIER((SELECT 'col1')) FROM IDENTIFIER((SELECT 't')))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER((SELECT 'col1')) FROM VALUES(1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT col1, IDENTIFIER((SELECT col1)) FROM VALUES(1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT IDENTIFIER((SELECT 'col1', 'col2')) FROM VALUES(1,2)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+DROP TABLE t
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE IDENTIFIER(1)(c1 INT) USING csv
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE IDENTIFIER('a.b.c')(c1 INT) USING csv
+-- !outcome ACCEPTED
+
+-- !query
+CREATE VIEW IDENTIFIER('a.b.c')(c1) AS VALUES(1)
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IDENTIFIER('a.b.c')
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IDENTIFIER('a.b.c')
+-- !outcome ACCEPTED
+
+-- !query
+COMMENT ON TABLE IDENTIFIER('a.b.c.d') IS 'hello'
+-- !outcome ACCEPTED
+
+-- !query
+VALUES(IDENTIFIER(1)())
+-- !outcome ACCEPTED
+
+-- !query
+VALUES(IDENTIFIER('a.b.c.d')())
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY FUNCTION IDENTIFIER('default.my' || 'DoubleAvg') AS 'test.org.apache.spark.sql.MyDoubleAvg'
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+DROP TEMPORARY FUNCTION IDENTIFIER('default.my' || 'DoubleAvg')
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+CREATE TEMPORARY VIEW IDENTIFIER('default.v')(c1) AS VALUES(1)
+-- !outcome OTHER_PARSE_ERROR
+
+-- !query
+create temporary view identifier('v1') as (select my_col from (values (1), (2), (1) as (my_col)) group by 1)
+-- !outcome ACCEPTED
+
+-- !query
+cache table identifier('t1') as (select my_col from (values (1), (2), (1) as (my_col)) group by 1)
+-- !outcome ACCEPTED
+
+-- !query
+create table identifier('t2') using csv as (select my_col from (values (1), (2), (1) as (my_col)) group by 1)
+-- !outcome ACCEPTED
+
+-- !query
+insert into identifier('t2') select my_col from (values (3) as (my_col)) group by 1
+-- !outcome ACCEPTED
+
+-- !query
+drop view v1
+-- !outcome ACCEPTED
+
+-- !query
+drop table t1
+-- !outcome ACCEPTED
+
+-- !query
+drop table t2
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE agg = 'max'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE col = 'c1'
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE tab = 'T'
+-- !outcome ACCEPTED
+
+-- !query
+WITH S(c1, c2) AS (VALUES(1, 2), (2, 3)),
+     T(c1, c2) AS (VALUES ('a', 'b'), ('c', 'd'))
+SELECT IDENTIFIER(agg)(IDENTIFIER(col)) FROM IDENTIFIER(tab)
+-- !outcome ACCEPTED
+
+-- !query
+WITH S(c1, c2) AS (VALUES(1, 2), (2, 3)),
+     T(c1, c2) AS (VALUES ('a', 'b'), ('c', 'd'))
+SELECT IDENTIFIER('max')(IDENTIFIER('c1')) FROM IDENTIFIER('T')
+-- !outcome ACCEPTED
+
+-- !query
+WITH ABC(c1, c2) AS (VALUES(1, 2), (2, 3))
+SELECT IDENTIFIER('max')(IDENTIFIER('c1')) FROM IDENTIFIER('A' || 'BC')
+-- !outcome ACCEPTED
+
+-- !query
+SELECT row_number() OVER IDENTIFIER('x.win') FROM VALUES(1) AS T(c1) WINDOW win AS (ORDER BY c1)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT T1.c1 FROM VALUES(1) AS T1(c1) JOIN VALUES(1) AS T2(c1) USING (IDENTIFIER('c1'))
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT IDENTIFIER('t').c1 FROM VALUES(1) AS T(c1)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT map('a', 1).IDENTIFIER('a') FROM VALUES(1) AS T(c1)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT named_struct('a', 1).IDENTIFIER('a') FROM VALUES(1) AS T(c1)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT * FROM s.IDENTIFIER('tab')
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT * FROM IDENTIFIER('s').IDENTIFIER('tab')
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT * FROM IDENTIFIER('s').tab
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT row_number() OVER IDENTIFIER('win') FROM VALUES(1) AS T(c1) WINDOW win AS (ORDER BY c1)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT row_number() OVER win FROM VALUES(1) AS T(c1) WINDOW IDENTIFIER('win') AS (ORDER BY c1)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT 1 AS IDENTIFIER('col1')
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT my_table.* FROM VALUES (1, 2) AS IDENTIFIER('my_table')(IDENTIFIER('c1'), IDENTIFIER('c2'))
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+WITH identifier('v')(identifier('c1')) AS (VALUES(1)) (SELECT c1 FROM v)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+CREATE OR REPLACE VIEW v(IDENTIFIER('c1')) AS VALUES(1)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT c1 FROM v
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW IF EXISTS v
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE tab(IDENTIFIER('c1') INT) USING CSV
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+INSERT INTO tab(IDENTIFIER('c1')) VALUES(1)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT c1 FROM tab
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE IDENTIFIER('tab') RENAME COLUMN IDENTIFIER('c1') TO IDENTIFIER('col1')
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT col1 FROM tab
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE IDENTIFIER('tab') ADD COLUMN IDENTIFIER('c2') INT
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT c2 FROM tab
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE IDENTIFIER('tab') DROP COLUMN IDENTIFIER('c2')
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+ALTER TABLE IDENTIFIER('tab') RENAME TO IDENTIFIER('tab_renamed')
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT * FROM tab_renamed
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS tab_renamed
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IF EXISTS tab
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE test_col_with_dot(IDENTIFIER('`col.with.dot`') INT) USING CSV
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP TABLE IF EXISTS test_col_with_dot
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM VALUES (1, 2) AS IDENTIFIER('schema.table')(c1, c2)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT 1 AS IDENTIFIER('col1.col2')
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+CREATE SCHEMA identifier_clause_test_schema
+-- !outcome ACCEPTED
+
+-- !query
+USE identifier_clause_test_schema
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE test_show(c1 INT, c2 STRING) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+SHOW VIEWS IN IDENTIFIER('identifier_clause_test_schema')
+-- !outcome ACCEPTED
+
+-- !query
+SHOW PARTITIONS IDENTIFIER('test_show')
+-- !outcome ACCEPTED
+
+-- !query
+SHOW CREATE TABLE IDENTIFIER('test_show')
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE test_show
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE test_desc(c1 INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE TABLE IDENTIFIER('test_desc')
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE FORMATTED IDENTIFIER('test_desc')
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE EXTENDED IDENTIFIER('test_desc')
+-- !outcome ACCEPTED
+
+-- !query
+DESC IDENTIFIER('test_desc')
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE test_desc
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE test_comment(c1 INT, c2 STRING) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+COMMENT ON TABLE IDENTIFIER('test_comment') IS 'table comment'
+-- !outcome ACCEPTED
+
+-- !query
+ALTER TABLE test_comment ALTER COLUMN IDENTIFIER('c1') COMMENT 'column comment'
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP TABLE test_comment
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE identifier_clause_test_schema.test_table(c1 INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+ANALYZE TABLE IDENTIFIER('identifier_clause_test_schema.test_table') COMPUTE STATISTICS
+-- !outcome ACCEPTED
+
+-- !query
+REFRESH TABLE IDENTIFIER('identifier_clause_test_schema.test_table')
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE IDENTIFIER('identifier_clause_test_schema.test_table')
+-- !outcome ACCEPTED
+
+-- !query
+SHOW COLUMNS FROM IDENTIFIER('identifier_clause_test_schema.test_table')
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE IDENTIFIER('identifier_clause_test_schema.test_table')
+-- !outcome ACCEPTED
+
+-- !query
+DECLARE IDENTIFIER('my_var') = 'value'
+-- !outcome ACCEPTED
+
+-- !query
+SET VAR IDENTIFIER('my_var') = 'new_value'
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT IDENTIFIER('my_var')
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY VARIABLE IDENTIFIER('my_var')
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY FUNCTION test_udf(IDENTIFIER('param1') INT, IDENTIFIER('param2') STRING)
+RETURNS INT
+RETURN IDENTIFIER('param1') + length(IDENTIFIER('param2'))
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT test_udf(5, 'hello')
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY FUNCTION test_udf
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TEMPORARY FUNCTION test_table_udf(IDENTIFIER('input_val') INT)
+RETURNS TABLE(IDENTIFIER('col1') INT, IDENTIFIER('col2') STRING)
+RETURN SELECT IDENTIFIER('input_val'), 'result'
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT * FROM test_table_udf(42)
+-- !outcome ACCEPTED
+
+-- !query
+DROP TEMPORARY FUNCTION test_table_udf
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT IDENTIFIER(:tab \'b\').c1 FROM VALUES(1) AS tab(c1)' USING 'ta' AS tab
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT IDENTIFIER(:col1 ''.c2'') FROM VALUES(named_struct(''c2'', 42)) AS T(c1)'
+  USING 'c1' AS col1
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE integration_test(c1 INT, c2 STRING) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO integration_test VALUES (1, 'a'), (2, 'b')
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT * FROM IDENTIFIER(:schema ''.'' :table) ORDER BY ALL'
+  USING 'identifier_clause_test_schema' AS schema, 'integration_test' AS table
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT IDENTIFIER(:prefix ''1''), IDENTIFIER(:prefix ''2'') FROM integration_test ORDER BY ALL'
+  USING 'c' AS prefix
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT * FROM integration_test WHERE IDENTIFIER(:col) = :val'
+  USING 'c1' AS col, 1 AS val
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE integration_test2(c1 INT, c3 STRING) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO integration_test2 VALUES (1, 'x'), (2, 'y')
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT t1.*, t2.* FROM IDENTIFIER(:t1) t1 JOIN IDENTIFIER(:t2) t2 USING (IDENTIFIER(:col)) ORDER BY ALL'
+  USING 'integration_test' AS t1, 'integration_test2' AS t2, 'c1' AS col
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+EXECUTE IMMEDIATE
+  'SELECT IDENTIFIER(:col1), IDENTIFIER(:col2), row_number() OVER (PARTITION BY IDENTIFIER(:part) ORDER BY IDENTIFIER(:ord)) as rn FROM integration_test'
+  USING 'c1' AS col1, 'c2' AS col2, 'c2' AS part, 'c1' AS ord
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT IDENTIFIER(:prefix ''2''), IDENTIFIER(:agg)(IDENTIFIER(:col)) FROM integration_test GROUP BY IDENTIFIER(:prefix ''2'') ORDER BY ALL'
+  USING 'c' AS prefix, 'count' AS agg, 'c1' AS col
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT * FROM integration_test ORDER BY IDENTIFIER(:col1) DESC, IDENTIFIER(:col2)'
+  USING 'c1' AS col1, 'c2' AS col2
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'INSERT INTO integration_test(IDENTIFIER(:col1), IDENTIFIER(:col2)) VALUES (:val1, :val2)'
+  USING 'c1' AS col1, 'c2' AS col2, 3 AS val1, 'c' AS val2
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT IDENTIFIER(concat(:schema, ''.'', :table, ''.c1'')) FROM VALUES(named_struct(''c1'', 100)) AS IDENTIFIER(:alias)(IDENTIFIER(:schema ''.'' :table))'
+  USING 'identifier_clause_test_schema' AS schema, 'my_table' AS table, 't' AS alias
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+EXECUTE IMMEDIATE 'WITH IDENTIFIER(:cte_name)(c1) AS (VALUES(1)) SELECT c1 FROM IDENTIFIER(:cte_name)'
+  USING 'my_cte' AS cte_name
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+EXECUTE IMMEDIATE 'CREATE OR REPLACE TEMPORARY VIEW IDENTIFIER(:view_name)(IDENTIFIER(:col_name)) AS VALUES(1)'
+  USING 'test_view' AS view_name, 'test_col' AS col_name
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT IDENTIFIER(:col) FROM IDENTIFIER(:view)'
+  USING 'test_col' AS col, 'test_view' AS view
+-- !outcome ACCEPTED
+
+-- !query
+DROP VIEW test_view
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'ALTER TABLE IDENTIFIER(:tab) ADD COLUMN IDENTIFIER(:new_col) INT'
+  USING 'integration_test' AS tab, 'c4' AS new_col
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+EXECUTE IMMEDIATE 'ALTER TABLE IDENTIFIER(:tab) RENAME COLUMN IDENTIFIER(:old_col) TO IDENTIFIER(:new_col)'
+  USING 'integration_test' AS tab, 'c4' AS old_col, 'c5' AS new_col
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT map(:key, :val).IDENTIFIER(:key) AS result'
+  USING 'mykey' AS key, 42 AS val
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT IDENTIFIER(:alias ''.c1'') FROM integration_test AS IDENTIFIER(:alias) ORDER BY ALL'
+  USING 't' AS alias
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+EXECUTE IMMEDIATE
+  'SELECT IDENTIFIER(:col1), IDENTIFIER(:p ''2'') FROM IDENTIFIER(:schema ''.'' :tab) WHERE IDENTIFIER(:col1) > 0 ORDER BY IDENTIFIER(:p ''1'')'
+  USING 'c1' AS col1, 'c' AS p, 'identifier_clause_test_schema' AS schema, 'integration_test' AS tab
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT * FROM IDENTIFIER(:schema ''.'' :table) WHERE IDENTIFIER(concat(:tab_alias, ''.c1'')) > 0 ORDER BY ALL'
+  USING 'identifier_clause_test_schema' AS schema, 'integration_test' AS table, 'integration_test' AS tab_alias
+-- !outcome ACCEPTED
+
+-- !query
+EXECUTE IMMEDIATE 'SELECT 1 AS IDENTIFIER(:schema ''.'' :col)'
+  USING 'identifier_clause_test_schema' AS schema, 'col1' AS col
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP TABLE integration_test
+-- !outcome ACCEPTED
+
+-- !query
+DROP TABLE integration_test2
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE lateral_test(arr ARRAY<INT>) USING PARQUET
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO lateral_test VALUES (array(1, 2, 3))
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM lateral_test LATERAL VIEW explode(arr) IDENTIFIER('tbl') AS IDENTIFIER('col') ORDER BY ALL
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT * FROM lateral_test LATERAL VIEW OUTER explode(arr) IDENTIFIER('my_table') AS IDENTIFIER('my_col') ORDER BY ALL
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP TABLE lateral_test
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE unpivot_test(id INT, a INT, b INT, c INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO unpivot_test VALUES (1, 10, 20, 30)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT * FROM unpivot_test UNPIVOT (val FOR col IN (a AS IDENTIFIER('col_a'), b AS IDENTIFIER('col_b'))) ORDER BY ALL
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT * FROM unpivot_test UNPIVOT ((v1, v2) FOR col IN ((a, b) AS IDENTIFIER('cols_ab'), (b, c) AS IDENTIFIER('cols_bc'))) ORDER BY ALL
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP TABLE unpivot_test
+-- !outcome ACCEPTED
+
+-- !query
+CREATE TABLE describe_col_test(c1 INT, c2 STRING, c3 DOUBLE) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+DESCRIBE describe_col_test IDENTIFIER('c1')
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DESCRIBE describe_col_test IDENTIFIER('c2')
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP TABLE describe_col_test
+-- !outcome ACCEPTED
+
+-- !query
+SELECT :IDENTIFIER('param1') FROM VALUES(1) AS T(c1)
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+CREATE TABLE hint_test(c1 INT, c2 INT) USING CSV
+-- !outcome ACCEPTED
+
+-- !query
+INSERT INTO hint_test VALUES (1, 2), (3, 4)
+-- !outcome ACCEPTED
+
+-- !query
+SELECT /*+ IDENTIFIER('BROADCAST')(hint_test) */ * FROM hint_test
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT /*+ IDENTIFIER('MERGE')(hint_test) */ * FROM hint_test
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+DROP TABLE hint_test
+-- !outcome ACCEPTED
+
+-- !query
+SHOW IDENTIFIER('USER') FUNCTIONS
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT EXTRACT(IDENTIFIER('YEAR') FROM DATE'2024-01-15')
+-- !outcome PARSE_SYNTAX_ERROR
+
+-- !query
+SELECT TIMESTAMPADD(IDENTIFIER('YEAR'), 1, DATE'2024-01-15')
+-- !outcome ACCEPTED
+
+-- !query
+DROP SCHEMA identifier_clause_test_schema
+-- !outcome ACCEPTED

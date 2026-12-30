@@ -116,6 +116,10 @@ impl Dialect for OracleDialect {
         true
     }
 
+    fn supports_negative_number_scale(&self) -> bool {
+        true
+    }
+
     fn supports_boolean_literals(&self) -> bool {
         false
     }

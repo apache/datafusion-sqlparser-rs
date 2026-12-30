@@ -24519,7 +24519,7 @@ fn parse_not_exists_precedence() {
     );
 
     assert_eq!(
-        all_dialects_except(|d| d.is::<DatabricksDialect>())
+        all_dialects()
             .parse_sql_statements("SELECT NOT EXISTS (NULL)")
             .unwrap_err(),
         ParserError::ParserError("Expected: end of statement, found: (".to_string()),

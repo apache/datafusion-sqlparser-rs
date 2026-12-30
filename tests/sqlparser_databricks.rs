@@ -800,3 +800,18 @@ fn parse_databricks_collated_data_types() {
         ))
     );
 }
+
+#[test]
+fn parse_databricks_not_exists_subquery() {
+    for sql in [
+        "NOT EXISTS (VALUES (1))",
+        "NOT EXISTS (TABLE u)",
+        "NOT EXISTS ((SELECT 1) UNION ALL (SELECT 2))",
+    ] {
+        let expr = databricks().verified_expr(sql);
+        assert!(
+            matches!(expr, Expr::Exists { negated: true, .. }),
+            "{sql}: {expr:?}"
+        );
+    }
+}

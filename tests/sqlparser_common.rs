@@ -24524,6 +24524,18 @@ fn parse_not_exists_precedence() {
             .unwrap_err(),
         ParserError::ParserError("Expected: end of statement, found: (".to_string()),
     );
+    assert_eq!(
+        all_dialects()
+            .parse_sql_statements("SELECT NOT EXISTS (SELECT 1) =")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: (".to_string()),
+    );
+    assert_eq!(
+        all_dialects()
+            .parse_sql_statements("SELECT NOT a =")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: =".to_string()),
+    );
 }
 
 #[test]

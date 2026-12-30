@@ -371,6 +371,9 @@ pub struct Parser<'a> {
     /// every level, taking 2^N time. Maps the arm's start to where a parsed
     /// query lacked its `)`.
     failed_in_subquery_positions: BTreeMap<usize, Option<usize>>,
+    /// Cached failures of the speculative `(<params>) -> <body>` arm. See
+    /// [`Parser::try_parse_lambda`] for the 2^N pattern this guards.
+    failed_lambda_positions: BTreeSet<(usize, ParserState)>,
 }
 
 /// Whether an alias names a select item or a table.
@@ -426,6 +429,7 @@ impl<'a> Parser<'a> {
             failed_derived_table_factor_positions: BTreeSet::new(),
             failed_position_syntax_positions: BTreeSet::new(),
             failed_in_subquery_positions: BTreeMap::new(),
+            failed_lambda_positions: BTreeSet::new(),
         }
     }
 
@@ -496,6 +500,7 @@ impl<'a> Parser<'a> {
         self.failed_derived_table_factor_positions.clear();
         self.failed_position_syntax_positions.clear();
         self.failed_in_subquery_positions.clear();
+        self.failed_lambda_positions.clear();
         self
     }
 
@@ -965,6 +970,7 @@ impl<'a> Parser<'a> {
 
         self.expect_keyword_is(Keyword::ON)?;
         let token = self.next_token();
+        let mut parent_name = None;
 
         let (object_type, object_name) = match token.token {
             Token::Word(w) if w.keyword == Keyword::COLLATION => {
@@ -972,6 +978,21 @@ impl<'a> Parser<'a> {
             }
             Token::Word(w) if w.keyword == Keyword::COLUMN => {
                 (CommentObject::Column, self.parse_object_name(false)?)
+            }
+            Token::Word(w) if w.keyword == Keyword::CONSTRAINT => {
+                let name = ObjectName::from(vec![self.parse_identifier()?]);
+                self.expect_keyword_is(Keyword::ON)?;
+                // `DOMAIN` is non-reserved, so before `IS` or `.` it is the table's name.
+                let next = &self.peek_nth_token_ref(1).token;
+                let domain_is_keyword = !matches!(next, Token::Period)
+                    && !matches!(next, Token::Word(word) if word.keyword == Keyword::IS);
+                let object_type = if domain_is_keyword && self.parse_keyword(Keyword::DOMAIN) {
+                    CommentObject::DomainConstraint
+                } else {
+                    CommentObject::Constraint
+                };
+                parent_name = Some(self.parse_object_name(false)?);
+                (object_type, name)
             }
             Token::Word(w) if w.keyword == Keyword::DATABASE => {
                 (CommentObject::Database, self.parse_object_name(false)?)
@@ -1035,6 +1056,7 @@ impl<'a> Parser<'a> {
         Ok(Statement::Comment {
             object_type,
             object_name,
+            parent_name,
             comment,
             if_exists,
         })
@@ -1628,9 +1650,14 @@ impl<'a> Parser<'a> {
                 self.prev_token();
                 Ok(Some(Expr::Value(self.parse_value()?)))
             }
+            // `current_schema()` is also an ordinary function call
+            Keyword::CURRENT_SCHEMA if self.peek_token_ref().token == Token::LParen => Ok(None),
             Keyword::CURRENT_CATALOG
+            | Keyword::CURRENT_ROLE
+            | Keyword::CURRENT_SCHEMA
             | Keyword::CURRENT_USER
             | Keyword::SESSION_USER
+            | Keyword::SYSTEM_USER
             | Keyword::USER
             if dialect_of!(self is PostgreSqlDialect | GenericDialect) =>
                 {
@@ -1643,6 +1670,7 @@ impl<'a> Parser<'a> {
                         filter: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     })))
                 }
             Keyword::CURRENT_TIMESTAMP
@@ -1705,6 +1733,7 @@ impl<'a> Parser<'a> {
                         null_treatment: None,
                         over: None,
                         within_group: vec![],
+                        keep: None,
                     })))
                 }
             Keyword::NOT => Ok(Some(self.parse_not()?)),
@@ -2011,7 +2040,7 @@ impl<'a> Parser<'a> {
                 Ok(Expr::UnaryOp {
                     op,
                     expr: Box::new(
-                        self.parse_subexpr(self.dialect.prec_value(Precedence::MulDivModOp))?,
+                        self.parse_subexpr(self.dialect.prec_value(Precedence::UnaryPlusMinus))?,
                     ),
                 })
             }
@@ -2134,6 +2163,17 @@ impl<'a> Parser<'a> {
                     };
                 self.expect_token(&Token::RParen)?;
                 Ok(expr)
+            }
+            Token::QuestionDoubleColon => {
+                // In prefix position, `?::INT` casts a positional parameter.
+                let end = if span == Span::empty() {
+                    span.end
+                } else {
+                    Location::new(span.start.line, span.start.column + 1)
+                };
+                self.parse_pg_cast(Expr::Value(
+                    Value::Placeholder("?".into()).with_span(Span::new(span.start, end)),
+                ))
             }
             Token::Placeholder(_) | Token::Colon | Token::AtSign => {
                 self.prev_token();
@@ -2496,7 +2536,13 @@ impl<'a> Parser<'a> {
         if !self.dialect.supports_lambda_functions() {
             return Ok(None);
         }
-        self.maybe_parse(|p| {
+        // Memoize a failed lambda: the fallback parses `(x)` as a nested expression and `->` as
+        // a binary operator, so a chain `(x)->(x)->...` would retry each lambda 2^N times.
+        let memo_key = (self.index, self.state);
+        if self.failed_lambda_positions.contains(&memo_key) {
+            return Ok(None);
+        }
+        let lambda = self.maybe_parse(|p| {
             let params = p.parse_comma_separated(|p| p.parse_lambda_function_parameter())?;
             p.expect_token(&Token::RParen)?;
             p.expect_token(&Token::Arrow)?;
@@ -2506,7 +2552,11 @@ impl<'a> Parser<'a> {
                 body: Box::new(expr),
                 syntax: LambdaSyntax::Arrow,
             }))
-        })
+        })?;
+        if lambda.is_none() {
+            self.failed_lambda_positions.insert(memo_key);
+        }
+        Ok(lambda)
     }
 
     /// Parses a lambda expression following the `LAMBDA` keyword syntax.
@@ -2665,6 +2715,7 @@ impl<'a> Parser<'a> {
                 null_treatment: None,
                 over: None,
                 within_group: vec![],
+                keep: None,
             });
         }
 
@@ -2693,6 +2744,14 @@ impl<'a> Parser<'a> {
             order_by
         } else {
             vec![]
+        };
+
+        let keep = if self.dialect.supports_aggregate_keep_clause()
+            && self.parse_keyword_with_tokens(Keyword::KEEP, &[Token::LParen])
+        {
+            Some(Box::new(self.parse_keep_clause()?))
+        } else {
+            None
         };
 
         let filter = if self.dialect.supports_filter_during_aggregation()
@@ -2754,7 +2813,25 @@ impl<'a> Parser<'a> {
             filter,
             over,
             within_group,
+            keep,
         })
+    }
+
+    /// Parses the rest of a `KEEP (DENSE_RANK { FIRST | LAST } ORDER BY ...)` clause,
+    /// assuming `KEEP (` was already consumed.
+    fn parse_keep_clause(&mut self) -> Result<KeepClause, ParserError> {
+        self.expect_keyword_is(Keyword::DENSE_RANK)?;
+        let rank = if self.parse_keyword(Keyword::FIRST) {
+            KeepRank::First
+        } else if self.parse_keyword(Keyword::LAST) {
+            KeepRank::Last
+        } else {
+            return self.expected_ref("FIRST or LAST", self.peek_token_ref());
+        };
+        self.expect_keywords(&[Keyword::ORDER, Keyword::BY])?;
+        let order_by = self.parse_comma_separated(Parser::parse_order_by_expr)?;
+        self.expect_token(&Token::RParen)?;
+        Ok(KeepClause { rank, order_by })
     }
 
     /// Optionally parses a null treatment clause.
@@ -2789,6 +2866,7 @@ impl<'a> Parser<'a> {
             over: None,
             null_treatment: None,
             within_group: vec![],
+            keep: None,
         }))
     }
 
@@ -2817,11 +2895,35 @@ impl<'a> Parser<'a> {
         } else {
             (self.parse_window_frame_bound()?, None)
         };
+        let exclusion = if self.dialect.supports_window_frame_exclusion()
+            && self.parse_keyword(Keyword::EXCLUDE)
+        {
+            Some(self.parse_window_frame_exclusion()?)
+        } else {
+            None
+        };
         Ok(WindowFrame {
             units,
             start_bound,
             end_bound,
+            exclusion,
         })
+    }
+
+    /// Parse a window frame exclusion clause following `EXCLUDE`.
+    pub fn parse_window_frame_exclusion(&mut self) -> Result<WindowFrameExclusion, ParserError> {
+        if self.parse_keywords(&[Keyword::CURRENT, Keyword::ROW]) {
+            Ok(WindowFrameExclusion::CurrentRow)
+        } else if self.parse_keyword(Keyword::GROUP) {
+            Ok(WindowFrameExclusion::Group)
+        } else if self.parse_keyword(Keyword::TIES) {
+            Ok(WindowFrameExclusion::Ties)
+        } else if self.parse_keywords(&[Keyword::NO, Keyword::OTHERS]) {
+            Ok(WindowFrameExclusion::NoOthers)
+        } else {
+            let next_token = self.next_token();
+            self.expected("CURRENT ROW, GROUP, TIES, or NO OTHERS", next_token)
+        }
     }
 
     /// Parse a window frame bound: `CURRENT ROW` or `<n> PRECEDING|FOLLOWING`.
@@ -4133,23 +4235,29 @@ impl<'a> Parser<'a> {
                     right
                 };
 
-                if !matches!(
-                    op,
+                let quantifiable = match op {
                     BinaryOperator::Gt
-                        | BinaryOperator::Lt
-                        | BinaryOperator::GtEq
-                        | BinaryOperator::LtEq
-                        | BinaryOperator::Eq
-                        | BinaryOperator::NotEq
-                        | BinaryOperator::PGRegexMatch
-                        | BinaryOperator::PGRegexIMatch
-                        | BinaryOperator::PGRegexNotMatch
-                        | BinaryOperator::PGRegexNotIMatch
-                        | BinaryOperator::PGLikeMatch
-                        | BinaryOperator::PGILikeMatch
-                        | BinaryOperator::PGNotLikeMatch
-                        | BinaryOperator::PGNotILikeMatch
-                ) {
+                    | BinaryOperator::Lt
+                    | BinaryOperator::GtEq
+                    | BinaryOperator::LtEq
+                    | BinaryOperator::Eq
+                    | BinaryOperator::NotEq
+                    | BinaryOperator::PGRegexMatch
+                    | BinaryOperator::PGRegexIMatch
+                    | BinaryOperator::PGRegexNotMatch
+                    | BinaryOperator::PGRegexNotIMatch
+                    | BinaryOperator::PGLikeMatch
+                    | BinaryOperator::PGILikeMatch
+                    | BinaryOperator::PGNotLikeMatch
+                    | BinaryOperator::PGNotILikeMatch => true,
+                    // Keywords joining predicates, not operators
+                    BinaryOperator::And
+                    | BinaryOperator::Or
+                    | BinaryOperator::Xor
+                    | BinaryOperator::Overlaps => false,
+                    _ => dialect.supports_arbitrary_operator_in_quantified_comparison(),
+                };
+                if !quantifiable {
                     return parser_err!(
                         format!(
                         "Expected one of [=, >, <, =>, =<, !=, ~, ~*, !~, !~*, ~~, ~~*, !~~, !~~*] as comparison operator, found: {op}"
@@ -4184,19 +4292,7 @@ impl<'a> Parser<'a> {
         } else if let Token::Word(w) = &tok.token {
             match w.keyword {
                 Keyword::IS => {
-                    if self.parse_keyword(Keyword::NULL) {
-                        Ok(Expr::IsNull(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::NULL]) {
-                        Ok(Expr::IsNotNull(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::TRUE]) {
-                        Ok(Expr::IsTrue(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::TRUE]) {
-                        Ok(Expr::IsNotTrue(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::FALSE]) {
-                        Ok(Expr::IsFalse(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::FALSE]) {
-                        Ok(Expr::IsNotFalse(Box::new(expr)))
-                    } else if self.parse_keywords(&[Keyword::DISTINCT, Keyword::FROM]) {
+                    if self.parse_keywords(&[Keyword::DISTINCT, Keyword::FROM]) {
                         // The right operand binds no more loosely than `IS`
                         // itself, so that e.g. `a IS DISTINCT FROM b AND c`
                         // parses as `(a IS DISTINCT FROM b) AND c`.
@@ -4213,13 +4309,55 @@ impl<'a> Parser<'a> {
                             BinaryOperator::Is
                         };
                         // SQLite gives `IS` the same precedence as `=` (https://www.sqlite.org/lang_expr.html).
-                        Ok(Expr::BinaryOp {
-                            left: Box::new(expr),
-                            op,
-                            right: Box::new(
-                                self.parse_subexpr(self.dialect.prec_value(Precedence::Eq))?,
-                            ),
+                        let right = self.parse_subexpr(self.dialect.prec_value(Precedence::Eq))?;
+                        let expr = Box::new(expr);
+                        let literal = match &right {
+                            Expr::Value(ValueWithSpan { value, .. }) => Some(value),
+                            _ => None,
+                        };
+                        Ok(match (&op, literal) {
+                            (BinaryOperator::Is, Some(Value::Null)) => Expr::IsNull {
+                                expr,
+                                syntax: IsNullSyntax::IsNull,
+                            },
+                            (BinaryOperator::IsNot, Some(Value::Null)) => Expr::IsNotNull {
+                                expr,
+                                syntax: IsNotNullSyntax::IsNotNull,
+                            },
+                            (BinaryOperator::Is, Some(Value::Boolean(true))) => Expr::IsTrue(expr),
+                            (BinaryOperator::IsNot, Some(Value::Boolean(true))) => {
+                                Expr::IsNotTrue(expr)
+                            }
+                            (BinaryOperator::Is, Some(Value::Boolean(false))) => {
+                                Expr::IsFalse(expr)
+                            }
+                            (BinaryOperator::IsNot, Some(Value::Boolean(false))) => {
+                                Expr::IsNotFalse(expr)
+                            }
+                            _ => Expr::BinaryOp {
+                                left: expr,
+                                op,
+                                right: Box::new(right),
+                            },
                         })
+                    } else if self.parse_keyword(Keyword::NULL) {
+                        Ok(Expr::IsNull {
+                            expr: Box::new(expr),
+                            syntax: IsNullSyntax::IsNull,
+                        })
+                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::NULL]) {
+                        Ok(Expr::IsNotNull {
+                            expr: Box::new(expr),
+                            syntax: IsNotNullSyntax::IsNotNull,
+                        })
+                    } else if self.parse_keywords(&[Keyword::TRUE]) {
+                        Ok(Expr::IsTrue(Box::new(expr)))
+                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::TRUE]) {
+                        Ok(Expr::IsNotTrue(Box::new(expr)))
+                    } else if self.parse_keywords(&[Keyword::FALSE]) {
+                        Ok(Expr::IsFalse(Box::new(expr)))
+                    } else if self.parse_keywords(&[Keyword::NOT, Keyword::FALSE]) {
+                        Ok(Expr::IsNotFalse(Box::new(expr)))
                     } else if self.parse_keywords(&[Keyword::UNKNOWN]) {
                         Ok(Expr::IsUnknown(Box::new(expr)))
                     } else if self.parse_keywords(&[Keyword::NOT, Keyword::UNKNOWN]) {
@@ -4253,6 +4391,9 @@ impl<'a> Parser<'a> {
                 | Keyword::IN
                 | Keyword::BETWEEN
                 | Keyword::LIKE
+                | Keyword::LIKEC
+                | Keyword::LIKE2
+                | Keyword::LIKE4
                 | Keyword::ILIKE
                 | Keyword::SIMILAR
                 | Keyword::REGEXP
@@ -4261,11 +4402,6 @@ impl<'a> Parser<'a> {
                     let negated = self.parse_keyword(Keyword::NOT);
                     let regexp = self.parse_keyword(Keyword::REGEXP);
                     let rlike = self.parse_keyword(Keyword::RLIKE);
-                    let null = if !self.in_column_definition_state() {
-                        self.parse_keyword(Keyword::NULL)
-                    } else {
-                        false
-                    };
                     if regexp || rlike {
                         Ok(Expr::RLike {
                             negated,
@@ -4275,16 +4411,23 @@ impl<'a> Parser<'a> {
                             ),
                             regexp,
                         })
-                    } else if negated && null {
-                        Ok(Expr::IsNotNull(Box::new(expr)))
+                    } else if negated
+                        && !self.in_column_definition_state()
+                        && self.parse_keyword(Keyword::NULL)
+                    {
+                        Ok(Expr::IsNotNull {
+                            expr: Box::new(expr),
+                            syntax: IsNotNullSyntax::NotNull,
+                        })
                     } else if self.parse_keyword(Keyword::IN) {
                         self.parse_in(expr, negated, false)
                     } else if self.parse_keyword(Keyword::BETWEEN) {
                         self.parse_between(expr, negated)
-                    } else if self.parse_keyword(Keyword::LIKE) {
+                    } else if let Some(kind) = self.parse_like_kind() {
                         Ok(Expr::Like {
                             negated,
-                            any: self.parse_keyword(Keyword::ANY),
+                            any: kind == LikeKind::Like && self.parse_keyword(Keyword::ANY),
+                            kind,
                             expr: Box::new(expr),
                             pattern: Box::new(
                                 self.parse_subexpr(self.dialect.prec_value(Precedence::Like))?,
@@ -4314,9 +4457,14 @@ impl<'a> Parser<'a> {
                         self.expected_ref("IN or BETWEEN after NOT", self.peek_token_ref())
                     }
                 }
-                Keyword::NOTNULL if dialect.supports_notnull_operator() => {
-                    Ok(Expr::IsNotNull(Box::new(expr)))
-                }
+                Keyword::NOTNULL if dialect.supports_notnull_operator() => Ok(Expr::IsNotNull {
+                    expr: Box::new(expr),
+                    syntax: IsNotNullSyntax::SingleKeyword,
+                }),
+                Keyword::ISNULL if dialect.supports_isnull_operator() => Ok(Expr::IsNull {
+                    expr: Box::new(expr),
+                    syntax: IsNullSyntax::SingleKeyword,
+                }),
                 Keyword::MEMBER => {
                     if self.parse_keyword(Keyword::OF) {
                         self.expect_token(&Token::LParen)?;
@@ -4343,9 +4491,13 @@ impl<'a> Parser<'a> {
                     tok.span.start
                 ),
             }
-        } else if Token::DoubleColon == *tok {
+        } else if matches!(tok.token, Token::DoubleColon | Token::QuestionDoubleColon) {
             Ok(Expr::Cast {
-                kind: CastKind::DoubleColon,
+                kind: if tok.token == Token::QuestionDoubleColon {
+                    CastKind::QuestionDoubleColon
+                } else {
+                    CastKind::DoubleColon
+                },
                 expr: Box::new(expr),
                 data_type: self.parse_data_type()?,
                 format: None,
@@ -4366,6 +4518,22 @@ impl<'a> Parser<'a> {
                 format!("No infix parser for token {:?}", tok.token),
                 tok.span.start
             )
+        }
+    }
+
+    /// Parses `LIKE`, or `LIKEC`, `LIKE2` or `LIKE4` for dialects that support them.
+    fn parse_like_kind(&mut self) -> Option<LikeKind> {
+        let variants = self.dialect.supports_like_character_variants();
+        if self.parse_keyword(Keyword::LIKE) {
+            Some(LikeKind::Like)
+        } else if variants && self.parse_keyword(Keyword::LIKEC) {
+            Some(LikeKind::LikeC)
+        } else if variants && self.parse_keyword(Keyword::LIKE2) {
+            Some(LikeKind::Like2)
+        } else if variants && self.parse_keyword(Keyword::LIKE4) {
+            Some(LikeKind::Like4)
+        } else {
+            None
         }
     }
 
@@ -5904,17 +6072,79 @@ impl<'a> Parser<'a> {
         let table_name = self.parse_object_name(false)?;
         self.expect_keyword_is(Keyword::USING)?;
         let module_name = self.parse_identifier()?;
-        // SQLite docs note that module "arguments syntax is sufficiently
-        // general that the arguments can be made to appear as column
-        // definitions in a traditional CREATE TABLE statement", but
-        // we don't implement that.
-        let module_args = self.parse_parenthesized_column_list(Optional, false)?;
+        let module_args = if self.consume_token(&Token::LParen) {
+            self.parse_virtual_table_module_args()?
+        } else {
+            vec![]
+        };
         Ok(Statement::CreateVirtualTable {
             name: table_name,
             if_not_exists,
             module_name,
             module_args,
         })
+    }
+
+    /// Parses the arguments of `CREATE VIRTUAL TABLE ... USING module(...)`
+    /// after the opening parenthesis. An argument is any token sequence with
+    /// balanced parentheses, and empty arguments are dropped as SQLite does.
+    fn parse_virtual_table_module_args(
+        &mut self,
+    ) -> Result<Vec<VirtualTableModuleArgument>, ParserError> {
+        use core::fmt::Write;
+
+        let unescape = self.options.unescape;
+        let mut args = vec![];
+        let mut value = String::new();
+        let mut span = Span::empty();
+        let mut pending_whitespace = String::new();
+        let mut depth = 0usize;
+        loop {
+            let token = match self.next_token_no_skip() {
+                None
+                | Some(TokenWithSpan {
+                    token: Token::EOF, ..
+                }) => return self.expected_ref(")", self.peek_token_ref()),
+                Some(token) => token,
+            };
+            match &token.token {
+                Token::Comma | Token::RParen if depth == 0 => {
+                    let closed = token.token == Token::RParen;
+                    if !value.is_empty() {
+                        args.push(VirtualTableModuleArgument {
+                            value: core::mem::take(&mut value),
+                            span: core::mem::replace(&mut span, Span::empty()),
+                        });
+                    }
+                    pending_whitespace.clear();
+                    if closed {
+                        return Ok(args);
+                    }
+                    continue;
+                }
+                Token::Whitespace(whitespace) => {
+                    if !value.is_empty() {
+                        let _ = write!(pending_whitespace, "{whitespace}");
+                    }
+                    continue;
+                }
+                Token::LParen => depth += 1,
+                Token::RParen => depth -= 1,
+                _ => {}
+            }
+            value.push_str(&pending_whitespace);
+            pending_whitespace.clear();
+            let _ = match &token.token {
+                Token::SingleQuotedString(s) if unescape => {
+                    write!(value, "'{}'", escape_quoted_string(s, '\''))
+                }
+                Token::DoubleQuotedString(s) if unescape => {
+                    write!(value, "\"{}\"", escape_quoted_string(s, '"'))
+                }
+                other => write!(value, "{other}"),
+            };
+            span = span.union(&token.span);
+        }
     }
 
     /// Parse a `CREATE SCHEMA` statement.
@@ -6134,6 +6364,7 @@ impl<'a> Parser<'a> {
             security: Option<FunctionSecurity>,
             leakproof: Option<bool>,
             window: Option<()>,
+            transform_types: Option<Vec<DataType>>,
             cost: Option<Expr>,
             rows: Option<Expr>,
             support: Option<ObjectName>,
@@ -6214,6 +6445,12 @@ impl<'a> Parser<'a> {
             } else if self.parse_keyword(Keyword::WINDOW) {
                 ensure_not_set(&body.window, "WINDOW")?;
                 body.window = Some(());
+            } else if self.parse_keyword(Keyword::TRANSFORM) {
+                ensure_not_set(&body.transform_types, "TRANSFORM")?;
+                body.transform_types = Some(self.parse_comma_separated(|parser| {
+                    parser.expect_keywords(&[Keyword::FOR, Keyword::TYPE])?;
+                    parser.parse_data_type()
+                })?);
             } else if self.parse_keyword(Keyword::COST) {
                 ensure_not_set(&body.cost, "COST")?;
                 body.cost = Some(self.parse_number()?);
@@ -6224,21 +6461,7 @@ impl<'a> Parser<'a> {
                 ensure_not_set(&body.support, "SUPPORT")?;
                 body.support = Some(self.parse_object_name(false)?);
             } else if self.parse_keyword(Keyword::SET) {
-                let name = self.parse_object_name(false)?;
-                let value = if self.parse_keywords(&[Keyword::FROM, Keyword::CURRENT]) {
-                    FunctionSetValue::FromCurrent
-                } else {
-                    if !self.consume_token(&Token::Eq) && !self.parse_keyword(Keyword::TO) {
-                        return self.expected_ref("= or TO", self.peek_token_ref());
-                    }
-                    if self.parse_keyword(Keyword::DEFAULT) {
-                        FunctionSetValue::Default
-                    } else {
-                        let values = self.parse_comma_separated(Parser::parse_expr)?;
-                        FunctionSetValue::Values(values)
-                    }
-                };
-                set_params.push(FunctionDefinitionSetParam { name, value });
+                set_params.push(self.parse_function_definition_set_param()?);
             } else if self.parse_keyword(Keyword::RETURN) {
                 ensure_not_set(&body.function_body, "RETURN")?;
                 body.function_body = Some(CreateFunctionBody::Return(self.parse_expr()?));
@@ -6263,6 +6486,7 @@ impl<'a> Parser<'a> {
             security: body.security,
             leakproof: body.leakproof,
             window: body.window.is_some(),
+            transform_types: body.transform_types.unwrap_or_default(),
             cost: body.cost,
             rows: body.rows,
             support: body.support,
@@ -6307,6 +6531,7 @@ impl<'a> Parser<'a> {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -6396,6 +6621,7 @@ impl<'a> Parser<'a> {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -6492,6 +6718,7 @@ impl<'a> Parser<'a> {
             security: None,
             leakproof: None,
             window: false,
+            transform_types: vec![],
             cost: None,
             rows: None,
             support: None,
@@ -6774,8 +7001,12 @@ impl<'a> Parser<'a> {
         let mut statements = None;
         if self.parse_keyword(Keyword::EXECUTE) {
             exec_body = Some(self.parse_trigger_exec_body()?);
-        } else {
+        } else if self.peek_keyword(Keyword::BEGIN) {
             statements = Some(self.parse_conditional_statements(&[Keyword::END])?);
+        } else {
+            statements = Some(ConditionalStatements::Sequence {
+                statements: vec![self.parse_statement()?],
+            });
         }
 
         Ok(CreateTrigger {
@@ -6883,8 +7114,20 @@ impl<'a> Parser<'a> {
                     format!("Internal parser error: unexpected keyword `{unexpected_keyword}` in trigger exec body"),
                 )),
             },
-            func_desc: self.parse_function_desc()?,
+            func_desc: self.parse_function_desc_with(Self::parse_trigger_exec_arg)?,
         })
+    }
+
+    /// Parse a [`TriggerExecArg`]. PostgreSQL accepts literals and names here, not expressions.
+    fn parse_trigger_exec_arg(&mut self) -> Result<TriggerExecArg, ParserError> {
+        match self.peek_token_ref().token {
+            Token::Number(..)
+            | Token::SingleQuotedString(_)
+            | Token::EscapedStringLiteral(_)
+            | Token::UnicodeStringLiteral(_)
+            | Token::DollarQuotedString(_) => Ok(TriggerExecArg::Value(self.parse_value()?)),
+            _ => Ok(TriggerExecArg::Ident(self.parse_identifier()?)),
+        }
     }
 
     /// Parse a `CREATE MACRO` statement.
@@ -7135,7 +7378,11 @@ impl<'a> Parser<'a> {
 
         self.expect_keyword_is(Keyword::AS)?;
         let query = self.parse_query()?;
-        // Optional `WITH [ CASCADED | LOCAL ] CHECK OPTION` is widely supported here.
+        let check_option = if !materialized && self.dialect.supports_create_view_check_option() {
+            self.parse_view_check_option()
+        } else {
+            None
+        };
 
         let with_no_schema_binding = dialect_of!(self is RedshiftSqlDialect | GenericDialect)
             && self.parse_keywords(&[
@@ -7157,6 +7404,7 @@ impl<'a> Parser<'a> {
             cluster_by,
             comment,
             with_no_schema_binding,
+            check_option,
             if_not_exists,
             temporary,
             copy_grants,
@@ -7164,6 +7412,28 @@ impl<'a> Parser<'a> {
             params: create_view_params,
             name_before_not_exists,
         })
+    }
+
+    fn parse_view_check_option(&mut self) -> Option<ViewCheckOption> {
+        if self.parse_keywords(&[Keyword::WITH, Keyword::CHECK, Keyword::OPTION]) {
+            Some(ViewCheckOption::Unspecified)
+        } else if self.parse_keywords(&[
+            Keyword::WITH,
+            Keyword::CASCADED,
+            Keyword::CHECK,
+            Keyword::OPTION,
+        ]) {
+            Some(ViewCheckOption::Cascaded)
+        } else if self.parse_keywords(&[
+            Keyword::WITH,
+            Keyword::LOCAL,
+            Keyword::CHECK,
+            Keyword::OPTION,
+        ]) {
+            Some(ViewCheckOption::Local)
+        } else {
+            None
+        }
     }
 
     /// Parse optional parameters for the `CREATE VIEW` statement supported by [MySQL].
@@ -7488,7 +7758,7 @@ impl<'a> Parser<'a> {
     /// Parses a [Statement::CreateDomain] statement.
     fn parse_create_domain(&mut self) -> Result<CreateDomain, ParserError> {
         let name = self.parse_object_name(false)?;
-        self.expect_keyword_is(Keyword::AS)?;
+        let as_keyword = self.parse_keyword(Keyword::AS);
         let data_type = self.parse_data_type()?;
         let collation = if self.parse_keyword(Keyword::COLLATE) {
             Some(self.parse_identifier()?)
@@ -7507,6 +7777,7 @@ impl<'a> Parser<'a> {
 
         Ok(CreateDomain {
             name,
+            as_keyword,
             data_type,
             collation,
             default,
@@ -8413,15 +8684,15 @@ impl<'a> Parser<'a> {
     }
 
     /// ```sql
-    /// DROP DOMAIN [ IF EXISTS ] name [ CASCADE | RESTRICT ]
+    /// DROP DOMAIN [ IF EXISTS ] name [, ...] [ CASCADE | RESTRICT ]
     /// ```
     fn parse_drop_domain(&mut self) -> Result<DropDomain, ParserError> {
         let if_exists = self.parse_keywords(&[Keyword::IF, Keyword::EXISTS]);
-        let name = self.parse_object_name(false)?;
+        let names = self.parse_comma_separated(|p| p.parse_object_name(false))?;
         let drop_behavior = self.parse_optional_drop_behavior();
         Ok(DropDomain {
             if_exists,
-            name,
+            names,
             drop_behavior,
         })
     }
@@ -8442,13 +8713,20 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_function_desc(&mut self) -> Result<FunctionDesc, ParserError> {
+        self.parse_function_desc_with(Parser::parse_function_arg)
+    }
+
+    fn parse_function_desc_with<Arg>(
+        &mut self,
+        parse_arg: impl FnMut(&mut Self) -> Result<Arg, ParserError>,
+    ) -> Result<FunctionDesc<Arg>, ParserError> {
         let name = self.parse_object_name(false)?;
 
         let args = if self.consume_token(&Token::LParen) {
             if self.consume_token(&Token::RParen) {
                 Some(vec![])
             } else {
-                let args = self.parse_comma_separated(Parser::parse_function_arg)?;
+                let args = self.parse_comma_separated(parse_arg)?;
                 self.expect_token(&Token::RParen)?;
                 Some(args)
             }
@@ -8962,6 +9240,8 @@ impl<'a> Parser<'a> {
             None
         };
 
+        let only =
+            self.dialect.supports_table_inheritance_markers() && self.parse_keyword(Keyword::ONLY);
         let table_name = self.parse_object_name(false)?;
 
         // MySQL allows having two `USING` clauses.
@@ -9022,6 +9302,7 @@ impl<'a> Parser<'a> {
 
         Ok(CreateIndex {
             name: index_name,
+            only,
             table_name,
             using,
             columns,
@@ -9131,8 +9412,8 @@ impl<'a> Parser<'a> {
         }))
     }
 
-    /// Parse an operator signature for a [Statement::DropOperator]
-    /// Format: `name ( { left_type | NONE } , right_type )`
+    /// Parse an operator signature in the form
+    /// `name ( { left_type | NONE } , right_type )`
     fn parse_drop_operator_signature(&mut self) -> Result<DropOperatorSignature, ParserError> {
         let name = self.parse_operator_name()?;
         self.expect_token(&Token::LParen)?;
@@ -9434,6 +9715,13 @@ impl<'a> Parser<'a> {
             None
         };
 
+        // PostgreSQL typed table
+        let of_type = if partition_of.is_none() && self.parse_keyword(Keyword::OF) {
+            Some(self.parse_object_name(false)?)
+        } else {
+            None
+        };
+
         // Clickhouse has `ON CLUSTER 'cluster'` syntax for DDLs
         let on_cluster = self.parse_optional_on_cluster()?;
 
@@ -9445,9 +9733,20 @@ impl<'a> Parser<'a> {
             None
         };
 
+        // A list whose first entry is a bare name is the column names of `CREATE TABLE ... AS`.
+        let ctas_columns = partition_of.is_none()
+            && of_type.is_none()
+            && self.dialect.supports_create_table_as_column_names()
+            && matches!(
+                self.peek_tokens_ref().map(|token| &token.token),
+                [Token::LParen, Token::Word(_), Token::Comma | Token::RParen]
+            );
+
         // parse optional column list (schema)
-        let (columns, constraints) = if partition_of.is_some() {
-            self.parse_partition_of_columns()?
+        let (columns, constraints) = if ctas_columns {
+            (self.parse_create_table_as_columns()?, vec![])
+        } else if partition_of.is_some() || of_type.is_some() {
+            self.parse_columns_without_types()?
         } else {
             self.parse_columns()?
         };
@@ -9560,6 +9859,10 @@ impl<'a> Parser<'a> {
             None
         };
 
+        if ctas_columns && query.is_none() {
+            return self.expected_ref("AS after column names", self.peek_token_ref());
+        }
+
         // `WITH DATA` clause only applies if there is a query body.
         let with_data = if query.is_some() {
             self.maybe_parse_with_data()?
@@ -9594,6 +9897,7 @@ impl<'a> Parser<'a> {
             .cluster_by(create_table_config.cluster_by)
             .inherits(create_table_config.inherits)
             .partition_of(partition_of)
+            .of_type(of_type)
             .for_values(for_values)
             .table_options(create_table_config.table_options)
             .primary_key(primary_key)
@@ -10139,11 +10443,11 @@ impl<'a> Parser<'a> {
         self.parse_table_elements(Parser::parse_column_def)
     }
 
-    /// Parse the columns and constraints of a `PARTITION OF` table, whose column entries
-    /// carry no data type.
+    /// Parse the columns and constraints of a `PARTITION OF` table or a typed table, whose
+    /// column entries carry no data type.
     ///
     /// See <https://www.postgresql.org/docs/current/sql-createtable.html>
-    fn parse_partition_of_columns(
+    fn parse_columns_without_types(
         &mut self,
     ) -> Result<(Vec<ColumnDef>, Vec<TableConstraint>), ParserError> {
         self.parse_table_elements(|parser| {
@@ -10154,6 +10458,23 @@ impl<'a> Parser<'a> {
                 data_type: DataType::Unspecified,
                 options: parser.parse_column_option_defs()?,
             })
+        })
+    }
+
+    /// Parse the column names of `CREATE TABLE t (a, b) AS query`, which carry no data type.
+    ///
+    /// See <https://www.postgresql.org/docs/current/sql-createtableas.html>
+    fn parse_create_table_as_columns(&mut self) -> Result<Vec<ColumnDef>, ParserError> {
+        self.parse_parenthesized_column_list_inner(Mandatory, false, |parser| {
+            let next_token = parser.next_token();
+            match next_token.token {
+                Token::Word(word) => Ok(ColumnDef {
+                    name: word.into_ident(next_token.span),
+                    data_type: DataType::Unspecified,
+                    options: vec![],
+                }),
+                _ => parser.expected("column name", next_token),
+            }
         })
     }
 
@@ -10369,6 +10690,7 @@ impl<'a> Parser<'a> {
                     index_options: vec![],
                     characteristics,
                     nulls_distinct,
+                    on_conflict: None,
                 }
                 .into(),
             ))
@@ -10385,6 +10707,7 @@ impl<'a> Parser<'a> {
                     include: vec![],
                     index_options: vec![],
                     characteristics,
+                    on_conflict: None,
                 }
                 .into(),
             ))
@@ -10435,6 +10758,7 @@ impl<'a> Parser<'a> {
                     expr: Box::new(expr),
                     no_inherit,
                     enforced,
+                    on_conflict: None,
                 }
                 .into(),
             ))
@@ -10515,19 +10839,8 @@ impl<'a> Parser<'a> {
                     order: None,
                 }),
             )))
-        } else if dialect_of!(self is SQLiteDialect | GenericDialect)
-            && self.parse_keywords(&[Keyword::ON, Keyword::CONFLICT])
-        {
-            // Support ON CONFLICT for SQLite
-            Ok(Some(ColumnOption::OnConflict(
-                self.expect_one_of_keywords(&[
-                    Keyword::ROLLBACK,
-                    Keyword::ABORT,
-                    Keyword::FAIL,
-                    Keyword::IGNORE,
-                    Keyword::REPLACE,
-                ])?,
-            )))
+        } else if let Some(keyword) = self.parse_optional_constraint_conflict_clause()? {
+            Ok(Some(ColumnOption::OnConflict(keyword)))
         } else if self.parse_keyword(Keyword::INVISIBLE) {
             Ok(Some(ColumnOption::Invisible))
         } else {
@@ -10582,18 +10895,15 @@ impl<'a> Parser<'a> {
                 let expr: Expr = self.with_state(ParserState::Normal, |p| p.parse_expr())?;
                 self.expect_token(&Token::RParen)?;
                 let (gen_as, expr_mode) = if self.parse_keywords(&[Keyword::STORED]) {
-                    Ok((
+                    (
                         GeneratedAs::ExpStored,
                         Some(GeneratedExpressionMode::Stored),
-                    ))
-                } else if dialect_of!(self is PostgreSqlDialect) {
-                    // Postgres' AS IDENTITY branches are above, this one needs STORED
-                    self.expected_ref("STORED", self.peek_token_ref())
+                    )
                 } else if self.parse_keywords(&[Keyword::VIRTUAL]) {
-                    Ok((GeneratedAs::Always, Some(GeneratedExpressionMode::Virtual)))
+                    (GeneratedAs::Always, Some(GeneratedExpressionMode::Virtual))
                 } else {
-                    Ok((GeneratedAs::Always, None))
-                }?;
+                    (GeneratedAs::Always, None)
+                };
 
                 Ok(Some(ColumnOption::Generated {
                     generated_as: gen_as,
@@ -10831,6 +11141,7 @@ impl<'a> Parser<'a> {
                 let include = self.parse_optional_include_columns()?;
                 let index_options = self.parse_index_options()?;
                 let characteristics = self.parse_constraint_characteristics()?;
+                let on_conflict = self.parse_optional_constraint_conflict_clause()?;
                 Ok(Some(
                     UniqueConstraint {
                         name,
@@ -10842,6 +11153,7 @@ impl<'a> Parser<'a> {
                         index_options,
                         characteristics,
                         nulls_distinct,
+                        on_conflict,
                     }
                     .into(),
                 ))
@@ -10866,6 +11178,7 @@ impl<'a> Parser<'a> {
                 let include = self.parse_optional_include_columns()?;
                 let index_options = self.parse_index_options()?;
                 let characteristics = self.parse_constraint_characteristics()?;
+                let on_conflict = self.parse_optional_constraint_conflict_clause()?;
                 Ok(Some(
                     PrimaryKeyConstraint {
                         name,
@@ -10875,6 +11188,7 @@ impl<'a> Parser<'a> {
                         include,
                         index_options,
                         characteristics,
+                        on_conflict,
                     }
                     .into(),
                 ))
@@ -10923,12 +11237,14 @@ impl<'a> Parser<'a> {
                     None
                 };
 
+                let on_conflict = self.parse_optional_constraint_conflict_clause()?;
                 Ok(Some(
                     CheckConstraint {
                         name,
                         expr,
                         no_inherit,
                         enforced,
+                        on_conflict,
                     }
                     .into(),
                 ))
@@ -11138,6 +11454,25 @@ impl<'a> Parser<'a> {
         } else {
             NullsDistinctOption::None
         })
+    }
+
+    /// Parses an optional `ON CONFLICT { ROLLBACK | ABORT | FAIL | IGNORE | REPLACE }`.
+    fn parse_optional_constraint_conflict_clause(
+        &mut self,
+    ) -> Result<Option<Keyword>, ParserError> {
+        if !self.dialect.supports_constraint_conflict_clause()
+            || !self.parse_keywords(&[Keyword::ON, Keyword::CONFLICT])
+        {
+            return Ok(None);
+        }
+        self.expect_one_of_keywords(&[
+            Keyword::ROLLBACK,
+            Keyword::ABORT,
+            Keyword::FAIL,
+            Keyword::IGNORE,
+            Keyword::REPLACE,
+        ])
+        .map(Some)
     }
 
     /// Optionally parse a parenthesized list of `SqlOption`s introduced by `keyword`.
@@ -11743,6 +12078,10 @@ impl<'a> Parser<'a> {
                 }
             } else if self.parse_keywords(&[Keyword::DROP, Keyword::DEFAULT]) {
                 AlterColumnOperation::DropDefault {}
+            } else if self.parse_keywords(&[Keyword::DROP, Keyword::EXPRESSION]) {
+                AlterColumnOperation::DropExpression {
+                    if_exists: self.parse_keywords(&[Keyword::IF, Keyword::EXISTS]),
+                }
             } else if self.parse_keywords(&[Keyword::SET, Keyword::DATA, Keyword::TYPE]) {
                 self.parse_set_data_type(true)?
             } else if self.parse_keyword(Keyword::TYPE) {
@@ -11773,6 +12112,10 @@ impl<'a> Parser<'a> {
             } else if self.parse_keyword(Keyword::OPTIONS) {
                 AlterColumnOperation::GenericOptions {
                     options: self.parse_alter_generic_options()?,
+                }
+            } else if self.parse_keywords(&[Keyword::SET, Keyword::STORAGE]) {
+                AlterColumnOperation::SetStorage {
+                    storage: self.parse_user_defined_type_storage()?,
                 }
             } else {
                 let message = if is_postgresql {
@@ -11933,6 +12276,10 @@ impl<'a> Parser<'a> {
             AlterTableOperation::SetLogged
         } else if self.parse_keywords(&[Keyword::SET, Keyword::UNLOGGED]) {
             AlterTableOperation::SetUnlogged
+        } else if self.parse_keywords(&[Keyword::SET, Keyword::SCHEMA]) {
+            AlterTableOperation::SetSchema {
+                schema_name: self.parse_object_name(false)?,
+            }
         } else if self.parse_keyword(Keyword::RESET) {
             self.expect_token(&Token::LParen)?;
             let options = self.parse_comma_separated(|p| p.parse_object_name(false))?;
@@ -11966,6 +12313,11 @@ impl<'a> Parser<'a> {
 
     fn parse_set_data_type(&mut self, had_set: bool) -> Result<AlterColumnOperation, ParserError> {
         let data_type = self.parse_data_type()?;
+        let collation = if self.parse_keyword(Keyword::COLLATE) {
+            Some(self.parse_object_name(false)?)
+        } else {
+            None
+        };
         let using = if self.dialect.supports_alter_column_type_using()
             && self.parse_keyword(Keyword::USING)
         {
@@ -11975,6 +12327,7 @@ impl<'a> Parser<'a> {
         };
         Ok(AlterColumnOperation::SetDataType {
             data_type,
+            collation,
             using,
             had_set,
         })
@@ -12021,6 +12374,8 @@ impl<'a> Parser<'a> {
             }
             Keyword::TYPE => self.parse_alter_type(),
             Keyword::COLLATION => self.parse_alter_collation().map(Into::into),
+            Keyword::EXTENSION => self.parse_alter_extension().map(Into::into),
+            Keyword::DATABASE => self.parse_alter_database().map(Into::into),
             Keyword::TABLE => self.parse_alter_table(None),
             Keyword::ICEBERG => {
                 self.expect_keyword(Keyword::TABLE)?;
@@ -12039,8 +12394,15 @@ impl<'a> Parser<'a> {
                     } else {
                         return self.expected_ref("TO after RENAME", self.peek_token_ref());
                     }
+                } else if self.parse_keyword(Keyword::ATTACH) {
+                    self.expect_keyword_is(Keyword::PARTITION)?;
+                    let index_name = self.parse_object_name(false)?;
+                    AlterIndexOperation::AttachPartition { index_name }
                 } else {
-                    return self.expected_ref("RENAME after ALTER INDEX", self.peek_token_ref());
+                    return self.expected_ref(
+                        "RENAME or ATTACH PARTITION after ALTER INDEX",
+                        self.peek_token_ref(),
+                    );
                 };
 
                 Ok(Statement::AlterIndex {
@@ -12048,8 +12410,15 @@ impl<'a> Parser<'a> {
                     operation,
                 })
             }
-            Keyword::FUNCTION => self.parse_alter_function(AlterFunctionKind::Function),
-            Keyword::AGGREGATE => self.parse_alter_function(AlterFunctionKind::Aggregate),
+            Keyword::FUNCTION => {
+                let signature = AlterFunctionSignature::Function(self.parse_function_desc()?);
+                self.parse_alter_function(signature)
+            }
+            Keyword::AGGREGATE => {
+                let signature =
+                    AlterFunctionSignature::Aggregate(self.parse_alter_aggregate_signature()?);
+                self.parse_alter_function(signature)
+            }
             Keyword::OPERATOR => {
                 if self.parse_keyword(Keyword::FAMILY) {
                     self.parse_alter_operator_family().map(Into::into)
@@ -12070,29 +12439,23 @@ impl<'a> Parser<'a> {
             _ => {
                 self.index = index;
                 self.expected_ref(
-                    "one of VIEW or MATERIALIZED VIEW or TYPE or COLLATION or TABLE or INDEX or FUNCTION or AGGREGATE or ROLE or POLICY or TRIGGER or CONNECTOR or ICEBERG or FOREIGN TABLE or SCHEMA or USER or OPERATOR",
+                    "one of VIEW or MATERIALIZED VIEW or TYPE or COLLATION or DATABASE or TABLE or INDEX or FUNCTION or AGGREGATE or ROLE or POLICY or TRIGGER or CONNECTOR or ICEBERG or FOREIGN TABLE or SCHEMA or USER or OPERATOR or EXTENSION",
                     self.peek_token_ref(),
                 )
             }
         }
     }
 
-    fn parse_alter_aggregate_signature(
-        &mut self,
-    ) -> Result<(FunctionDesc, bool, Option<Vec<OperateFunctionArg>>), ParserError> {
+    fn parse_alter_aggregate_signature(&mut self) -> Result<AggregateSignature, ParserError> {
         let name = self.parse_object_name(false)?;
         self.expect_token(&Token::LParen)?;
 
         if self.consume_token(&Token::Mul) {
             self.expect_token(&Token::RParen)?;
-            return Ok((
-                FunctionDesc {
-                    name,
-                    args: Some(vec![]),
-                },
-                true,
-                None,
-            ));
+            return Ok(AggregateSignature {
+                name,
+                args: AggregateArgs::Star,
+            });
         }
 
         let args =
@@ -12102,21 +12465,17 @@ impl<'a> Parser<'a> {
                 self.parse_comma_separated(Parser::parse_aggregate_function_arg)?
             };
 
-        let aggregate_order_by = if self.parse_keywords(&[Keyword::ORDER, Keyword::BY]) {
+        let order_by = if self.parse_keywords(&[Keyword::ORDER, Keyword::BY]) {
             Some(self.parse_comma_separated(Parser::parse_aggregate_function_arg)?)
         } else {
             None
         };
 
         self.expect_token(&Token::RParen)?;
-        Ok((
-            FunctionDesc {
-                name,
-                args: Some(args),
-            },
-            false,
-            aggregate_order_by,
-        ))
+        Ok(AggregateSignature {
+            name,
+            args: AggregateArgs::List { args, order_by },
+        })
     }
 
     fn parse_alter_function_action(&mut self) -> Result<Option<AlterFunctionAction>, ParserError> {
@@ -12190,35 +12549,52 @@ impl<'a> Parser<'a> {
         } else if self.parse_keyword(Keyword::SUPPORT) {
             Some(AlterFunctionAction::Support(self.parse_object_name(false)?))
         } else if self.parse_keyword(Keyword::SET) {
-            let name = self.parse_object_name(false)?;
-            let value = if self.parse_keywords(&[Keyword::FROM, Keyword::CURRENT]) {
-                FunctionSetValue::FromCurrent
-            } else {
-                if !self.consume_token(&Token::Eq) && !self.parse_keyword(Keyword::TO) {
-                    return self.expected_ref("= or TO", self.peek_token_ref());
-                }
-                if self.parse_keyword(Keyword::DEFAULT) {
-                    FunctionSetValue::Default
-                } else {
-                    FunctionSetValue::Values(self.parse_comma_separated(Parser::parse_expr)?)
-                }
-            };
-            Some(AlterFunctionAction::Set(FunctionDefinitionSetParam {
-                name,
-                value,
-            }))
+            Some(AlterFunctionAction::Set(
+                self.parse_function_definition_set_param()?,
+            ))
         } else if self.parse_keyword(Keyword::RESET) {
-            let reset_config = if self.parse_keyword(Keyword::ALL) {
-                ResetConfig::ALL
-            } else {
-                ResetConfig::ConfigName(self.parse_object_name(false)?)
-            };
-            Some(AlterFunctionAction::Reset(reset_config))
+            Some(AlterFunctionAction::Reset(self.parse_reset_config()?))
         } else {
             None
         };
 
         Ok(action)
+    }
+
+    /// Parse `configuration_parameter { TO | = } { value [, ...] | DEFAULT }` or
+    /// `configuration_parameter FROM CURRENT`, after `SET`.
+    fn parse_function_definition_set_param(
+        &mut self,
+    ) -> Result<FunctionDefinitionSetParam, ParserError> {
+        let name = self.parse_object_name(false)?;
+        let value = if self.parse_keywords(&[Keyword::FROM, Keyword::CURRENT]) {
+            FunctionSetValue::FromCurrent
+        } else {
+            if !self.consume_token(&Token::Eq) && !self.parse_keyword(Keyword::TO) {
+                return self.expected_ref("= or TO", self.peek_token_ref());
+            }
+            if self.parse_keyword(Keyword::DEFAULT) {
+                FunctionSetValue::Default
+            } else {
+                FunctionSetValue::Values(self.parse_comma_separated(Parser::parse_expr)?)
+            }
+        };
+        Ok(FunctionDefinitionSetParam { name, value })
+    }
+
+    /// Parse what follows `RESET`, as a statement or in `ALTER ROLE` and `ALTER FUNCTION`.
+    fn parse_reset_config(&mut self) -> Result<ResetConfig, ParserError> {
+        Ok(if self.parse_keyword(Keyword::ALL) {
+            ResetConfig::ALL
+        } else if self.parse_keywords(&[Keyword::TIME, Keyword::ZONE]) {
+            ResetConfig::TimeZone
+        } else if self.parse_keywords(&[Keyword::TRANSACTION, Keyword::ISOLATION, Keyword::LEVEL]) {
+            ResetConfig::TransactionIsolationLevel
+        } else if self.parse_keywords(&[Keyword::SESSION, Keyword::AUTHORIZATION]) {
+            ResetConfig::SessionAuthorization
+        } else {
+            ResetConfig::ConfigName(self.parse_object_name(false)?)
+        })
     }
 
     fn parse_alter_function_actions(
@@ -12235,16 +12611,11 @@ impl<'a> Parser<'a> {
         Ok((actions, restrict))
     }
 
-    /// Parse an `ALTER FUNCTION` or `ALTER AGGREGATE` statement.
+    /// Parse an `ALTER FUNCTION` or `ALTER AGGREGATE` operation after its signature.
     pub fn parse_alter_function(
         &mut self,
-        kind: AlterFunctionKind,
+        signature: AlterFunctionSignature,
     ) -> Result<Statement, ParserError> {
-        let (function, aggregate_star, aggregate_order_by) = match kind {
-            AlterFunctionKind::Function => (self.parse_function_desc()?, false, None),
-            AlterFunctionKind::Aggregate => self.parse_alter_aggregate_signature()?,
-        };
-
         let operation = if self.parse_keywords(&[Keyword::RENAME, Keyword::TO]) {
             let new_name = self.parse_identifier()?;
             AlterFunctionOperation::RenameTo { new_name }
@@ -12254,7 +12625,9 @@ impl<'a> Parser<'a> {
             AlterFunctionOperation::SetSchema {
                 schema_name: self.parse_object_name(false)?,
             }
-        } else if matches!(kind, AlterFunctionKind::Function) && self.parse_keyword(Keyword::NO) {
+        } else if matches!(signature, AlterFunctionSignature::Function(_))
+            && self.parse_keyword(Keyword::NO)
+        {
             if !self.parse_keyword(Keyword::DEPENDS) {
                 return self.expected_ref("DEPENDS after NO", self.peek_token_ref());
             }
@@ -12263,7 +12636,7 @@ impl<'a> Parser<'a> {
                 no: true,
                 extension_name: self.parse_object_name(false)?,
             }
-        } else if matches!(kind, AlterFunctionKind::Function)
+        } else if matches!(signature, AlterFunctionSignature::Function(_))
             && self.parse_keyword(Keyword::DEPENDS)
         {
             self.expect_keywords(&[Keyword::ON, Keyword::EXTENSION])?;
@@ -12271,7 +12644,7 @@ impl<'a> Parser<'a> {
                 no: false,
                 extension_name: self.parse_object_name(false)?,
             }
-        } else if matches!(kind, AlterFunctionKind::Function) {
+        } else if matches!(signature, AlterFunctionSignature::Function(_)) {
             let (actions, restrict) = self.parse_alter_function_actions()?;
             AlterFunctionOperation::Actions { actions, restrict }
         } else {
@@ -12282,10 +12655,7 @@ impl<'a> Parser<'a> {
         };
 
         Ok(Statement::AlterFunction(AlterFunction {
-            kind,
-            function,
-            aggregate_order_by,
-            aggregate_star,
+            signature,
             operation,
         }))
     }
@@ -12501,6 +12871,278 @@ impl<'a> Parser<'a> {
         };
 
         Ok(AlterCollation { name, operation })
+    }
+
+    /// Parse a [Statement::AlterExtension]
+    ///
+    /// [PostgreSQL Documentation](https://www.postgresql.org/docs/current/sql-alterextension.html)
+    pub fn parse_alter_extension(&mut self) -> Result<AlterExtension, ParserError> {
+        let name = self.parse_identifier()?;
+        let operation = if self.parse_keyword(Keyword::UPDATE) {
+            let new_version = if self.parse_keyword(Keyword::TO) {
+                Some(self.parse_identifier()?)
+            } else {
+                None
+            };
+            AlterExtensionOperation::Update { new_version }
+        } else if self.parse_keywords(&[Keyword::SET, Keyword::SCHEMA]) {
+            AlterExtensionOperation::SetSchema {
+                schema_name: self.parse_object_name(false)?,
+            }
+        } else {
+            let action = if self.parse_keyword(Keyword::ADD) {
+                AlterExtensionOperation::Add
+            } else if self.parse_keyword(Keyword::DROP) {
+                AlterExtensionOperation::Drop
+            } else {
+                return self.expected_ref(
+                    "UPDATE, SET SCHEMA, ADD, or DROP after ALTER EXTENSION name",
+                    self.peek_token_ref(),
+                );
+            };
+            action(self.parse_alter_extension_member()?)
+        };
+
+        Ok(AlterExtension { name, operation })
+    }
+
+    /// Parse a member object of `ALTER EXTENSION ADD` or `ALTER EXTENSION DROP`
+    fn parse_alter_extension_member(&mut self) -> Result<AlterExtensionMember, ParserError> {
+        if self.parse_keywords(&[Keyword::ACCESS, Keyword::METHOD]) {
+            Ok(AlterExtensionMember::AccessMethod(self.parse_identifier()?))
+        } else if self.parse_keyword(Keyword::AGGREGATE) {
+            Ok(AlterExtensionMember::Aggregate(
+                self.parse_alter_aggregate_signature()?,
+            ))
+        } else if self.parse_keyword(Keyword::CAST) {
+            self.expect_token(&Token::LParen)?;
+            let source_type = self.parse_data_type()?;
+            self.expect_keyword_is(Keyword::AS)?;
+            let target_type = self.parse_data_type()?;
+            self.expect_token(&Token::RParen)?;
+            Ok(AlterExtensionMember::Cast {
+                source_type,
+                target_type,
+            })
+        } else if self.parse_keyword(Keyword::COLLATION) {
+            Ok(AlterExtensionMember::Collation(
+                self.parse_object_name(false)?,
+            ))
+        } else if self.parse_keyword(Keyword::CONVERSION) {
+            Ok(AlterExtensionMember::Conversion(
+                self.parse_object_name(false)?,
+            ))
+        } else if self.parse_keyword(Keyword::DATABASE) {
+            Ok(AlterExtensionMember::Database(self.parse_identifier()?))
+        } else if self.parse_keyword(Keyword::DOMAIN) {
+            Ok(AlterExtensionMember::Domain(self.parse_data_type()?))
+        } else if self.parse_keywords(&[Keyword::EVENT, Keyword::TRIGGER]) {
+            Ok(AlterExtensionMember::EventTrigger(self.parse_identifier()?))
+        } else if self.parse_keyword(Keyword::EXTENSION) {
+            Ok(AlterExtensionMember::Extension(self.parse_identifier()?))
+        } else if self.parse_keywords(&[Keyword::FOREIGN, Keyword::DATA, Keyword::WRAPPER]) {
+            Ok(AlterExtensionMember::ForeignDataWrapper(
+                self.parse_identifier()?,
+            ))
+        } else if self.parse_keywords(&[Keyword::FOREIGN, Keyword::TABLE]) {
+            Ok(AlterExtensionMember::ForeignTable(
+                self.parse_object_name(false)?,
+            ))
+        } else if self.parse_keyword(Keyword::FUNCTION) {
+            Ok(AlterExtensionMember::Function(self.parse_function_desc()?))
+        } else if self.parse_keyword(Keyword::INDEX) {
+            Ok(AlterExtensionMember::Index(self.parse_object_name(false)?))
+        } else if self.parse_keywords(&[Keyword::PROCEDURAL, Keyword::LANGUAGE]) {
+            Ok(AlterExtensionMember::Language {
+                procedural: true,
+                name: self.parse_identifier()?,
+            })
+        } else if self.parse_keyword(Keyword::LANGUAGE) {
+            Ok(AlterExtensionMember::Language {
+                procedural: false,
+                name: self.parse_identifier()?,
+            })
+        } else if self.parse_keywords(&[Keyword::MATERIALIZED, Keyword::VIEW]) {
+            Ok(AlterExtensionMember::MaterializedView(
+                self.parse_object_name(false)?,
+            ))
+        } else if self.parse_keyword(Keyword::OPERATOR) {
+            if self.parse_keyword(Keyword::CLASS) {
+                let name = self.parse_object_name(false)?;
+                self.expect_keyword_is(Keyword::USING)?;
+                let using = self.parse_identifier()?;
+                Ok(AlterExtensionMember::OperatorClass { name, using })
+            } else if self.parse_keyword(Keyword::FAMILY) {
+                let name = self.parse_object_name(false)?;
+                self.expect_keyword_is(Keyword::USING)?;
+                let using = self.parse_identifier()?;
+                Ok(AlterExtensionMember::OperatorFamily { name, using })
+            } else {
+                Ok(AlterExtensionMember::Operator(
+                    self.parse_drop_operator_signature()?,
+                ))
+            }
+        } else if self.parse_keyword(Keyword::PROCEDURE) {
+            Ok(AlterExtensionMember::Procedure(self.parse_function_desc()?))
+        } else if self.parse_keyword(Keyword::PUBLICATION) {
+            Ok(AlterExtensionMember::Publication(self.parse_identifier()?))
+        } else if self.parse_keyword(Keyword::ROUTINE) {
+            Ok(AlterExtensionMember::Routine(self.parse_function_desc()?))
+        } else if self.parse_keyword(Keyword::ROLE) {
+            Ok(AlterExtensionMember::Role(self.parse_identifier()?))
+        } else if self.parse_keyword(Keyword::SCHEMA) {
+            Ok(AlterExtensionMember::Schema(self.parse_identifier()?))
+        } else if self.parse_keyword(Keyword::SEQUENCE) {
+            Ok(AlterExtensionMember::Sequence(
+                self.parse_object_name(false)?,
+            ))
+        } else if self.parse_keyword(Keyword::SERVER) {
+            Ok(AlterExtensionMember::Server(self.parse_identifier()?))
+        } else if self.parse_keyword(Keyword::STATISTICS) {
+            Ok(AlterExtensionMember::Statistics(
+                self.parse_object_name(false)?,
+            ))
+        } else if self.parse_keyword(Keyword::SUBSCRIPTION) {
+            Ok(AlterExtensionMember::Subscription(self.parse_identifier()?))
+        } else if self.parse_keyword(Keyword::TABLE) {
+            Ok(AlterExtensionMember::Table(self.parse_object_name(false)?))
+        } else if self.parse_keyword(Keyword::TABLESPACE) {
+            Ok(AlterExtensionMember::TableSpace(self.parse_identifier()?))
+        } else if self.parse_keywords(&[Keyword::TEXT, Keyword::SEARCH, Keyword::CONFIGURATION]) {
+            Ok(AlterExtensionMember::TextSearchConfiguration(
+                self.parse_object_name(false)?,
+            ))
+        } else if self.parse_keywords(&[Keyword::TEXT, Keyword::SEARCH, Keyword::DICTIONARY]) {
+            Ok(AlterExtensionMember::TextSearchDictionary(
+                self.parse_object_name(false)?,
+            ))
+        } else if self.parse_keywords(&[Keyword::TEXT, Keyword::SEARCH, Keyword::PARSER]) {
+            Ok(AlterExtensionMember::TextSearchParser(
+                self.parse_object_name(false)?,
+            ))
+        } else if self.parse_keywords(&[Keyword::TEXT, Keyword::SEARCH, Keyword::TEMPLATE]) {
+            Ok(AlterExtensionMember::TextSearchTemplate(
+                self.parse_object_name(false)?,
+            ))
+        } else if self.parse_keywords(&[Keyword::TRANSFORM, Keyword::FOR]) {
+            let type_name = self.parse_data_type()?;
+            self.expect_keyword_is(Keyword::LANGUAGE)?;
+            let language = self.parse_identifier()?;
+            Ok(AlterExtensionMember::Transform {
+                type_name,
+                language,
+            })
+        } else if self.parse_keyword(Keyword::TYPE) {
+            Ok(AlterExtensionMember::Type(self.parse_data_type()?))
+        } else if self.parse_keyword(Keyword::VIEW) {
+            Ok(AlterExtensionMember::View(self.parse_object_name(false)?))
+        } else {
+            self.expected_ref(
+                "member object type after ADD or DROP",
+                self.peek_token_ref(),
+            )
+        }
+    }
+
+    /// Parse a [Statement::AlterDatabase].
+    ///
+    /// [PostgreSQL Documentation](https://www.postgresql.org/docs/current/sql-alterdatabase.html)
+    pub fn parse_alter_database(&mut self) -> Result<AlterDatabase, ParserError> {
+        let name = self.parse_object_name(false)?;
+        let operation = if self.parse_keywords(&[Keyword::RENAME, Keyword::TO]) {
+            AlterDatabaseOperation::RenameTo {
+                new_name: self.parse_identifier()?,
+            }
+        } else if self.parse_keyword(Keyword::SET) {
+            if self.parse_special_set_keyword(Keyword::TABLESPACE) {
+                AlterDatabaseOperation::SetTablespace {
+                    tablespace_name: self.parse_identifier()?,
+                }
+            } else {
+                AlterDatabaseOperation::Set(self.parse_configuration_set()?)
+            }
+        } else if self.parse_keyword(Keyword::RESET) {
+            AlterDatabaseOperation::Reset(self.parse_reset_config()?)
+        } else if self.parse_keywords(&[Keyword::OWNER, Keyword::TO]) {
+            AlterDatabaseOperation::OwnerTo(self.parse_owner()?)
+        } else if self.parse_keywords(&[Keyword::REFRESH, Keyword::COLLATION, Keyword::VERSION]) {
+            AlterDatabaseOperation::RefreshCollationVersion
+        } else {
+            let with = self.parse_keyword(Keyword::WITH);
+            let mut options = vec![];
+            while let Some(option) = self.parse_alter_database_option()? {
+                options.push(option);
+            }
+            AlterDatabaseOperation::Options { with, options }
+        };
+
+        Ok(AlterDatabase { name, operation })
+    }
+
+    fn parse_alter_database_option(&mut self) -> Result<Option<AlterDatabaseOption>, ParserError> {
+        let name = if self.parse_keyword(Keyword::CONNECTION) {
+            self.expect_keyword_is(Keyword::LIMIT)?;
+            AlterDatabaseOptionName::ConnectionLimit
+        } else {
+            let token = self.next_token();
+            let Token::Word(word) = token.token else {
+                self.prev_token();
+                return Ok(None);
+            };
+            AlterDatabaseOptionName::Name(word.into_ident(token.span))
+        };
+        let _ = self.consume_token(&Token::Eq);
+        let value = self.parse_expr()?;
+        Ok(Some(AlterDatabaseOption { name, value }))
+    }
+
+    /// Parse the clause after `SET` that stores a configuration parameter
+    /// default, as in `ALTER DATABASE ... SET` and `ALTER ROLE ... SET`.
+    ///
+    /// [PostgreSQL Documentation](https://www.postgresql.org/docs/current/sql-set.html)
+    fn parse_configuration_set(&mut self) -> Result<ConfigurationSet, ParserError> {
+        let set = if self.parse_keywords(&[Keyword::TIME, Keyword::ZONE]) {
+            ConfigurationSet::TimeZone(self.parse_expr()?)
+        } else if self.parse_special_set_keyword(Keyword::SCHEMA) {
+            ConfigurationSet::Schema(self.parse_value()?)
+        } else if self.parse_special_set_keyword(Keyword::ROLE) {
+            ConfigurationSet::Role(self.parse_identifier()?)
+        } else if self.parse_special_set_keyword(Keyword::NAMES) {
+            ConfigurationSet::Names(
+                if matches!(self.peek_token_ref().token, Token::EOF | Token::SemiColon) {
+                    None
+                } else {
+                    Some(self.parse_expr()?)
+                },
+            )
+        } else if self.parse_keywords(&[Keyword::SESSION, Keyword::AUTHORIZATION]) {
+            ConfigurationSet::SessionAuthorization(if self.parse_keyword(Keyword::DEFAULT) {
+                SetSessionAuthorizationParamKind::Default
+            } else {
+                SetSessionAuthorizationParamKind::User(self.parse_identifier()?)
+            })
+        } else if self.parse_keywords(&[Keyword::XML, Keyword::OPTION]) {
+            ConfigurationSet::XmlOption(
+                match self.expect_one_of_keywords(&[Keyword::DOCUMENT, Keyword::CONTENT])? {
+                    Keyword::DOCUMENT => XmlOption::Document,
+                    _ => XmlOption::Content,
+                },
+            )
+        } else {
+            ConfigurationSet::Parameter(self.parse_function_definition_set_param()?)
+        };
+        Ok(set)
+    }
+
+    /// Consume `keyword` unless it names the parameter of a
+    /// `SET name { TO | = | FROM CURRENT }` assignment.
+    fn parse_special_set_keyword(&mut self, keyword: Keyword) -> bool {
+        let assignment_follows = match &self.peek_nth_token_ref(1).token {
+            Token::Eq => true,
+            Token::Word(w) => matches!(w.keyword, Keyword::TO | Keyword::FROM),
+            _ => false,
+        };
+        !assignment_follows && self.parse_keyword(keyword)
     }
 
     /// Parse a [Statement::AlterOperator]
@@ -12872,6 +13514,7 @@ impl<'a> Parser<'a> {
                 filter: None,
                 null_treatment: None,
                 within_group: vec![],
+                keep: None,
             }))
         }
     }
@@ -13515,6 +14158,13 @@ impl<'a> Parser<'a> {
     /// Parse the body of a `CREATE FUNCTION` specified as a string.
     /// e.g. `CREATE FUNCTION ... AS $$ body $$`.
     fn parse_create_function_body_string(&mut self) -> Result<CreateFunctionBody, ParserError> {
+        let (body, link_symbol) = self.parse_definition_string()?;
+        Ok(CreateFunctionBody::AsBeforeOptions { body, link_symbol })
+    }
+
+    /// Parse a definition string and the link symbol that may follow it,
+    /// e.g. `$$ body $$` or `'obj_file', 'link_symbol'`.
+    fn parse_definition_string(&mut self) -> Result<(Expr, Option<Expr>), ParserError> {
         let parse_string_expr = |parser: &mut Parser| -> Result<Expr, ParserError> {
             let peek_token = parser.peek_token();
             let span = peek_token.span;
@@ -13530,14 +14180,13 @@ impl<'a> Parser<'a> {
             }
         };
 
-        Ok(CreateFunctionBody::AsBeforeOptions {
-            body: parse_string_expr(self)?,
-            link_symbol: if self.consume_token(&Token::Comma) {
-                Some(parse_string_expr(self)?)
-            } else {
-                None
-            },
-        })
+        let body = parse_string_expr(self)?;
+        let link_symbol = if self.consume_token(&Token::Comma) {
+            Some(parse_string_expr(self)?)
+        } else {
+            None
+        };
+        Ok((body, link_symbol))
     }
 
     /// Parse a literal string
@@ -13965,6 +14614,15 @@ impl<'a> Parser<'a> {
                 }
                 Keyword::JSON => Ok(DataType::JSON),
                 Keyword::JSONB => Ok(DataType::JSONB),
+                Keyword::VARIANT => {
+                    if self.consume_token(&Token::LParen) {
+                        let members = self.parse_comma_separated(Parser::parse_data_type)?;
+                        self.expect_token(&Token::RParen)?;
+                        Ok(DataType::Variant(members))
+                    } else {
+                        Ok(DataType::Variant(vec![]))
+                    }
+                }
                 Keyword::REGCLASS => Ok(DataType::Regclass),
                 Keyword::STRING => Ok(DataType::String(self.parse_optional_precision()?)),
                 Keyword::FIXEDSTRING => {
@@ -14194,8 +14852,10 @@ impl<'a> Parser<'a> {
             data = DataType::Zerofill(Box::new(data));
         }
 
+        let mut _bracket_guards = vec![];
         if self.dialect.supports_array_typedef_with_brackets() {
             while self.consume_token(&Token::LBracket) {
+                _bracket_guards.push(self.recursion_counter.try_decrease()?);
                 // Parse optional array data type size
                 let size = self.maybe_parse(|p| p.parse_literal_uint())?;
                 self.expect_token(&Token::RBracket)?;
@@ -14562,13 +15222,16 @@ impl<'a> Parser<'a> {
 
     /// Parse an optional `ORDER BY` clause, returning `Some(OrderBy)` when present.
     pub fn parse_optional_order_by(&mut self) -> Result<Option<OrderBy>, ParserError> {
-        if self.parse_keywords(&[Keyword::ORDER, Keyword::BY]) {
+        let siblings = self.dialect.supports_order_siblings_by()
+            && self.parse_keywords(&[Keyword::ORDER, Keyword::SIBLINGS, Keyword::BY]);
+        if siblings || self.parse_keywords(&[Keyword::ORDER, Keyword::BY]) {
             let order_by =
                 if self.dialect.supports_order_by_all() && self.parse_keyword(Keyword::ALL) {
                     let order_by_options = self.parse_order_by_options()?;
                     OrderBy {
                         kind: OrderByKind::All(order_by_options),
                         interpolate: None,
+                        siblings,
                     }
                 } else {
                     let exprs = self.parse_comma_separated(Parser::parse_order_by_expr)?;
@@ -14580,6 +15243,7 @@ impl<'a> Parser<'a> {
                     OrderBy {
                         kind: OrderByKind::Expressions(exprs),
                         interpolate,
+                        siblings,
                     }
                 };
             Ok(Some(order_by))
@@ -14893,6 +15557,8 @@ impl<'a> Parser<'a> {
     /// with a digit. Subsequent segments are either must either be valid identifiers or
     /// integers, e.g. foo-123 is allowed, but foo-123a is not.
     ///
+    /// A quoted alias may immediately follow the identifier.
+    ///
     /// [BigQuery-lexical](https://cloud.google.com/bigquery/docs/reference/standard-sql/lexical)
     ///
     /// Return a tuple of the identifier and a boolean indicating it ends with a period.
@@ -14948,11 +15614,16 @@ impl<'a> Parser<'a> {
                         }
                     }
 
-                    // If the last segment was a number, we must check that it's followed by whitespace,
-                    // otherwise foo-123a will be parsed as `foo-123` with the alias `a`.
+                    // An unquoted word or number can extend a trailing number, as in `foo-123a`.
                     if requires_whitespace {
-                        let token = self.next_token();
-                        if !matches!(token.token, Token::EOF | Token::Whitespace(_)) {
+                        let token = self.peek_token_no_skip();
+                        if matches!(
+                            token.token,
+                            Token::Word(Word {
+                                quote_style: None,
+                                ..
+                            }) | Token::Number(_, false)
+                        ) {
                             return self
                                 .expected("whitespace following hyphenated identifier", token);
                         }
@@ -16312,6 +16983,14 @@ impl<'a> Parser<'a> {
 
         let distinct = if distinct_select_modifier.is_some() {
             distinct_select_modifier
+        } else if self.dialect.supports_select_unique() && self.parse_keyword(Keyword::UNIQUE) {
+            if let Some(kw) = self.peek_one_of_keywords(&[Keyword::ALL, Keyword::DISTINCT]) {
+                return parser_err!(
+                    format!("Cannot specify UNIQUE then {kw:?}"),
+                    self.get_current_token().span.start
+                );
+            }
+            Some(Distinct::Distinct)
         } else {
             self.parse_all_or_distinct()?
         };
@@ -16398,6 +17077,14 @@ impl<'a> Parser<'a> {
 
         let connect_by = self.maybe_parse_connect_by()?;
 
+        let having_before_group_by = if self.dialect.supports_having_before_group_by()
+            && self.parse_keyword(Keyword::HAVING)
+        {
+            Some(self.parse_expr()?)
+        } else {
+            None
+        };
+
         let group_by = self
             .parse_optional_group_by()?
             .unwrap_or_else(|| GroupByExpr::Expressions(vec![], vec![]));
@@ -16420,7 +17107,9 @@ impl<'a> Parser<'a> {
             vec![]
         };
 
-        let having = if self.parse_keyword(Keyword::HAVING) {
+        let having = if having_before_group_by.is_some() {
+            having_before_group_by
+        } else if self.parse_keyword(Keyword::HAVING) {
             Some(self.parse_expr()?)
         } else {
             None
@@ -16484,6 +17173,9 @@ impl<'a> Parser<'a> {
 
     /// Returns true if the next token ends a `SELECT` target list before it begins.
     fn peek_empty_projection(&self) -> bool {
+        if !self.dialect.supports_empty_projections_without_from() {
+            return self.peek_keyword(Keyword::FROM);
+        }
         match &self.peek_token_ref().token {
             Token::EOF | Token::SemiColon | Token::RParen => true,
             Token::Word(w) => matches!(
@@ -17309,6 +18001,7 @@ impl<'a> Parser<'a> {
         Ok(TableWithJoins { relation, joins })
     }
 
+    #[cfg_attr(feature = "recursive-protection", recursive::recursive)]
     fn parse_joins(&mut self) -> Result<Vec<Join>, ParserError> {
         let mut joins = vec![];
         loop {
@@ -17958,6 +18651,16 @@ impl<'a> Parser<'a> {
         let modifier = if self.parse_keyword(Keyword::TABLESAMPLE) {
             TableSampleModifier::TableSample
         } else if self.parse_keyword(Keyword::SAMPLE) {
+            // When the sample clause precedes the alias, SAMPLE may itself be the
+            // alias, e.g. Oracle's `FROM t sample`
+            if self.dialect.supports_table_sample_before_alias()
+                && self
+                    .dialect
+                    .is_table_factor_alias(false, &Keyword::SAMPLE, self)
+            {
+                self.prev_token();
+                return Ok(None);
+            }
             TableSampleModifier::Sample
         } else {
             return Ok(None);
@@ -19675,11 +20378,14 @@ impl<'a> Parser<'a> {
         Ok(AlterDefaultPrivileges { options, operation })
     }
 
-    /// Parse `ALL [PRIVILEGES]` or a comma separated privilege list.
+    /// Parse `ALL [PRIVILEGES] [(column, ...)]` or a comma separated privilege list.
     fn parse_privileges(&mut self) -> Result<Privileges, ParserError> {
         if self.parse_keyword(Keyword::ALL) {
+            let with_privileges_keyword = self.parse_keyword(Keyword::PRIVILEGES);
+            let columns = self.parse_parenthesized_column_list(Optional, false)?;
             Ok(Privileges::All {
-                with_privileges_keyword: self.parse_keyword(Keyword::PRIVILEGES),
+                with_privileges_keyword,
+                columns: (!columns.is_empty()).then_some(columns),
             })
         } else {
             Ok(Privileges::Actions(self.parse_actions_list()?))
@@ -20481,7 +21187,9 @@ impl<'a> Parser<'a> {
         let loc = self.peek_token_ref().span.start;
         match (
             self.parse_keyword(Keyword::ALL),
-            self.parse_keyword(Keyword::DISTINCT),
+            self.parse_keyword(Keyword::DISTINCT)
+                || (self.dialect.supports_unique_in_function_args()
+                    && self.parse_keyword(Keyword::UNIQUE)),
         ) {
             (true, false) => Ok(Some(DuplicateTreatment::All)),
             (false, true) => Ok(Some(DuplicateTreatment::Distinct)),
@@ -20988,7 +21696,7 @@ impl<'a> Parser<'a> {
         {
             (None, false)
         } else {
-            let quantity = Expr::Value(self.parse_value()?);
+            let quantity = self.parse_expr()?;
             let percent = self.parse_keyword(Keyword::PERCENT);
             let _ = self.parse_one_of_keywords(&[Keyword::ROW, Keyword::ROWS]);
             (Some(quantity), percent)
@@ -21007,14 +21715,25 @@ impl<'a> Parser<'a> {
         })
     }
 
-    /// Parse a FOR UPDATE/FOR SHARE clause
+    /// Parse a `FOR` row-locking clause
     pub fn parse_lock(&mut self) -> Result<LockClause, ParserError> {
-        let lock_type = match self.expect_one_of_keywords(&[Keyword::UPDATE, Keyword::SHARE])? {
-            Keyword::UPDATE => LockType::Update,
-            Keyword::SHARE => LockType::Share,
-            unexpected_keyword => return Err(ParserError::ParserError(
-                format!("Internal parser error: expected any of {{UPDATE, SHARE}}, got {unexpected_keyword:?}"),
-            )),
+        let lock_type = match self.parse_one_of_keywords(&[
+            Keyword::UPDATE,
+            Keyword::SHARE,
+            Keyword::NO,
+            Keyword::KEY,
+        ]) {
+            Some(Keyword::UPDATE) => LockType::Update,
+            Some(Keyword::SHARE) => LockType::Share,
+            Some(Keyword::NO) => {
+                self.expect_keywords(&[Keyword::KEY, Keyword::UPDATE])?;
+                LockType::NoKeyUpdate
+            }
+            Some(Keyword::KEY) => {
+                self.expect_keyword(Keyword::SHARE)?;
+                LockType::KeyShare
+            }
+            _ => return self.expected_ref("one of UPDATE or SHARE", self.peek_token_ref()),
         };
         let of = if self.parse_keyword(Keyword::OF) {
             Some(self.parse_object_name(false)?)
@@ -21025,6 +21744,8 @@ impl<'a> Parser<'a> {
             Some(NonBlock::Nowait)
         } else if self.parse_keywords(&[Keyword::SKIP, Keyword::LOCKED]) {
             Some(NonBlock::SkipLocked)
+        } else if self.dialect.supports_for_update_wait() && self.parse_keyword(Keyword::WAIT) {
+            Some(NonBlock::Wait(self.parse_number_value()?))
         } else {
             None
         };
@@ -21267,6 +21988,11 @@ impl<'a> Parser<'a> {
                 TransactionMode::AccessMode(TransactionAccessMode::ReadOnly)
             } else if self.parse_keywords(&[Keyword::READ, Keyword::WRITE]) {
                 TransactionMode::AccessMode(TransactionAccessMode::ReadWrite)
+            } else if self.parse_keyword(Keyword::DEFERRABLE) {
+                TransactionMode::Deferrable(true)
+            } else if self.parse_keyword(Keyword::NOT) {
+                self.expect_keyword_is(Keyword::DEFERRABLE)?;
+                TransactionMode::Deferrable(false)
             } else if required {
                 self.expected_ref("transaction mode", self.peek_token_ref())?
             } else {
@@ -21872,7 +22598,7 @@ impl<'a> Parser<'a> {
             None
         };
         let (columns, constraints) = if partition_of.is_some() {
-            self.parse_partition_of_columns()?
+            self.parse_columns_without_types()?
         } else if self.peek_token_ref().token == Token::LParen {
             self.parse_columns()?
         } else {
@@ -22010,7 +22736,7 @@ impl<'a> Parser<'a> {
         let name = self.parse_object_name(false)?;
         let params = self.parse_optional_procedure_parameters()?;
 
-        let language = if self.parse_keyword(Keyword::LANGUAGE) {
+        let mut language = if self.parse_keyword(Keyword::LANGUAGE) {
             Some(self.parse_identifier()?)
         } else {
             None
@@ -22020,7 +22746,21 @@ impl<'a> Parser<'a> {
             Some(statements) => CreateProcedureBody::BeginAtomic(statements),
             None => {
                 self.expect_keyword_is(Keyword::AS)?;
-                CreateProcedureBody::As(self.parse_conditional_statements(&[Keyword::END])?)
+                if matches!(
+                    self.peek_token_ref().token,
+                    Token::SingleQuotedString(_)
+                        | Token::DollarQuotedString(_)
+                        | Token::EscapedStringLiteral(_)
+                        | Token::UnicodeStringLiteral(_)
+                ) {
+                    let (body, link_symbol) = self.parse_definition_string()?;
+                    if language.is_none() && self.parse_keyword(Keyword::LANGUAGE) {
+                        language = Some(self.parse_identifier()?);
+                    }
+                    CreateProcedureBody::AsString { body, link_symbol }
+                } else {
+                    CreateProcedureBody::As(self.parse_conditional_statements(&[Keyword::END])?)
+                }
             }
         };
 
@@ -22350,30 +23090,9 @@ impl<'a> Parser<'a> {
             }
             Some(Keyword::STORAGE) => {
                 self.expect_token(&Token::Eq)?;
-                let storage_keyword = self.parse_one_of_keywords(&[
-                    Keyword::PLAIN,
-                    Keyword::EXTERNAL,
-                    Keyword::EXTENDED,
-                    Keyword::MAIN,
-                ]);
-                match storage_keyword {
-                    Some(Keyword::PLAIN) => Ok(UserDefinedTypeSqlDefinitionOption::Storage(
-                        UserDefinedTypeStorage::Plain,
-                    )),
-                    Some(Keyword::EXTERNAL) => Ok(UserDefinedTypeSqlDefinitionOption::Storage(
-                        UserDefinedTypeStorage::External,
-                    )),
-                    Some(Keyword::EXTENDED) => Ok(UserDefinedTypeSqlDefinitionOption::Storage(
-                        UserDefinedTypeStorage::Extended,
-                    )),
-                    Some(Keyword::MAIN) => Ok(UserDefinedTypeSqlDefinitionOption::Storage(
-                        UserDefinedTypeStorage::Main,
-                    )),
-                    _ => self.expected_ref(
-                        "storage value (plain, external, extended, or main)",
-                        self.peek_token_ref(),
-                    ),
-                }
+                Ok(UserDefinedTypeSqlDefinitionOption::Storage(
+                    self.parse_user_defined_type_storage()?,
+                ))
             }
             Some(Keyword::LIKE) => {
                 self.expect_token(&Token::Eq)?;
@@ -22418,6 +23137,26 @@ impl<'a> Parser<'a> {
                 Ok(UserDefinedTypeSqlDefinitionOption::Collatable(value))
             }
             _ => self.expected_ref("SQL definition option keyword", self.peek_token_ref()),
+        }
+    }
+
+    /// Parses `PLAIN`, `EXTERNAL`, `EXTENDED` or `MAIN`.
+    fn parse_user_defined_type_storage(&mut self) -> Result<UserDefinedTypeStorage, ParserError> {
+        let storage_keyword = self.parse_one_of_keywords(&[
+            Keyword::PLAIN,
+            Keyword::EXTERNAL,
+            Keyword::EXTENDED,
+            Keyword::MAIN,
+        ]);
+        match storage_keyword {
+            Some(Keyword::PLAIN) => Ok(UserDefinedTypeStorage::Plain),
+            Some(Keyword::EXTERNAL) => Ok(UserDefinedTypeStorage::External),
+            Some(Keyword::EXTENDED) => Ok(UserDefinedTypeStorage::Extended),
+            Some(Keyword::MAIN) => Ok(UserDefinedTypeStorage::Main),
+            _ => self.expected_ref(
+                "storage value (plain, external, extended, or main)",
+                self.peek_token_ref(),
+            ),
         }
     }
 
@@ -22780,19 +23519,8 @@ impl<'a> Parser<'a> {
 
     /// Parses a RESET statement
     fn parse_reset(&mut self) -> Result<ResetStatement, ParserError> {
-        if self.parse_keyword(Keyword::ALL) {
-            return Ok(ResetStatement { reset: Reset::ALL });
-        }
-
-        if self.parse_keywords(&[Keyword::SESSION, Keyword::AUTHORIZATION]) {
-            return Ok(ResetStatement {
-                reset: Reset::SessionAuthorization,
-            });
-        }
-
-        let obj = self.parse_object_name(false)?;
         Ok(ResetStatement {
-            reset: Reset::ConfigurationParameter(obj),
+            reset: self.parse_reset_config()?,
         })
     }
 

@@ -160,6 +160,8 @@ pub enum Token {
     Colon,
     /// DoubleColon `::` (used for casting in PostgreSQL)
     DoubleColon,
+    /// QuestionDoubleColon `?::` (shorthand for `TRY_CAST` in Databricks)
+    QuestionDoubleColon,
     /// Assignment `:=` (used for keyword argument in DuckDB macros and some functions, and for variable declarations in DuckDB and Snowflake)
     Assignment,
     /// SemiColon `;` used as separator for COPY and payload
@@ -348,6 +350,7 @@ impl fmt::Display for Token {
             Token::Period => f.write_str("."),
             Token::Colon => f.write_str(":"),
             Token::DoubleColon => f.write_str("::"),
+            Token::QuestionDoubleColon => f.write_str("?::"),
             Token::Assignment => f.write_str(":="),
             Token::SemiColon => f.write_str(";"),
             Token::Backslash => f.write_str("\\"),
@@ -1292,8 +1295,10 @@ impl<'a> Tokenizer<'a> {
         prev_non_ws_token: Option<&Token>,
     ) -> Result<Option<Token>, TokenizerError> {
         let mut buf;
-        let name = match chars.peek() {
-            Some(&ch) if self.dialect.is_custom_operator_part(ch) => {
+        let name = match chars.peek().copied() {
+            // The operator name `?` would split the `?::` cast
+            Some('?') if chars.peekable.clone().take(3).eq("?::".chars()) => None,
+            Some(ch) if self.dialect.is_custom_operator_part(ch) => {
                 buf = [0u8; 4 * MAX_OPERATOR_NAME_CHARS];
                 self.operator_name(chars, &mut buf)?
             }
@@ -2064,6 +2069,9 @@ impl<'a> Tokenizer<'a> {
                     chars.next(); // consume the '^'
                     match chars.peek() {
                         Some('@') => self.consume_and_return(chars, Token::CaretAt),
+                        Some('=') if self.dialect.supports_caret_not_equal() => {
+                            self.consume_and_return(chars, Token::Neq)
+                        }
                         _ => Ok(Some(Token::Caret)),
                     }
                 }
@@ -2169,6 +2177,11 @@ impl<'a> Tokenizer<'a> {
                         }
                         _ => Ok(Some(Token::AtSign)),
                     }
+                }
+                '?' if chars.peekable.clone().take(3).eq("?::".chars()) => {
+                    chars.next();
+                    chars.next();
+                    self.consume_and_return(chars, Token::QuestionDoubleColon)
                 }
                 // Postgres uses ? for jsonb operators, not prepared statements
                 '?' if self.dialect.supports_geometric_types() => {

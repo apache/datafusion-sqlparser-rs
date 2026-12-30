@@ -59,7 +59,15 @@ impl fmt::Display for TriggerReferencingType {
 }
 
 /// This keyword immediately precedes the declaration of one or two relation names that provide access to the transition relations of the triggering statement
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct TriggerReferencing {
@@ -84,7 +92,15 @@ impl fmt::Display for TriggerReferencing {
 }
 
 /// Used to describe trigger events
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum TriggerEvent {
@@ -162,7 +178,15 @@ impl fmt::Display for TriggerExecBodyType {
     }
 }
 /// This keyword immediately precedes the declaration of one or two relation names that provide access to the transition relations of the triggering statement
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct TriggerExecBody {

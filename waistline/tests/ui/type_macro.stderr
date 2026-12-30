@@ -1,0 +1,5 @@
+error: `waistline::Clone` cannot be derived for `Holder` with a type macro in a field
+  --> tests/ui/type_macro.rs:28:11
+   |
+28 |     item: item!(F),
+   |           ^^^^

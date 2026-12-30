@@ -59,7 +59,15 @@ impl fmt::Display for RoleKeyword {
 /// An option in `ROLE` statement.
 ///
 /// <https://www.postgresql.org/docs/current/sql-createrole.html>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum RoleOption {
@@ -137,7 +145,15 @@ impl fmt::Display for RoleOption {
 /// * RESET TIME ZONE
 /// * RESET TRANSACTION ISOLATION LEVEL
 /// * RESET SESSION AUTHORIZATION
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum ResetConfig {
@@ -168,7 +184,15 @@ impl fmt::Display for ResetConfig {
 }
 
 /// An `ALTER ROLE` (`Statement::AlterRole`) operation
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum AlterRoleOperation {
@@ -252,7 +276,15 @@ impl fmt::Display for AlterRoleOperation {
 }
 
 /// A `USE` (`Statement::Use`) operation
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum Use {
@@ -294,7 +326,15 @@ impl fmt::Display for Use {
 
 /// Snowflake `SECONDARY ROLES` USE variant
 /// See: <https://docs.snowflake.com/en/sql-reference/sql/use-secondary-roles>
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum SecondaryRoles {
@@ -318,7 +358,15 @@ impl fmt::Display for SecondaryRoles {
 
 /// CREATE ROLE statement
 /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-createrole.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct CreateRole {
@@ -448,7 +496,15 @@ impl Spanned for CreateRole {
 }
 
 /// GRANT privileges ON objects TO grantees
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Grant {
@@ -504,7 +560,15 @@ impl From<Grant> for crate::ast::Statement {
 
 /// REVOKE privileges ON objects FROM grantees
 /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-revoke.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct Revoke {
@@ -555,7 +619,15 @@ impl From<Revoke> for crate::ast::Statement {
 /// `REVOKE [option OPTION FOR] role [, ...] FROM grantee [, ...] [GRANTED BY grantor] [CASCADE | RESTRICT]`
 ///
 /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-revoke.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct RevokeRole {
@@ -602,7 +674,15 @@ impl From<RevokeRole> for crate::ast::Statement {
 /// `GRANT role [, ...] TO grantee [, ...] [WITH option [, ...]] [GRANTED BY grantor]`
 ///
 /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-grant.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct GrantRole {
@@ -641,7 +721,15 @@ impl From<GrantRole> for crate::ast::Statement {
 }
 
 /// An option of a role membership, such as `ADMIN OPTION` or `SET FALSE`.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct RoleGrantOption {
@@ -681,7 +769,15 @@ impl fmt::Display for RoleGrantOptionValue {
 }
 
 /// The options of [`AlterDefaultPrivileges`], kept in the order written.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum DefaultPrivilegesOption {
@@ -708,7 +804,15 @@ impl fmt::Display for DefaultPrivilegesOption {
 /// than to existing ones.
 ///
 /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-alterdefaultprivileges.html)
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct AlterDefaultPrivileges {
@@ -764,7 +868,15 @@ impl From<AlterDefaultPrivileges> for crate::ast::Statement {
 
 /// The abbreviated `GRANT` or `REVOKE` of an [`AlterDefaultPrivileges`], naming
 /// an object type rather than named objects and so unable to reuse [`Grant`].
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum AlterDefaultPrivilegesOperation {

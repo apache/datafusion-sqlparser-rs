@@ -174,6 +174,17 @@ Download and unpack the official release tarball
 Verify that the Cargo.toml in the tarball contains the correct version
 (e.g. `version = "0.52.0"`) and then publish the crates by running the following commands
 
+If the `waistline` version in the tarball is not yet on crates.io, publish it
+first, since `sqlparser` depends on it:
+
+crates.io homepage: https://crates.io/crates/waistline
+
+```shell
+(cd waistline && cargo publish)
+```
+
+Then publish `sqlparser`:
+
 ```shell
 cargo publish
 ```

@@ -68,7 +68,7 @@ use sqlparser_derive::{Visit, VisitMut};
 /// let value: Value = value_with_span.into();
 /// ```
 /// A `Value` paired with its source `Span` location.
-#[derive(Debug, Clone, Eq)]
+#[derive(waistline::Debug, waistline::Clone, Eq)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(
     feature = "visitor",
@@ -133,7 +133,15 @@ impl DerefMut for ValueWithSpan {
 }
 
 /// Primitive SQL values such as number and string
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum Value {
@@ -301,7 +309,15 @@ impl fmt::Display for Value {
 }
 
 /// A dollar-quoted string literal, e.g. `$$...$$` or `$tag$...$tag$`.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct DollarQuotedString {
@@ -328,7 +344,15 @@ impl fmt::Display for DollarQuotedString {
 ///
 /// See [Value::QuoteDelimitedStringLiteral] and/or
 /// [Value::NationalQuoteDelimitedStringLiteral].
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    waistline::PartialOrd,
+    Eq,
+    waistline::Ord,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct QuoteDelimitedString {
@@ -351,7 +375,15 @@ impl fmt::Display for QuoteDelimitedString {
 /// Each variant corresponds to a supported date/time part (for example
 /// `YEAR`, `MONTH`, `DAY`, etc.). The `Custom` variant allows arbitrary
 /// identifiers (e.g. dialect-specific abbreviations).
-#[derive(Debug, Clone, PartialEq, Eq, Ord, PartialOrd, Hash)]
+#[derive(
+    waistline::Debug,
+    waistline::Clone,
+    waistline::PartialEq,
+    Eq,
+    waistline::Ord,
+    waistline::PartialOrd,
+    Hash,
+)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum DateTimeField {

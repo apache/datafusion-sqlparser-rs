@@ -1,0 +1,29 @@
+error: `waistline::Clone` cannot be derived for the packed type `Header`
+  --> tests/ui/packed.rs:26:8
+   |
+26 | struct Header {
+   |        ^^^^^^
+
+error: `waistline::PartialEq` cannot be derived for the packed type `Header`
+  --> tests/ui/packed.rs:26:8
+   |
+26 | struct Header {
+   |        ^^^^^^
+
+error: `waistline::PartialOrd` cannot be derived for the packed type `Header`
+  --> tests/ui/packed.rs:26:8
+   |
+26 | struct Header {
+   |        ^^^^^^
+
+error: `waistline::Ord` cannot be derived for the packed type `Header`
+  --> tests/ui/packed.rs:26:8
+   |
+26 | struct Header {
+   |        ^^^^^^
+
+error: `waistline::Debug` cannot be derived for the packed type `Header`
+  --> tests/ui/packed.rs:26:8
+   |
+26 | struct Header {
+   |        ^^^^^^

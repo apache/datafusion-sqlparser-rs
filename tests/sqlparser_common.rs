@@ -24539,3 +24539,18 @@ fn parse_lambda_forms_with_arrow_fallback() {
         ))
     );
 }
+
+#[test]
+fn parse_show_ilike_filter() {
+    let dialects: Vec<Box<dyn Dialect>> = vec![
+        Box::new(GenericDialect {}),
+        Box::new(MySqlDialect {}),
+        Box::new(ClickHouseDialect {}),
+        Box::new(SnowflakeDialect {}),
+    ];
+    for dialect in dialects {
+        let dialect = TestedDialects::new(vec![dialect]);
+        dialect.verified_stmt("SHOW DATABASES ILIKE '%DE%'");
+        dialect.verified_stmt("SHOW TABLES ILIKE 'it''s'");
+    }
+}

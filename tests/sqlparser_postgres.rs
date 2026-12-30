@@ -15457,6 +15457,24 @@ fn parse_pg_regex_and_qualified_operator_precedence() {
             BinaryOperator::Multiply,
             false,
         ),
+        (
+            "SELECT a <=> b = c",
+            BinaryOperator::Eq,
+            BinaryOperator::Spaceship,
+            true,
+        ),
+        (
+            "SELECT a <=> b | c",
+            BinaryOperator::BitwiseOr,
+            BinaryOperator::Spaceship,
+            true,
+        ),
+        (
+            "SELECT a <=> b + c",
+            BinaryOperator::Spaceship,
+            BinaryOperator::Plus,
+            false,
+        ),
     ] {
         let select = pg().verified_only_select(sql);
         let (left, op, right) = binary(expr_from_projection(&select.projection[0]));
@@ -15489,4 +15507,21 @@ fn parse_pg_regex_and_qualified_operator_precedence() {
     };
     assert_eq!(*binary(low).1, BinaryOperator::PGRegexMatch);
     assert_eq!(*binary(high).1, plus());
+
+    for (sql, inner) in [
+        ("SELECT x ~ ANY(a || b)", BinaryOperator::StringConcat),
+        ("SELECT x !~~ ALL(a & b)", BinaryOperator::BitwiseAnd),
+        (
+            "SELECT x OPERATOR(pg_catalog.=) ANY(a || b)",
+            BinaryOperator::StringConcat,
+        ),
+        ("SELECT x = ANY(a = b)", BinaryOperator::Eq),
+    ] {
+        let select = pg().verified_only_select(sql);
+        let right = match expr_from_projection(&select.projection[0]) {
+            Expr::AnyOp { right, .. } | Expr::AllOp { right, .. } => right,
+            expr => panic!("Expected quantified comparison in {sql}, got {expr:?}"),
+        };
+        assert_eq!(*binary(right).1, inner, "{sql}");
+    }
 }

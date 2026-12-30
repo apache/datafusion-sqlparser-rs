@@ -4215,7 +4215,7 @@ impl<'a> Parser<'a> {
                     self.parse_subexpr(precedence)?
                 } else {
                     // Non-subquery expression
-                    let right = self.parse_subexpr(precedence)?;
+                    let right = self.parse_expr()?;
                     self.expect_token(&Token::RParen)?;
                     right
                 };

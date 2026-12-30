@@ -328,6 +328,7 @@ impl Dialect for PostgreSqlDialect {
             | Token::DoubleTildeAsterisk
             | Token::ExclamationMarkDoubleTilde
             | Token::ExclamationMarkDoubleTildeAsterisk
+            | Token::Spaceship
             | Token::Arrow
             | Token::LongArrow
             | Token::HashArrow

@@ -15461,6 +15461,14 @@ fn parse_create_publication() {
             "CREATE PUBLICATION s.p",
             "Expected: end of statement, found: .",
         ),
+        (
+            "CREATE TEMPORARY PUBLICATION p",
+            "CREATE PUBLICATION does not accept this modifier",
+        ),
+        (
+            "CREATE OR ALTER PUBLICATION p",
+            "CREATE PUBLICATION does not accept this modifier",
+        ),
     ] {
         assert_eq!(
             pg_and_generic().parse_sql_statements(sql).unwrap_err(),

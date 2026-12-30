@@ -5791,6 +5791,12 @@ impl<'a> Parser<'a> {
         } else if self.parse_keyword(Keyword::COLLATION) {
             self.parse_create_collation().map(Into::into)
         } else if self.parse_keyword(Keyword::PUBLICATION) {
+            if has_modifier {
+                return parser_err!(
+                    "CREATE PUBLICATION does not accept this modifier",
+                    modifier_loc
+                );
+            }
             self.parse_create_publication().map(Into::into)
         } else if self.parse_keyword(Keyword::TYPE) {
             self.parse_create_type()

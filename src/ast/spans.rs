@@ -155,6 +155,15 @@ impl Spanned for LimitClause {
                     .chain(offset.as_ref().map(|i| i.span()))
                     .chain(limit_by.iter().map(|i| i.span())),
             ),
+            LimitClause::OffsetLimit {
+                offset,
+                limit,
+                limit_by,
+            } => union_spans(
+                std::iter::once(offset.span())
+                    .chain(std::iter::once(limit.span()))
+                    .chain(limit_by.iter().map(|i| i.span())),
+            ),
             LimitClause::OffsetCommaLimit { offset, limit } => offset.span().union(&limit.span()),
         }
     }

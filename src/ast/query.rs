@@ -3199,6 +3199,17 @@ pub enum LimitClause {
         /// Optional `BY { <expr>,... }` list used by some dialects (ClickHouse).
         limit_by: Vec<Expr>,
     },
+    /// `OFFSET` before `LIMIT`, as required by some dialects (e.g. Trino).
+    ///
+    /// `OFFSET <offset> LIMIT <limit> [BY <expr>,<expr>,...]`
+    OffsetLimit {
+        /// `OFFSET` expression with optional `ROW(S)` keyword.
+        offset: Offset,
+        /// `LIMIT <N>` expression.
+        limit: Expr,
+        /// Optional `BY { <expr>,... }` list used by some dialects (ClickHouse).
+        limit_by: Vec<Expr>,
+    },
     /// MySQL-specific syntax: `LIMIT <offset>, <limit>` (order reversed).
     OffsetCommaLimit {
         /// The offset expression.
@@ -3219,11 +3230,22 @@ impl fmt::Display for LimitClause {
                 if let Some(ref limit) = limit {
                     write!(f, " LIMIT {limit}")?;
                 }
+                if !limit_by.is_empty() {
+                    debug_assert!(limit.is_some());
+                    write!(f, " BY {}", display_separated(limit_by, ", "))?;
+                }
                 if let Some(ref offset) = offset {
                     write!(f, " {offset}")?;
                 }
+                Ok(())
+            }
+            LimitClause::OffsetLimit {
+                offset,
+                limit,
+                limit_by,
+            } => {
+                write!(f, " {offset} LIMIT {limit}")?;
                 if !limit_by.is_empty() {
-                    debug_assert!(limit.is_some());
                     write!(f, " BY {}", display_separated(limit_by, ", "))?;
                 }
                 Ok(())

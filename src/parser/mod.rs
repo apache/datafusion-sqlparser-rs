@@ -15258,6 +15258,7 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        let offset_before_limit = offset.is_some();
 
         let (limit, limit_by) = if self.parse_keyword(Keyword::LIMIT) {
             let expr = self.parse_limit()?;
@@ -15294,10 +15295,21 @@ impl<'a> Parser<'a> {
         }
 
         if offset.is_some() || (limit.is_some() && limit != Some(None)) || limit_by.is_some() {
-            Ok(Some(LimitClause::LimitOffset {
-                limit: limit.unwrap_or_default(),
-                offset,
-                limit_by: limit_by.unwrap_or_default(),
+            // Preserve an `OFFSET` that came before `LIMIT`, as some dialects
+            // (e.g. Trino) require that order. `LIMIT ALL` (inner `None`)
+            // keeps the existing behaviour of dropping the `LIMIT`, so it
+            // stays in `LimitOffset`.
+            Ok(Some(match (offset_before_limit, offset, limit) {
+                (true, Some(offset), Some(Some(limit))) => LimitClause::OffsetLimit {
+                    offset,
+                    limit,
+                    limit_by: limit_by.unwrap_or_default(),
+                },
+                (_, offset, limit) => LimitClause::LimitOffset {
+                    limit: limit.unwrap_or_default(),
+                    offset,
+                    limit_by: limit_by.unwrap_or_default(),
+                },
             }))
         } else {
             Ok(None)

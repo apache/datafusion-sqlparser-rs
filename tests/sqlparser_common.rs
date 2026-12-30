@@ -10305,6 +10305,11 @@ fn parse_set_constraints() {
         );
     }
 
+    assert_eq!(
+        parse_sql_statements("SET CONSTRAINTS").unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
+
     verified_stmt("SET CONSTRAINTS a, public.b IMMEDIATE");
 }
 

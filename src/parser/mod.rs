@@ -16890,7 +16890,7 @@ impl<'a> Parser<'a> {
             }
             .into());
         } else if scope.is_none() && !hivevar && self.peek_set_constraints() {
-            self.expect_keyword_is(Keyword::CONSTRAINTS)?;
+            self.advance_token();
             let target = if self.parse_keyword(Keyword::ALL) {
                 SetConstraintsTarget::All
             } else {

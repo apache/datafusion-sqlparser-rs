@@ -860,6 +860,7 @@ fn parse_create_table_with_variant_default_expressions() {
                                 over: None,
                                 within_group: vec![],
                                 keep: None,
+                                nth_value_from: None,
                             }))
                         }],
                     },
@@ -882,6 +883,7 @@ fn parse_create_table_with_variant_default_expressions() {
                                 over: None,
                                 within_group: vec![],
                                 keep: None,
+                                nth_value_from: None,
                             })))
                         }],
                     },
@@ -914,6 +916,7 @@ fn parse_create_table_with_variant_default_expressions() {
                                 over: None,
                                 within_group: vec![],
                                 keep: None,
+                                nth_value_from: None,
                             }))
                         }],
                     }

@@ -2321,6 +2321,7 @@ fn parse_map_access_expr() {
                     over: None,
                     within_group: vec![],
                     keep: None,
+                    nth_value_from: None,
                     uses_odbc_syntax: false,
                 }),
             }),

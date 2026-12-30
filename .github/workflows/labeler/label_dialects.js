@@ -30,6 +30,7 @@ const DIALECTS = [
   { label: "SQL Server", stems: ["mssql"], pattern: /\b(ms\s?sql|sql server|t-?sql)\b/i },
   { label: "SQLite", stems: ["sqlite"], pattern: /\bsqlite\b/i },
   { label: "Teradata", stems: ["teradata"], pattern: /\bteradata\b/i },
+  { label: "Trino", stems: ["trino"], pattern: /\btrino\b/i },
 ];
 
 const DECLARATION = /^[ \t]*dialects?[ \t]*:[ \t]*(.*?)[ \t]*$/im;

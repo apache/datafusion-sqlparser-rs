@@ -1,0 +1,1 @@
+SELECT a DIV b DIV c DIV d FROM t

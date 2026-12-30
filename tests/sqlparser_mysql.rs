@@ -5372,3 +5372,45 @@ fn test_index_constraint_multiple_index_options() {
         ParserError::ParserError("Expected: a data type name, found: 'lookup'".to_string())
     );
 }
+
+#[test]
+fn parse_delete_target_wildcard() {
+    let canonical = "DELETE t1, db.t2 FROM t1 JOIN db.t2 ON t1.id = t2.id";
+    for sql in [
+        "DELETE t1.*, db.t2.* FROM t1 JOIN db.t2 ON t1.id = t2.id",
+        "DELETE t1, db.t2.* FROM t1 JOIN db.t2 ON t1.id = t2.id",
+    ] {
+        mysql().one_statement_parses_to(sql, canonical);
+    }
+
+    let canonical = "DELETE FROM t1, db.t2 USING t1 JOIN db.t2 ON t1.id = t2.id";
+    for sql in [
+        "DELETE FROM t1.*, db.t2.* USING t1 JOIN db.t2 ON t1.id = t2.id",
+        "DELETE FROM t1, db.t2.* USING t1 JOIN db.t2 ON t1.id = t2.id",
+    ] {
+        mysql_and_generic().one_statement_parses_to(sql, canonical);
+    }
+
+    for (sql, expected) in [
+        ("DELETE * FROM t", "Expected: identifier, found: *"),
+        ("DELETE t.*.* FROM t", "Expected: FROM, found: ."),
+        // The single-table form does not accept the wildcard.
+        ("DELETE FROM t.*", "Expected: identifier, found: *"),
+        (
+            "DELETE FROM t.* WHERE id = 1",
+            "Expected: identifier, found: *",
+        ),
+    ] {
+        assert_eq!(
+            mysql().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(expected.to_string())
+        );
+    }
+
+    assert_eq!(
+        all_dialects_except(|d| d.supports_delete_target_wildcard())
+            .parse_sql_statements("DELETE FROM t.* USING t")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: *".to_string())
+    );
+}

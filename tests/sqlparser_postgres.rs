@@ -25,8 +25,8 @@ mod test_utils;
 use helpers::attached_token::AttachedToken;
 use sqlparser::ast::*;
 use sqlparser::dialect::{
-    Dialect, GenericDialect, MsSqlDialect, MySqlDialect, PostgreSqlDialect, SQLiteDialect,
-    SnowflakeDialect,
+    Dialect, DuckDbDialect, GenericDialect, MsSqlDialect, MySqlDialect, PostgreSqlDialect,
+    SQLiteDialect, SnowflakeDialect,
 };
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{Location, Span, Token, Tokenizer};
@@ -15724,8 +15724,10 @@ fn parse_pg_prefix_operator_before_addition() {
         );
     }
 
-    let select = all_dialects_except(|dialect| dialect.is::<PostgreSqlDialect>())
-        .verified_only_select("SELECT ~ 5 + 2");
+    let select = all_dialects_except(|dialect| {
+        dialect.is::<PostgreSqlDialect>() || dialect.is::<DuckDbDialect>()
+    })
+    .verified_only_select("SELECT ~ 5 + 2");
     let Expr::BinaryOp { left, op, .. } = expr_from_projection(&select.projection[0]) else {
         panic!("Expected binary expression")
     };

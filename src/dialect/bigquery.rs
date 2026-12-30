@@ -16,7 +16,7 @@
 // under the License.
 
 use crate::ast::Statement;
-use crate::dialect::Dialect;
+use crate::dialect::{Dialect, Precedence};
 use crate::keywords::Keyword;
 use crate::parser::{Parser, ParserError};
 use crate::tokenizer::Token;
@@ -124,6 +124,21 @@ impl Dialect for BigQueryDialect {
     // See https://cloud.google.com/bigquery/docs/reference/standard-sql/query-syntax#select_except
     fn supports_select_wildcard_except(&self) -> bool {
         true
+    }
+
+    fn supports_bitwise_shift_operators(&self) -> bool {
+        true
+    }
+
+    /// `<<` and `>>` bind tighter than `&`, `^` and `|`, and looser than `+` and `-`.
+    /// See <https://cloud.google.com/bigquery/docs/reference/standard-sql/operators#operator_precedence>
+    fn get_next_precedence(&self, parser: &Parser) -> Option<Result<u8, ParserError>> {
+        match parser.peek_token_ref().token {
+            Token::ShiftLeft | Token::ShiftRight => {
+                Some(Ok(self.prec_value(Precedence::Ampersand) + 1))
+            }
+            _ => None,
+        }
     }
 
     fn require_interval_qualifier(&self) -> bool {

@@ -5783,8 +5783,8 @@ pub enum AlterPublicationOperation {
     Add(Vec<PublicationObject>),
     /// `SET publication_object [, ...]`, replacing all members.
     Set(Vec<PublicationObject>),
-    /// `DROP publication_drop_object [, ...]`
-    Drop(Vec<PublicationDropObject>),
+    /// `DROP publication_object [, ...]`
+    Drop(Vec<PublicationObject>),
     /// `SET ( publication_parameter [= value] [, ...] )`
     SetOptions(Vec<SqlOption>),
     /// `OWNER TO new_owner`
@@ -5811,48 +5811,6 @@ impl fmt::Display for AlterPublicationOperation {
             AlterPublicationOperation::OwnerTo(owner) => write!(f, "OWNER TO {owner}"),
             AlterPublicationOperation::RenameTo(new_name) => write!(f, "RENAME TO {new_name}"),
         }
-    }
-}
-
-/// A group of members removed by `ALTER PUBLICATION ... DROP`.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
-pub enum PublicationDropObject {
-    /// `TABLE [ ONLY ] table_name [ * ] [, ...]`
-    Tables(Vec<PublicationDropTable>),
-    /// `TABLES IN SCHEMA { schema_name | CURRENT_SCHEMA } [, ...]`
-    Schemas(Vec<PublicationSchema>),
-}
-
-impl fmt::Display for PublicationDropObject {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match self {
-            PublicationDropObject::Tables(tables) => {
-                write!(f, "TABLE {}", display_comma_separated(tables))
-            }
-            PublicationDropObject::Schemas(schemas) => {
-                write!(f, "TABLES IN SCHEMA {}", display_comma_separated(schemas))
-            }
-        }
-    }
-}
-
-/// A table removed from a publication.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
-pub struct PublicationDropTable {
-    /// Name of the table.
-    #[cfg_attr(feature = "visitor", visit(with = "visit_relation"))]
-    pub name: ObjectName,
-    /// `ONLY` or `*` marker.
-    pub inheritance: Option<TableInheritance>,
-}
-
-impl fmt::Display for PublicationDropTable {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        fmt_publication_relation(f, &self.name, self.inheritance)
     }
 }
 

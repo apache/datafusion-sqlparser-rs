@@ -15720,6 +15720,8 @@ fn parse_alter_publication_members() {
         "ALTER PUBLICATION p SET TABLES IN SCHEMA feed, TABLE t",
         "ALTER PUBLICATION p DROP TABLE ONLY public.items",
         "ALTER PUBLICATION p DROP TABLE ONLY (a), b *, TABLES IN SCHEMA feed",
+        "ALTER PUBLICATION p DROP TABLE t (id)",
+        "ALTER PUBLICATION p DROP TABLE t WHERE (id > 0)",
     ] {
         pg_and_generic().verified_stmt(sql);
     }
@@ -15731,13 +15733,15 @@ fn parse_alter_publication_members() {
     assert_eq!(
         operation("ALTER PUBLICATION p DROP TABLE ONLY (a), TABLES IN SCHEMA CURRENT_SCHEMA"),
         AlterPublicationOperation::Drop(vec![
-            PublicationDropObject::Tables(vec![PublicationDropTable {
+            PublicationObject::Tables(vec![PublicationTable {
                 name: ObjectName::from(vec![Ident::new("a")]),
                 inheritance: Some(TableInheritance::Only {
                     parenthesized: true
                 }),
+                columns: vec![],
+                filter: None,
             }]),
-            PublicationDropObject::Schemas(vec![PublicationSchema::CurrentSchema]),
+            PublicationObject::Schemas(vec![PublicationSchema::CurrentSchema]),
         ])
     );
     assert_eq!(
@@ -15758,15 +15762,11 @@ fn parse_alter_publication_members() {
 
     for (sql, expected) in [
         (
-            "ALTER PUBLICATION p DROP TABLE t (id)",
-            "Expected: end of statement, found: (",
-        ),
-        (
-            "ALTER PUBLICATION p DROP TABLE t WHERE (id > 0)",
-            "Expected: end of statement, found: WHERE",
-        ),
-        (
             "ALTER PUBLICATION p ADD t",
+            "Expected: TABLE or TABLES IN SCHEMA, found: t",
+        ),
+        (
+            "ALTER PUBLICATION p DROP t",
             "Expected: TABLE or TABLES IN SCHEMA, found: t",
         ),
     ] {

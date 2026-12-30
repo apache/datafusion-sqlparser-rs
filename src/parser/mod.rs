@@ -9413,33 +9413,22 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_publication_objects(&mut self) -> Result<Vec<PublicationObject>, ParserError> {
-        self.parse_publication_object_groups(
-            Parser::parse_publication_table,
-            PublicationObject::Tables,
-            PublicationObject::Schemas,
-        )
-    }
-
-    /// Parses `TABLE ...` and `TABLES IN SCHEMA ...` groups, building table
-    /// members with `parse_table`.
-    fn parse_publication_object_groups<Table, Group>(
-        &mut self,
-        parse_table: fn(&mut Self) -> Result<Table, ParserError>,
-        tables: fn(Vec<Table>) -> Group,
-        schemas: fn(Vec<PublicationSchema>) -> Group,
-    ) -> Result<Vec<Group>, ParserError> {
-        let mut groups = vec![];
+        let mut objects = vec![];
         loop {
-            let group = if self.parse_keyword(Keyword::TABLE) {
-                tables(self.parse_publication_group_members(parse_table)?)
+            let object = if self.parse_keyword(Keyword::TABLE) {
+                PublicationObject::Tables(
+                    self.parse_publication_group_members(Parser::parse_publication_table)?,
+                )
             } else if self.parse_keywords(&[Keyword::TABLES, Keyword::IN, Keyword::SCHEMA]) {
-                schemas(self.parse_publication_group_members(Parser::parse_publication_schema)?)
+                PublicationObject::Schemas(
+                    self.parse_publication_group_members(Parser::parse_publication_schema)?,
+                )
             } else {
                 return self.expected_ref("TABLE or TABLES IN SCHEMA", self.peek_token_ref());
             };
-            groups.push(group);
+            objects.push(object);
             if !self.consume_token(&Token::Comma) {
-                return Ok(groups);
+                return Ok(objects);
             }
         }
     }
@@ -9507,11 +9496,6 @@ impl<'a> Parser<'a> {
                 .then_some(TableInheritance::IncludeDescendants);
             Ok((name, inheritance))
         }
-    }
-
-    fn parse_publication_drop_table(&mut self) -> Result<PublicationDropTable, ParserError> {
-        let (name, inheritance) = self.parse_publication_relation()?;
-        Ok(PublicationDropTable { name, inheritance })
     }
 
     /// Parse a PostgreSQL-specific [Statement::DropExtension] statement.
@@ -13296,11 +13280,7 @@ impl<'a> Parser<'a> {
                 AlterPublicationOperation::Set(self.parse_publication_objects()?)
             }
         } else if self.parse_keyword(Keyword::DROP) {
-            AlterPublicationOperation::Drop(self.parse_publication_object_groups(
-                Parser::parse_publication_drop_table,
-                PublicationDropObject::Tables,
-                PublicationDropObject::Schemas,
-            )?)
+            AlterPublicationOperation::Drop(self.parse_publication_objects()?)
         } else if self.parse_keywords(&[Keyword::OWNER, Keyword::TO]) {
             AlterPublicationOperation::OwnerTo(self.parse_owner()?)
         } else if self.parse_keywords(&[Keyword::RENAME, Keyword::TO]) {

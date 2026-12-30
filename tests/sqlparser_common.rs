@@ -10304,6 +10304,68 @@ fn parse_set_constraints() {
             ))
         );
     }
+
+    verified_stmt("SET CONSTRAINTS a, public.b IMMEDIATE");
+}
+
+#[test]
+fn parse_set_variable_named_constraints() {
+    for (sql, canonical, variable) in [
+        (
+            "SET constraints.x = 1",
+            "SET constraints.x = 1",
+            ObjectName::from(vec!["constraints".into(), "x".into()]),
+        ),
+        (
+            "SET constraints = 1",
+            "SET constraints = 1",
+            ObjectName::from(vec!["constraints".into()]),
+        ),
+        (
+            "SET constraints TO 1",
+            "SET constraints = 1",
+            ObjectName::from(vec!["constraints".into()]),
+        ),
+    ] {
+        assert_eq!(
+            one_statement_parses_to(sql, canonical),
+            Statement::Set(Set::SingleAssignment {
+                scope: None,
+                hivevar: false,
+                variable,
+                values: vec![Expr::value(number("1"))],
+            })
+        );
+    }
+}
+
+#[test]
+fn parse_set_constraints_rejects_scope() {
+    let scoped = [
+        "SET LOCAL CONSTRAINTS ALL DEFERRED",
+        "SET SESSION CONSTRAINTS ALL DEFERRED",
+        "SET HIVEVAR:CONSTRAINTS ALL DEFERRED",
+    ];
+    for sql in scoped {
+        for dialect in all_dialects().dialects {
+            assert!(
+                Parser::parse_sql(&*dialect, sql).is_err(),
+                "{dialect:?} accepted {sql}"
+            );
+        }
+    }
+
+    // The other dialects report the same inputs at a different token.
+    let dialects = all_dialects_where(|dialect| {
+        !dialect.supports_comma_separated_set_assignments()
+            && !dialect.supports_set_stmt_without_operator()
+    });
+    for sql in scoped {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: equals sign or TO, found: ALL".to_string())
+        );
+    }
 }
 
 #[test]

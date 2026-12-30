@@ -16798,6 +16798,17 @@ impl<'a> Parser<'a> {
         Ok(SetAssignment { scope, name, value })
     }
 
+    /// Whether `SET CONSTRAINTS` follows, as opposed to an assignment to a variable
+    /// named `constraints` or `constraints.<name>`.
+    fn peek_set_constraints(&self) -> bool {
+        self.peek_keyword(Keyword::CONSTRAINTS)
+            && match &self.peek_nth_token_ref(1).token {
+                Token::Eq | Token::Period => false,
+                Token::Word(word) => word.keyword != Keyword::TO,
+                _ => true,
+            }
+    }
+
     fn parse_set(&mut self) -> Result<Statement, ParserError> {
         let hivevar = self.parse_keyword(Keyword::HIVEVAR);
 
@@ -16878,7 +16889,8 @@ impl<'a> Parser<'a> {
                 session: false,
             }
             .into());
-        } else if self.parse_keyword(Keyword::CONSTRAINTS) {
+        } else if scope.is_none() && !hivevar && self.peek_set_constraints() {
+            self.expect_keyword_is(Keyword::CONSTRAINTS)?;
             let target = if self.parse_keyword(Keyword::ALL) {
                 SetConstraintsTarget::All
             } else {

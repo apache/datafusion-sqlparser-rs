@@ -662,6 +662,7 @@ fn test_duckdb_named_argument_function_with_assignment_operator() {
             over: None,
             within_group: vec![],
             keep: None,
+            match_recognize_semantics: None,
         }),
         expr_from_projection(only(&select.projection))
     );

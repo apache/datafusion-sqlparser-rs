@@ -697,6 +697,7 @@ where
 ///           parameters: FunctionArguments::None,
 ///           within_group: vec![],
 ///           keep: None,
+///           match_recognize_semantics: None,
 ///      });
 ///   }
 ///   ControlFlow::<()>::Continue(())

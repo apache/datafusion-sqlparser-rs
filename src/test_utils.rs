@@ -457,6 +457,7 @@ pub fn call(function: &str, args: impl IntoIterator<Item = Expr>) -> Expr {
         over: None,
         within_group: vec![],
         keep: None,
+        match_recognize_semantics: None,
     })
 }
 

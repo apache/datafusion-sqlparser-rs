@@ -2241,6 +2241,12 @@ pub enum ColumnOption {
     /// ```
     /// [MySQL]: https://dev.mysql.com/doc/refman/8.4/en/invisible-columns.html
     Invisible,
+    /// PostgreSQL specific: TOAST storage mode of the column, or `None` for `DEFAULT`.
+    /// ```sql
+    /// CREATE TABLE t (a TEXT STORAGE EXTERNAL);
+    /// ```
+    /// [PostgreSQL]: https://www.postgresql.org/docs/current/sql-createtable.html
+    Storage(Option<UserDefinedTypeStorage>),
 }
 
 impl From<UniqueConstraint> for ColumnOption {
@@ -2395,6 +2401,12 @@ impl fmt::Display for ColumnOption {
             }
             Invisible => {
                 write!(f, "INVISIBLE")
+            }
+            Storage(Some(storage)) => {
+                write!(f, "STORAGE {storage}")
+            }
+            Storage(None) => {
+                write!(f, "STORAGE DEFAULT")
             }
         }
     }

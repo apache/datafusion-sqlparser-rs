@@ -15524,4 +15524,9 @@ fn parse_pg_regex_and_qualified_operator_precedence() {
         };
         assert_eq!(*binary(right).1, inner, "{sql}");
     }
+
+    assert_eq!(
+        pg().parse_sql_statements("SELECT x ~ ANY(").unwrap_err(),
+        ParserError::ParserError("Expected: an expression, found: EOF".to_string()),
+    );
 }

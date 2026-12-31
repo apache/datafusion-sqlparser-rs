@@ -15986,6 +15986,10 @@ fn parse_publication_schemas() {
 
     for (sql, expected) in [
         (
+            "CREATE PUBLICATION p FOR TABLES IN SCHEMA",
+            "Expected: identifier, found: EOF",
+        ),
+        (
             "CREATE PUBLICATION p FOR TABLES IN SCHEMA s.t",
             "Expected: end of statement, found: .",
         ),

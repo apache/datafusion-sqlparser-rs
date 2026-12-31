@@ -28,6 +28,15 @@ on `criterion` to the main crate (which complicates testing without std).
 cargo bench --bench sqlparser_bench
 ```
 
+## Corpus
+
+`fetch_corpus.sh` downloads the real-world multi-dialect corpus of [sql_ast_benchmark](https://github.com/LucaCappelletti94/sql_ast_benchmark) into `corpus/`. The `corpus` bench then tokenizes and parses every statement of each dialect twice, once with the dialect resolved at runtime (`dynamic`) and once with its concrete type (`static`).
+
+```shell
+./fetch_corpus.sh
+cargo bench --bench corpus
+```
+
 # Profiling
 
 Note you can generate a [flamegraph] using the following command:

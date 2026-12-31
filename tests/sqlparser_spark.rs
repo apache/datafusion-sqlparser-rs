@@ -20,6 +20,7 @@
 
 use sqlparser::ast::*;
 use sqlparser::dialect::SparkSqlDialect;
+use sqlparser::parser::ParserError;
 use test_utils::*;
 
 #[macro_use]
@@ -397,5 +398,33 @@ fn parse_string_literal_backslash_escape() {
         &Expr::Value(
             Value::SingleQuotedString("a\tb\nc'd\\e\\%f\\_g".to_string()).with_empty_span()
         )
+    );
+}
+
+#[test]
+fn test_from_first_select() {
+    let dialect = spark();
+
+    dialect.verified_query("FROM employees SELECT name");
+    dialect.verified_query("FROM employees SELECT name, salary");
+    dialect.verified_query("FROM employees SELECT *");
+    dialect.verified_query("FROM employees SELECT name WHERE salary > 50000");
+    dialect.verified_query("FROM employees SELECT department, COUNT(*) GROUP BY department");
+}
+
+#[test]
+fn test_from_first_without_select() {
+    spark().verified_query("FROM employees");
+}
+
+#[test]
+fn test_from_first_select_missing_projection() {
+    let error = spark()
+        .parse_sql_statements("FROM employees SELECT")
+        .unwrap_err();
+
+    assert_eq!(
+        error,
+        ParserError::ParserError("Expected: an expression, found: EOF".to_string())
     );
 }

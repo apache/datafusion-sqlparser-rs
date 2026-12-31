@@ -138,6 +138,10 @@ impl Dialect for SparkSqlDialect {
         true
     }
 
+    fn supports_from_first_select(&self) -> bool {
+        true
+    }
+
     /// See <https://spark.apache.org/docs/latest/sql-ref-datatypes.html>
     fn supports_map_literal_with_angle_brackets(&self) -> bool {
         true

@@ -15,7 +15,7 @@
 // specific language governing permissions and limitations
 // under the License.
 
-use crate::dialect::Dialect;
+use crate::dialect::{Dialect, GenericDialect, Precedence};
 
 /// A [`Dialect`] for [DuckDB](https://duckdb.org/)
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -24,6 +24,14 @@ pub struct DuckDbDialect;
 
 // In most cases the redshift dialect is identical to [`PostgresSqlDialect`].
 impl Dialect for DuckDbDialect {
+    fn prec_value(&self, prec: Precedence) -> u8 {
+        match prec {
+            // As in PostgreSQL, a prefix operator's operand takes in `+` and `-`.
+            Precedence::PrefixOperator => self.prec_value(Precedence::PlusMinus) - 1,
+            _ => GenericDialect {}.prec_value(prec),
+        }
+    }
+
     fn supports_cte_materialization(&self) -> bool {
         true
     }

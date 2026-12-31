@@ -131,7 +131,7 @@ impl Dialect for SQLiteDialect {
             Precedence::DoubleColon => 50,
             Precedence::AtTz => 41,
             Precedence::MulDivModOp | Precedence::UnaryPlusMinus => 40,
-            Precedence::PlusMinus => 30,
+            Precedence::PlusMinus | Precedence::PrefixOperator => 30,
             Precedence::Xor => 25,
             Precedence::Ampersand => 24,
             Precedence::Caret => 23,

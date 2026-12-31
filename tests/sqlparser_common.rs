@@ -24500,6 +24500,70 @@ fn parse_rlike_and_regexp_null() {
 }
 
 #[test]
+fn parse_not_exists_precedence() {
+    let exists = |negated| Expr::Exists {
+        subquery: Box::new(verified_query("SELECT 1")),
+        negated,
+    };
+    let not = |expr| Expr::UnaryOp {
+        op: UnaryOperator::Not,
+        expr: Box::new(expr),
+    };
+    let is_null = |expr| Expr::IsNull {
+        expr: Box::new(expr),
+        syntax: IsNullSyntax::IsNull,
+    };
+
+    assert_eq!(
+        verified_expr("NOT EXISTS (SELECT 1) IS NULL"),
+        not(is_null(exists(false)))
+    );
+    assert_eq!(
+        verified_expr("NOT EXISTS (SELECT 1) = a"),
+        not(Expr::BinaryOp {
+            left: Box::new(exists(false)),
+            op: BinaryOperator::Eq,
+            right: Box::new(Expr::Identifier(Ident::new("a"))),
+        })
+    );
+    assert_eq!(
+        verified_expr("NOT EXISTS (SELECT 1) AND a"),
+        Expr::BinaryOp {
+            left: Box::new(exists(true)),
+            op: BinaryOperator::And,
+            right: Box::new(Expr::Identifier(Ident::new("a"))),
+        }
+    );
+    assert_eq!(
+        verified_expr("(NOT EXISTS (SELECT 1)) IS NULL"),
+        is_null(Expr::Nested(Box::new(exists(true))))
+    );
+    assert_eq!(
+        verified_expr("NOT NOT EXISTS (SELECT 1)"),
+        not(exists(true))
+    );
+
+    assert_eq!(
+        all_dialects()
+            .parse_sql_statements("SELECT NOT EXISTS (NULL)")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: (".to_string()),
+    );
+    assert_eq!(
+        all_dialects()
+            .parse_sql_statements("SELECT NOT EXISTS (SELECT 1) =")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: (".to_string()),
+    );
+    assert_eq!(
+        all_dialects()
+            .parse_sql_statements("SELECT NOT a =")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: end of statement, found: =".to_string()),
+    );
+}
+
+#[test]
 fn parse_lambda_chain_no_exponential_blowup() {
     use std::sync::mpsc;
     use std::thread;

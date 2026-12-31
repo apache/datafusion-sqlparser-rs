@@ -1483,9 +1483,18 @@ impl<'a> Parser<'a> {
     pub fn parse_subexpr(&mut self, precedence: u8) -> Result<Expr, ParserError> {
         let _guard = self.recursion_counter.try_decrease()?;
         debug!("parsing expr");
-        let mut expr = self.parse_prefix()?;
+        let expr = self.parse_prefix()?;
+        self.parse_subexpr_after_prefix(expr, precedence)
+    }
 
-        expr = self.parse_compound_expr(expr, vec![])?;
+    /// Parse what follows the already parsed prefix `expr`, up to an operator
+    /// that binds no tighter than `precedence`.
+    fn parse_subexpr_after_prefix(
+        &mut self,
+        expr: Expr,
+        precedence: u8,
+    ) -> Result<Expr, ParserError> {
+        let mut expr = self.parse_compound_expr(expr, vec![])?;
 
         // Parse an optional collation cast operator following `expr`.
         //
@@ -2071,13 +2080,15 @@ impl<'a> Parser<'a> {
                 Ok(Expr::UnaryOp {
                     op,
                     expr: Box::new(
-                        self.parse_subexpr(self.dialect.prec_value(Precedence::PlusMinus))?,
+                        self.parse_subexpr(self.dialect.prec_value(Precedence::PrefixOperator))?,
                     ),
                 })
             }
             Token::Tilde => Ok(Expr::UnaryOp {
                 op: UnaryOperator::BitwiseNot,
-                expr: Box::new(self.parse_subexpr(self.dialect.prec_value(Precedence::PlusMinus))?),
+                expr: Box::new(
+                    self.parse_subexpr(self.dialect.prec_value(Precedence::PrefixOperator))?,
+                ),
             }),
             tok @ Token::Sharp
             | tok @ Token::AtDashAt
@@ -2101,7 +2112,7 @@ impl<'a> Parser<'a> {
                 Ok(Expr::UnaryOp {
                     op,
                     expr: Box::new(
-                        self.parse_subexpr(self.dialect.prec_value(Precedence::PlusMinus))?,
+                        self.parse_subexpr(self.dialect.prec_value(Precedence::PrefixOperator))?,
                     ),
                 })
             }
@@ -3526,23 +3537,24 @@ impl<'a> Parser<'a> {
     ///
     /// Represented in the AST as `Expr::UnaryOp` with `UnaryOperator::Not`.
     pub fn parse_not(&mut self) -> Result<Expr, ParserError> {
-        match &self.peek_token_ref().token {
-            Token::Word(w) => match w.keyword {
-                Keyword::EXISTS => {
-                    let negated = true;
-                    let _ = self.parse_keyword(Keyword::EXISTS);
-                    self.parse_exists_expr(negated)
-                }
-                _ => Ok(Expr::UnaryOp {
-                    op: UnaryOperator::Not,
-                    expr: Box::new(
-                        self.parse_subexpr(self.dialect.prec_value(Precedence::UnaryNot))?,
-                    ),
-                }),
-            },
-            _ => Ok(Expr::UnaryOp {
+        let precedence = self.dialect.prec_value(Precedence::UnaryNot);
+        let operand = if self.parse_keyword(Keyword::EXISTS) {
+            let exists = self.parse_exists_expr(false)?;
+            self.parse_subexpr_after_prefix(exists, precedence)?
+        } else {
+            self.parse_subexpr(precedence)?
+        };
+        match operand {
+            Expr::Exists {
+                subquery,
+                negated: false,
+            } => Ok(Expr::Exists {
+                subquery,
+                negated: true,
+            }),
+            expr => Ok(Expr::UnaryOp {
                 op: UnaryOperator::Not,
-                expr: Box::new(self.parse_subexpr(self.dialect.prec_value(Precedence::UnaryNot))?),
+                expr: Box::new(expr),
             }),
         }
     }

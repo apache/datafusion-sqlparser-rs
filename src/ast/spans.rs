@@ -975,6 +975,7 @@ impl Spanned for RefreshMaterializedView {
 /// - [AlterColumnOperation::DropDefault]
 /// - [AlterColumnOperation::AddGenerated]
 /// - [AlterColumnOperation::SetStorage]
+/// - [AlterColumnOperation::SetStatistics]
 impl Spanned for AlterColumnOperation {
     fn span(&self) -> Span {
         match self {
@@ -996,6 +997,7 @@ impl Spanned for AlterColumnOperation {
             AlterColumnOperation::AddGenerated { .. } => Span::empty(),
             AlterColumnOperation::DropExpression { .. } => Span::empty(),
             AlterColumnOperation::SetStorage { .. } => Span::empty(),
+            AlterColumnOperation::SetStatistics { .. } => Span::empty(),
             AlterColumnOperation::GenericOptions { options } => {
                 union_spans(options.iter().map(|option| option.span()))
             }

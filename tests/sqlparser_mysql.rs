@@ -2029,7 +2029,7 @@ fn parse_simple_insert() {
                                 Expr::value(number("3"))
                             ])
                         ],
-                        values_token: AttachedToken::empty(),
+                        values_token: Some(Box::new(AttachedToken::empty())),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2086,7 +2086,7 @@ fn parse_ignore_insert() {
                             ),
                             Expr::value(number("1"))
                         ])],
-                        values_token: AttachedToken::empty(),
+                        values_token: Some(Box::new(AttachedToken::empty())),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2143,7 +2143,7 @@ fn parse_priority_insert() {
                             ),
                             Expr::value(number("1"))
                         ])],
-                        values_token: AttachedToken::empty(),
+                        values_token: Some(Box::new(AttachedToken::empty())),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2197,7 +2197,7 @@ fn parse_priority_insert() {
                             ),
                             Expr::value(number("1"))
                         ])],
-                        values_token: AttachedToken::empty(),
+                        values_token: Some(Box::new(AttachedToken::empty())),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2250,7 +2250,7 @@ fn parse_insert_as() {
                         rows: vec![Parens::with_empty_span(vec![Expr::Value(
                             (Value::SingleQuotedString("2024-01-01".to_string())).with_empty_span()
                         )])],
-                        values_token: AttachedToken::empty(),
+                        values_token: Some(Box::new(AttachedToken::empty())),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2318,7 +2318,7 @@ fn parse_insert_as() {
                                     .with_empty_span()
                             )
                         ])],
-                        values_token: AttachedToken::empty(),
+                        values_token: Some(Box::new(AttachedToken::empty())),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2376,7 +2376,7 @@ fn parse_replace_insert() {
                             ),
                             Expr::value(number("1"))
                         ])],
-                        values_token: AttachedToken::empty(),
+                        values_token: Some(Box::new(AttachedToken::empty())),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2422,7 +2422,7 @@ fn parse_empty_row_insert() {
                             Parens::with_empty_span(vec![]),
                             Parens::with_empty_span(vec![])
                         ],
-                        values_token: AttachedToken::empty(),
+                        values_token: Some(Box::new(AttachedToken::empty())),
                     })),
                     order_by: None,
                     limit_clause: None,
@@ -2489,7 +2489,7 @@ fn parse_insert_with_on_duplicate_update() {
                             Expr::Value((Value::Boolean(true)).with_empty_span()),
                             Expr::Value((Value::Boolean(true)).with_empty_span()),
                         ])],
-                        values_token: AttachedToken::empty(),
+                        values_token: Some(Box::new(AttachedToken::empty())),
                     })),
                     order_by: None,
                     limit_clause: None,

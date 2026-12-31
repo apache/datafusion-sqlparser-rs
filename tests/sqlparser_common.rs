@@ -11587,7 +11587,7 @@ fn parse_merge() {
                                         Ident::new("C")
                                     ]),
                                 ])],
-                                values_token: AttachedToken::empty(),
+                                values_token: Some(Box::new(AttachedToken::empty())),
                             }),
                             insert_predicate: None,
                         }),

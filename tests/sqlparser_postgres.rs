@@ -6816,7 +6816,7 @@ fn test_simple_postgres_insert_with_alias() {
                         Expr::Identifier(Ident::new("DEFAULT")),
                         Expr::Value((Value::Number("123".to_string(), false)).with_empty_span())
                     ])],
-                    values_token: AttachedToken::empty(),
+                    values_token: Some(Box::new(AttachedToken::empty())),
                 })),
                 order_by: None,
                 limit_clause: None,
@@ -6902,7 +6902,7 @@ fn test_simple_postgres_insert_with_alias() {
                                 .with_empty_span()
                         )
                     ])],
-                    values_token: AttachedToken::empty(),
+                    values_token: Some(Box::new(AttachedToken::empty())),
                 })),
                 order_by: None,
                 limit_clause: None,
@@ -6986,7 +6986,7 @@ fn test_simple_insert_with_quoted_alias() {
                             (Value::SingleQuotedString("0123".to_string())).with_empty_span()
                         )
                     ])],
-                    values_token: AttachedToken::empty(),
+                    values_token: Some(Box::new(AttachedToken::empty())),
                 })),
                 order_by: None,
                 limit_clause: None,

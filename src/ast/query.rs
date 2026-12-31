@@ -3804,9 +3804,9 @@ pub struct Values {
     pub value_keyword: bool,
     /// The list of rows, each row is a list of expressions.
     pub rows: Vec<Parens<Vec<Expr>>>,
-    /// The consumed `VALUES` or `VALUE` token, or [`AttachedToken::empty()`] for keywordless rows.
-    #[cfg_attr(feature = "serde", serde(default = "AttachedToken::empty"))]
-    pub values_token: AttachedToken,
+    /// The consumed `VALUES` or `VALUE` token, or `None` for keywordless rows. Boxed to keep `Values` small.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub values_token: Option<Box<AttachedToken>>,
 }
 
 impl fmt::Display for Values {

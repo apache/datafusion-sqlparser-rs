@@ -254,7 +254,9 @@ impl Spanned for Values {
             [f] => f.span(),
             [f, .., l] => f.span().union(&l.span()),
         };
-        values_token.0.span.union(&rows_span)
+        values_token
+            .as_ref()
+            .map_or(rows_span, |token| token.0.span.union(&rows_span))
     }
 }
 

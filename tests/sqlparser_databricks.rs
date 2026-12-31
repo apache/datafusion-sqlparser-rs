@@ -199,7 +199,7 @@ fn test_values_clause() {
                 Expr::value(number("2")),
             ]),
         ],
-        values_token: AttachedToken::empty(),
+        values_token: Some(Box::new(AttachedToken::empty())),
     };
 
     let query = databricks().verified_query(r#"VALUES ("one", 1), ('two', 2)"#);

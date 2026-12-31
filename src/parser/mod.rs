@@ -21889,11 +21889,13 @@ impl<'a> Parser<'a> {
         let values_token = if self.index > 0 {
             let token = self.get_current_token();
             match &token.token {
-                Token::Word(word) if word.keyword == keyword => token.clone().into(),
-                _ => AttachedToken::empty(),
+                Token::Word(word) if word.keyword == keyword => {
+                    Some(Box::new(token.clone().into()))
+                }
+                _ => None,
             }
         } else {
-            AttachedToken::empty()
+            None
         };
         let mut explicit_row = false;
 

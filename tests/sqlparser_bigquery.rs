@@ -1869,7 +1869,7 @@ fn parse_merge() {
                 Expr::value(number("1")),
                 Expr::value(number("2")),
             ])],
-            values_token: AttachedToken::empty(),
+            values_token: Some(Box::new(AttachedToken::empty())),
         }),
         insert_predicate: None,
     });
@@ -2057,7 +2057,7 @@ fn parse_merge() {
                                     Expr::value(number("1")),
                                     Expr::Identifier(Ident::new("DEFAULT")),
                                 ])],
-                                values_token: AttachedToken::empty(),
+                                values_token: Some(Box::new(AttachedToken::empty())),
                             }),
                             insert_predicate: None,
                         })
@@ -2077,7 +2077,7 @@ fn parse_merge() {
                                     Expr::value(number("1")),
                                     Expr::Identifier(Ident::new("DEFAULT")),
                                 ])],
-                                values_token: AttachedToken::empty(),
+                                values_token: Some(Box::new(AttachedToken::empty())),
                             }),
                             insert_predicate: None,
                         })

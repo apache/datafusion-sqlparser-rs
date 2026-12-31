@@ -15763,3 +15763,92 @@ fn parse_drop_publication() {
         _ => unreachable!(),
     }
 }
+
+#[test]
+fn display_publication_propagates_write_errors() {
+    use core::fmt::{self, Write};
+
+    struct RejectingWriter(&'static str);
+
+    impl Write for RejectingWriter {
+        fn write_str(&mut self, value: &str) -> fmt::Result {
+            if value.contains(self.0) {
+                Err(fmt::Error)
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    for (sql, rejected) in [
+        ("CREATE PUBLICATION p", "CREATE PUBLICATION"),
+        ("CREATE PUBLICATION p FOR ALL TABLES", " FOR ALL TABLES"),
+        ("CREATE PUBLICATION p WITH (publish = 'insert')", " WITH ("),
+    ] {
+        let stmt = pg().verified_stmt(sql);
+        let mut writer = RejectingWriter(rejected);
+        assert_eq!(write!(writer, "{stmt}"), Err(fmt::Error), "{sql}");
+    }
+}
+
+#[test]
+fn parse_create_publication() {
+    assert_eq!(
+        pg().verified_stmt("CREATE PUBLICATION p").span(),
+        Span::empty()
+    );
+    for sql in [
+        "CREATE PUBLICATION p",
+        "CREATE PUBLICATION p FOR ALL TABLES",
+        "CREATE PUBLICATION p WITH (publish = 'insert', publish_via_partition_root, publish_generated_columns = stored)",
+        "CREATE PUBLICATION all_members FOR ALL TABLES WITH (publish = 'insert, update, delete, truncate')",
+    ] {
+        pg_and_generic().verified_stmt(sql);
+    }
+
+    let Statement::CreatePublication(create) = pg_and_generic().verified_stmt(
+        r#"CREATE PUBLICATION "Pub" FOR ALL TABLES WITH (publish_via_partition_root)"#,
+    ) else {
+        unreachable!()
+    };
+    assert_eq!(
+        create,
+        CreatePublication {
+            name: Ident::with_quote('"', "Pub"),
+            target: Some(PublicationTarget::AllTables),
+            options: vec![SqlOption::Ident(ObjectName::from(vec![Ident::new(
+                "publish_via_partition_root"
+            )]))],
+        }
+    );
+
+    for (sql, expected) in [
+        (
+            "CREATE PUBLICATION p FOR ALL",
+            "Expected: TABLES, found: EOF",
+        ),
+        (
+            "CREATE PUBLICATION p WITH ()",
+            "Expected: identifier, found: )",
+        ),
+        (
+            "CREATE PUBLICATION s.p",
+            "Expected: end of statement, found: .",
+        ),
+        (
+            "CREATE TEMPORARY PUBLICATION p",
+            "CREATE PUBLICATION does not accept this modifier",
+        ),
+        (
+            "CREATE OR ALTER PUBLICATION p",
+            "CREATE PUBLICATION does not accept this modifier",
+        ),
+        ("CREATE PUBLICATION", "Expected: identifier, found: EOF"),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(expected.to_string()),
+            "{sql}"
+        );
+    }
+}

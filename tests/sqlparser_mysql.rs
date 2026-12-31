@@ -5372,3 +5372,24 @@ fn test_index_constraint_multiple_index_options() {
         ParserError::ParserError("Expected: a data type name, found: 'lookup'".to_string())
     );
 }
+
+#[test]
+fn parse_flush_tables_followed_by_statement() {
+    for flush in [
+        "FLUSH TABLES",
+        "FLUSH TABLES t1, t2",
+        "FLUSH TABLES WITH READ LOCK",
+        "FLUSH TABLES t1 WITH READ LOCK",
+        "FLUSH TABLES t1 FOR EXPORT",
+    ] {
+        let sql = format!("{flush}; SELECT 1");
+        mysql_and_generic().statements_parse_to(&sql, &sql);
+    }
+
+    assert_eq!(
+        ParserError::ParserError("Expected: end of statement, found: )".to_string()),
+        mysql_and_generic()
+            .parse_sql_statements("FLUSH TABLES )")
+            .unwrap_err()
+    );
+}

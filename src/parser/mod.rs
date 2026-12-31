@@ -17540,6 +17540,17 @@ impl<'a> Parser<'a> {
         Ok(SetAssignment { scope, name, value })
     }
 
+    /// Whether `SET CONSTRAINTS` follows, as opposed to an assignment to a variable
+    /// named `constraints` or `constraints.<name>`.
+    fn peek_set_constraints(&self) -> bool {
+        self.peek_keyword(Keyword::CONSTRAINTS)
+            && match &self.peek_nth_token_ref(1).token {
+                Token::Eq | Token::Period => false,
+                Token::Word(word) => word.keyword != Keyword::TO,
+                _ => true,
+            }
+    }
+
     fn parse_set(&mut self) -> Result<Statement, ParserError> {
         let hivevar = self.parse_keyword(Keyword::HIVEVAR);
 
@@ -17620,6 +17631,23 @@ impl<'a> Parser<'a> {
                 session: false,
             }
             .into());
+        } else if scope.is_none() && !hivevar && self.peek_set_constraints() {
+            self.advance_token();
+            let target = if self.parse_keyword(Keyword::ALL) {
+                SetConstraintsTarget::All
+            } else {
+                SetConstraintsTarget::Constraints(
+                    self.parse_comma_separated(|parser| parser.parse_object_name(false))?,
+                )
+            };
+            let mode = if self.parse_keyword(Keyword::DEFERRED) {
+                DeferrableInitial::Deferred
+            } else if self.parse_keyword(Keyword::IMMEDIATE) {
+                DeferrableInitial::Immediate
+            } else {
+                return self.expected_ref("one of DEFERRED or IMMEDIATE", self.peek_token_ref());
+            };
+            return Ok(Set::SetConstraints { target, mode }.into());
         } else if self.parse_keyword(Keyword::AUTHORIZATION) {
             let scope = match scope {
                 Some(s) => s,

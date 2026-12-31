@@ -10418,6 +10418,115 @@ fn parse_set_transaction() {
 }
 
 #[test]
+fn parse_set_constraints() {
+    for (sql, target, mode) in [
+        (
+            "SET CONSTRAINTS ALL DEFERRED",
+            SetConstraintsTarget::All,
+            DeferrableInitial::Deferred,
+        ),
+        (
+            "SET CONSTRAINTS ALL IMMEDIATE",
+            SetConstraintsTarget::All,
+            DeferrableInitial::Immediate,
+        ),
+        (
+            "SET CONSTRAINTS resources_parent_required, public.grants_last_admin DEFERRED",
+            SetConstraintsTarget::Constraints(vec![
+                ObjectName::from(vec!["resources_parent_required".into()]),
+                ObjectName::from(vec!["public".into(), "grants_last_admin".into()]),
+            ]),
+            DeferrableInitial::Deferred,
+        ),
+    ] {
+        assert_eq!(
+            verified_stmt(sql),
+            Statement::Set(Set::SetConstraints { target, mode })
+        );
+    }
+
+    for (sql, found) in [
+        ("SET CONSTRAINTS ALL", "EOF"),
+        ("SET CONSTRAINTS resources_parent_required", "EOF"),
+        ("SET CONSTRAINTS ALL FOO", "FOO"),
+    ] {
+        assert_eq!(
+            parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(format!(
+                "Expected: one of DEFERRED or IMMEDIATE, found: {found}"
+            ))
+        );
+    }
+
+    assert_eq!(
+        parse_sql_statements("SET CONSTRAINTS").unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
+
+    verified_stmt("SET CONSTRAINTS a, public.b IMMEDIATE");
+}
+
+#[test]
+fn parse_set_variable_named_constraints() {
+    for (sql, canonical, variable) in [
+        (
+            "SET constraints.x = 1",
+            "SET constraints.x = 1",
+            ObjectName::from(vec!["constraints".into(), "x".into()]),
+        ),
+        (
+            "SET constraints = 1",
+            "SET constraints = 1",
+            ObjectName::from(vec!["constraints".into()]),
+        ),
+        (
+            "SET constraints TO 1",
+            "SET constraints = 1",
+            ObjectName::from(vec!["constraints".into()]),
+        ),
+    ] {
+        assert_eq!(
+            one_statement_parses_to(sql, canonical),
+            Statement::Set(Set::SingleAssignment {
+                scope: None,
+                hivevar: false,
+                variable,
+                values: vec![Expr::value(number("1"))],
+            })
+        );
+    }
+}
+
+#[test]
+fn parse_set_constraints_rejects_scope() {
+    let scoped = [
+        "SET LOCAL CONSTRAINTS ALL DEFERRED",
+        "SET SESSION CONSTRAINTS ALL DEFERRED",
+        "SET HIVEVAR:CONSTRAINTS ALL DEFERRED",
+    ];
+    for sql in scoped {
+        for dialect in all_dialects().dialects {
+            assert!(
+                Parser::parse_sql(&*dialect, sql).is_err(),
+                "{dialect:?} accepted {sql}"
+            );
+        }
+    }
+
+    // The other dialects report the same inputs at a different token.
+    let dialects = all_dialects_where(|dialect| {
+        !dialect.supports_comma_separated_set_assignments()
+            && !dialect.supports_set_stmt_without_operator()
+    });
+    for sql in scoped {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError("Expected: equals sign or TO, found: ALL".to_string())
+        );
+    }
+}
+
+#[test]
 fn parse_set_variable() {
     match verified_stmt("SET SOMETHING = '1'") {
         Statement::Set(Set::SingleAssignment {

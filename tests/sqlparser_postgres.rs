@@ -16008,6 +16008,10 @@ fn parse_publication_schemas() {
 
 #[test]
 fn parse_alter_publication() {
+    assert_eq!(
+        pg().verified_stmt("ALTER PUBLICATION p RENAME TO q").span(),
+        Span::empty()
+    );
     for sql in [
         "ALTER PUBLICATION p SET (publish = 'insert', publish_via_partition_root = true)",
         "ALTER PUBLICATION p OWNER TO postgres",
@@ -16042,6 +16046,26 @@ fn parse_alter_publication() {
     );
 
     for (sql, expected) in [
+        (
+            "ALTER PUBLICATION",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER PUBLICATION p SET publish",
+            "Expected: (, found: publish",
+        ),
+        (
+            "ALTER PUBLICATION p SET (publish = 'insert'",
+            "Expected: ), found: EOF",
+        ),
+        (
+            "ALTER PUBLICATION p OWNER TO",
+            "Expected: CURRENT_USER, CURRENT_ROLE, SESSION_USER or identifier after OWNER TO. sql parser error: Expected: identifier, found: EOF",
+        ),
+        (
+            "ALTER PUBLICATION p RENAME TO",
+            "Expected: identifier, found: EOF",
+        ),
         (
             "ALTER PUBLICATION p SET ()",
             "Expected: identifier, found: )",

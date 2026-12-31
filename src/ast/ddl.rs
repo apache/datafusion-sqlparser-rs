@@ -5819,6 +5819,12 @@ impl Spanned for AlterPublication {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum AlterPublicationOperation {
+    /// `ADD publication_object [, ...]`
+    Add(Vec<PublicationObject>),
+    /// `SET publication_object [, ...]`, replacing all members.
+    Set(Vec<PublicationObject>),
+    /// `DROP publication_object [, ...]`
+    Drop(Vec<PublicationObject>),
     /// `SET ( publication_parameter [= value] [, ...] )`
     SetOptions(Vec<SqlOption>),
     /// `OWNER TO new_owner`
@@ -5830,6 +5836,15 @@ pub enum AlterPublicationOperation {
 impl fmt::Display for AlterPublicationOperation {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
+            AlterPublicationOperation::Add(objects) => {
+                write!(f, "ADD {}", display_comma_separated(objects))
+            }
+            AlterPublicationOperation::Set(objects) => {
+                write!(f, "SET {}", display_comma_separated(objects))
+            }
+            AlterPublicationOperation::Drop(objects) => {
+                write!(f, "DROP {}", display_comma_separated(objects))
+            }
             AlterPublicationOperation::SetOptions(options) => {
                 write!(f, "SET ({})", display_comma_separated(options))
             }

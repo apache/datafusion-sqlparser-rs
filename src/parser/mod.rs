@@ -13330,18 +13330,25 @@ impl<'a> Parser<'a> {
     /// [PostgreSQL Documentation](https://www.postgresql.org/docs/current/sql-alterpublication.html)
     pub fn parse_alter_publication(&mut self) -> Result<AlterPublication, ParserError> {
         let name = self.parse_identifier()?;
-        let operation = if self.parse_keyword(Keyword::SET) {
-            self.expect_token(&Token::LParen)?;
-            let options = self.parse_comma_separated(Parser::parse_sql_option)?;
-            self.expect_token(&Token::RParen)?;
-            AlterPublicationOperation::SetOptions(options)
+        let operation = if self.parse_keyword(Keyword::ADD) {
+            AlterPublicationOperation::Add(self.parse_publication_objects()?)
+        } else if self.parse_keyword(Keyword::SET) {
+            if self.consume_token(&Token::LParen) {
+                let options = self.parse_comma_separated(Parser::parse_sql_option)?;
+                self.expect_token(&Token::RParen)?;
+                AlterPublicationOperation::SetOptions(options)
+            } else {
+                AlterPublicationOperation::Set(self.parse_publication_objects()?)
+            }
+        } else if self.parse_keyword(Keyword::DROP) {
+            AlterPublicationOperation::Drop(self.parse_publication_objects()?)
         } else if self.parse_keywords(&[Keyword::OWNER, Keyword::TO]) {
             AlterPublicationOperation::OwnerTo(self.parse_owner()?)
         } else if self.parse_keywords(&[Keyword::RENAME, Keyword::TO]) {
             AlterPublicationOperation::RenameTo(self.parse_identifier()?)
         } else {
             return self.expected_ref(
-                "SET, OWNER TO, or RENAME TO after ALTER PUBLICATION",
+                "ADD, SET, DROP, OWNER TO, or RENAME TO after ALTER PUBLICATION",
                 self.peek_token_ref(),
             );
         };

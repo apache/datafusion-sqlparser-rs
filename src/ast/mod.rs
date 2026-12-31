@@ -61,11 +61,12 @@ pub use self::dcl::{
     AlterDefaultPrivileges, AlterDefaultPrivilegesOperation, AlterRoleOperation, CreateRole,
     DefaultPrivilegesObjectType, DefaultPrivilegesOption, Grant, GrantRole, ResetConfig, Revoke,
     RevokeRole, RoleGrantOption, RoleGrantOptionValue, RoleKeyword, RoleOption, SecondaryRoles,
-    SetConfigValue, Use,
+    Use,
 };
 pub use self::ddl::{
     AggregateArgs, AggregateModifyKind, AggregateSignature, Alignment, AlterCollation,
-    AlterCollationOperation, AlterColumnOperation, AlterConnectorOwner, AlterExtension,
+    AlterCollationOperation, AlterColumnOperation, AlterConnectorOwner, AlterDatabase,
+    AlterDatabaseOperation, AlterDatabaseOption, AlterDatabaseOptionName, AlterExtension,
     AlterExtensionMember, AlterExtensionOperation, AlterFunction, AlterFunctionAction,
     AlterFunctionOperation, AlterFunctionSignature, AlterGenericOption, AlterIndexOperation,
     AlterOperator, AlterOperatorClass, AlterOperatorClassOperation, AlterOperatorFamily,
@@ -75,25 +76,26 @@ pub use self::ddl::{
     AlterTextSearchOption, AlterTrigger, AlterTriggerOperation, AlterType, AlterTypeAddValue,
     AlterTypeAddValuePosition, AlterTypeOperation, AlterTypeRename, AlterTypeRenameValue,
     AlterView, AlterViewOperation, ClusteredBy, ColumnDef, ColumnOption, ColumnOptionDef,
-    ColumnOptions, ColumnPolicy, ColumnPolicyProperty, ConstraintCharacteristics, CreateAggregate,
-    CreateAggregateArgs, CreateAggregateOption, CreateCollation, CreateCollationDefinition,
-    CreateConnector, CreateDomain, CreateExtension, CreateForeignDataWrapper, CreateForeignTable,
-    CreateFunction, CreateIndex, CreateOperator, CreateOperatorClass, CreateOperatorFamily,
-    CreatePolicy, CreatePolicyCommand, CreatePolicyType, CreateRule, CreateRuleAction,
-    CreateRuleDoKind, CreateRuleEvent, CreateTable, CreateTextSearch, CreateTrigger,
-    CreateUserMapping, CreateView, Deduplicate, DeferrableInitial, DetachPartitionMode, DistStyle,
-    DropBehavior, DropExtension, DropFunction, DropOperator, DropOperatorClass, DropOperatorFamily,
-    DropOperatorSignature, DropPolicy, DropRule, DropTrigger, ForValues,
-    ForeignDataWrapperRoutineClause, FunctionReturnType, GeneratedAs, GeneratedExpressionMode,
-    IdentityParameters, IdentityProperty, IdentityPropertyFormatKind, IdentityPropertyKind,
-    IdentityPropertyOrder, IndexColumn, IndexOption, IndexType, KeyOrIndexDisplay, Msck,
-    NullsDistinctOption, OperatorArgTypes, OperatorClassItem, OperatorFamilyDropItem,
-    OperatorFamilyItem, OperatorOption, OperatorPurpose, Owner, Partition, PartitionBoundValue,
-    ProcedureParam, ReferentialAction, RenameTableNameKind, ReplicaIdentity, SqliteTableOption,
-    SqliteTableOptions, TagsColumnOption, TextSearchObjectType, TriggerObjectKind, Truncate,
-    UserDefinedTypeCompositeAttributeDef, UserDefinedTypeInternalLength,
-    UserDefinedTypeRangeOption, UserDefinedTypeRepresentation, UserDefinedTypeSqlDefinitionOption,
-    UserDefinedTypeStorage, UserMappingUser, ViewColumnDef, VirtualTableModuleArgument, WithData,
+    ColumnOptions, ColumnPolicy, ColumnPolicyProperty, ConfigurationSet, ConstraintCharacteristics,
+    CreateAggregate, CreateAggregateArgs, CreateAggregateOption, CreateCollation,
+    CreateCollationDefinition, CreateConnector, CreateDomain, CreateExtension,
+    CreateForeignDataWrapper, CreateForeignTable, CreateFunction, CreateIndex, CreateOperator,
+    CreateOperatorClass, CreateOperatorFamily, CreatePolicy, CreatePolicyCommand, CreatePolicyType,
+    CreateRule, CreateRuleAction, CreateRuleDoKind, CreateRuleEvent, CreateTable, CreateTextSearch,
+    CreateTrigger, CreateUserMapping, CreateView, Deduplicate, DeferrableInitial,
+    DetachPartitionMode, DistStyle, DropBehavior, DropExtension, DropFunction, DropOperator,
+    DropOperatorClass, DropOperatorFamily, DropOperatorSignature, DropPolicy, DropRule,
+    DropTrigger, ForValues, ForeignDataWrapperRoutineClause, FunctionReturnType, GeneratedAs,
+    GeneratedExpressionMode, IdentityParameters, IdentityProperty, IdentityPropertyFormatKind,
+    IdentityPropertyKind, IdentityPropertyOrder, IndexColumn, IndexOption, IndexType,
+    KeyOrIndexDisplay, Msck, NullsDistinctOption, OperatorArgTypes, OperatorClassItem,
+    OperatorFamilyDropItem, OperatorFamilyItem, OperatorOption, OperatorPurpose, Owner, Partition,
+    PartitionBoundValue, ProcedureParam, ReferentialAction, RenameTableNameKind, ReplicaIdentity,
+    SqliteTableOption, SqliteTableOptions, TagsColumnOption, TextSearchObjectType,
+    TriggerObjectKind, Truncate, UserDefinedTypeCompositeAttributeDef,
+    UserDefinedTypeInternalLength, UserDefinedTypeRangeOption, UserDefinedTypeRepresentation,
+    UserDefinedTypeSqlDefinitionOption, UserDefinedTypeStorage, UserMappingUser, ViewCheckOption,
+    ViewColumnDef, VirtualTableModuleArgument, WithData, XmlOption,
 };
 pub use self::dml::{
     Delete, Insert, InsertOverriding, Merge, MergeAction, MergeClause, MergeClauseKind,
@@ -125,8 +127,8 @@ pub use self::query::{
 };
 
 pub use self::trigger::{
-    TriggerEvent, TriggerExecBody, TriggerExecBodyType, TriggerObject, TriggerPeriod,
-    TriggerReferencing, TriggerReferencingType,
+    TriggerEvent, TriggerExecArg, TriggerExecBody, TriggerExecBodyType, TriggerObject,
+    TriggerPeriod, TriggerReferencing, TriggerReferencingType,
 };
 
 pub use self::value::{
@@ -855,6 +857,37 @@ impl fmt::Display for IsNotNullSyntax {
     }
 }
 
+/// The operator of an [`Expr::Like`] pattern match.
+///
+/// Oracle's `LIKEC`, `LIKE2` and `LIKE4` take the same operands as `LIKE`
+/// but count characters differently.
+///
+/// [Oracle](https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Pattern-matching-Conditions.html)
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum LikeKind {
+    /// `LIKE`, using characters as defined by the input character set
+    Like,
+    /// `LIKEC`, using Unicode complete characters
+    LikeC,
+    /// `LIKE2`, using UCS2 code points
+    Like2,
+    /// `LIKE4`, using UCS4 code points
+    Like4,
+}
+
+impl fmt::Display for LikeKind {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            LikeKind::Like => f.write_str("LIKE"),
+            LikeKind::LikeC => f.write_str("LIKEC"),
+            LikeKind::Like2 => f.write_str("LIKE2"),
+            LikeKind::Like4 => f.write_str("LIKE4"),
+        }
+    }
+}
+
 /// `MATCH` type for constraint references
 ///
 /// See: <https://www.postgresql.org/docs/current/sql-createtable.html#SQL-CREATETABLE-PARMS-REFERENCES>
@@ -1129,6 +1162,8 @@ pub enum Expr {
         /// Snowflake supports the ANY keyword to match against a list of patterns
         /// <https://docs.snowflake.com/en/sql-reference/functions/like_any>
         any: bool,
+        /// The operator: `LIKE`, or Oracle's `LIKEC`, `LIKE2` or `LIKE4`.
+        kind: LikeKind,
         /// Expression to match.
         expr: Box<Expr>,
         /// Pattern expression.
@@ -1930,10 +1965,11 @@ impl fmt::Display for Expr {
                 pattern,
                 escape_char,
                 any,
+                kind,
             } => match escape_char {
                 Some(ch) => write!(
                     f,
-                    "{} {}LIKE {}{} ESCAPE {}",
+                    "{} {}{kind} {}{} ESCAPE {}",
                     expr,
                     if *negated { "NOT " } else { "" },
                     if *any { "ANY " } else { "" },
@@ -1942,7 +1978,7 @@ impl fmt::Display for Expr {
                 ),
                 _ => write!(
                     f,
-                    "{} {}LIKE {}{}",
+                    "{} {}{kind} {}{}",
                     expr,
                     if *negated { "NOT " } else { "" },
                     if *any { "ANY " } else { "" },
@@ -4052,6 +4088,11 @@ pub enum Statement {
     /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-alterextension.html)
     AlterExtension(AlterExtension),
     /// ```sql
+    /// ALTER DATABASE
+    /// ```
+    /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-alterdatabase.html)
+    AlterDatabase(AlterDatabase),
+    /// ```sql
     /// ALTER OPERATOR
     /// ```
     /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-alteroperator.html)
@@ -5904,6 +5945,7 @@ impl fmt::Display for Statement {
             }
             Statement::AlterCollation(alter_collation) => write!(f, "{alter_collation}"),
             Statement::AlterExtension(alter_extension) => write!(f, "{alter_extension}"),
+            Statement::AlterDatabase(alter_database) => write!(f, "{alter_database}"),
             Statement::AlterOperator(alter_operator) => write!(f, "{alter_operator}"),
             Statement::AlterOperatorFamily(alter_operator_family) => {
                 write!(f, "{alter_operator_family}")
@@ -9608,12 +9650,14 @@ impl fmt::Display for AttachDuckDBDatabaseOption {
 #[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
-/// Mode for transactions: access mode or isolation level.
+/// Mode for transactions: access mode, isolation level or deferrability.
 pub enum TransactionMode {
     /// Access mode for a transaction (e.g. `READ ONLY` / `READ WRITE`).
     AccessMode(TransactionAccessMode),
     /// Isolation level for a transaction (e.g. `SERIALIZABLE`).
     IsolationLevel(TransactionIsolationLevel),
+    /// PostgreSQL transaction deferrability for [`START TRANSACTION`](https://www.postgresql.org/docs/17/sql-start-transaction.html) and [`SET TRANSACTION`](https://www.postgresql.org/docs/17/sql-set-transaction.html), with `true` for `DEFERRABLE` and `false` for `NOT DEFERRABLE`.
+    Deferrable(bool),
 }
 
 impl fmt::Display for TransactionMode {
@@ -9622,6 +9666,11 @@ impl fmt::Display for TransactionMode {
         match self {
             AccessMode(access_mode) => write!(f, "{access_mode}"),
             IsolationLevel(iso_level) => write!(f, "ISOLATION LEVEL {iso_level}"),
+            Deferrable(deferrable) => f.write_str(if *deferrable {
+                "DEFERRABLE"
+            } else {
+                "NOT DEFERRABLE"
+            }),
         }
     }
 }
@@ -10437,14 +10486,14 @@ impl fmt::Display for DropFunctionOption {
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
-pub struct FunctionDesc {
+pub struct FunctionDesc<Arg = OperateFunctionArg> {
     /// The function name.
     pub name: ObjectName,
     /// Optional list of function arguments.
-    pub args: Option<Vec<OperateFunctionArg>>,
+    pub args: Option<Vec<Arg>>,
 }
 
-impl fmt::Display for FunctionDesc {
+impl<Arg: fmt::Display> fmt::Display for FunctionDesc<Arg> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}", self.name)?;
         if let Some(args) = &self.args {
@@ -12494,10 +12543,11 @@ impl Display for AlterUserPassword {
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub enum CreateTableLikeKind {
     /// '''sql
-    /// CREATE TABLE new (LIKE old ...)
+    /// CREATE TABLE new (LIKE old ..., column ...)
     /// '''
+    /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-createtable.html)
     /// [Redshift](https://docs.aws.amazon.com/redshift/latest/dg/r_CREATE_TABLE_NEW.html)
-    Parenthesized(CreateTableLike),
+    Parenthesized(Vec<CreateTableLikeElement>),
     /// '''sql
     /// CREATE TABLE new LIKE old ...
     /// '''
@@ -12506,23 +12556,80 @@ pub enum CreateTableLikeKind {
     Plain(CreateTableLike),
 }
 
+/// A `LIKE` element of a `CREATE TABLE` column list.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct CreateTableLikeElement {
+    /// The copied table and its options.
+    pub like: CreateTableLike,
+    /// The number of columns written before this element, which sets where the copied columns go.
+    pub columns_before: usize,
+}
+
+/// An option of a `CREATE TABLE ... (LIKE ...)` clause. A later option overrides an earlier one.
+///
+/// [PostgreSQL](https://www.postgresql.org/docs/current/sql-createtable.html)
 #[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
-/// Controls whether defaults are included when creating a table FROM/LILE another.
-pub enum CreateTableLikeDefaults {
-    /// Include default values from the source table.
-    Including,
-    /// Exclude default values from the source table.
-    Excluding,
+pub enum CreateTableLikeOption {
+    /// `INCLUDING <property>`
+    Including(CreateTableLikeProperty),
+    /// `EXCLUDING <property>`
+    Excluding(CreateTableLikeProperty),
 }
 
-impl fmt::Display for CreateTableLikeDefaults {
+impl fmt::Display for CreateTableLikeOption {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            CreateTableLikeDefaults::Including => write!(f, "INCLUDING DEFAULTS"),
-            CreateTableLikeDefaults::Excluding => write!(f, "EXCLUDING DEFAULTS"),
+            CreateTableLikeOption::Including(property) => write!(f, "INCLUDING {property}"),
+            CreateTableLikeOption::Excluding(property) => write!(f, "EXCLUDING {property}"),
         }
+    }
+}
+
+/// The part of the source table a [`CreateTableLikeOption`] includes or excludes.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum CreateTableLikeProperty {
+    /// `ALL`
+    All,
+    /// `COMMENTS`
+    Comments,
+    /// `COMPRESSION`
+    Compression,
+    /// `CONSTRAINTS`
+    Constraints,
+    /// `DEFAULTS`
+    Defaults,
+    /// `GENERATED`
+    Generated,
+    /// `IDENTITY`
+    Identity,
+    /// `INDEXES`
+    Indexes,
+    /// `STATISTICS`
+    Statistics,
+    /// `STORAGE`
+    Storage,
+}
+
+impl fmt::Display for CreateTableLikeProperty {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            CreateTableLikeProperty::All => "ALL",
+            CreateTableLikeProperty::Comments => "COMMENTS",
+            CreateTableLikeProperty::Compression => "COMPRESSION",
+            CreateTableLikeProperty::Constraints => "CONSTRAINTS",
+            CreateTableLikeProperty::Defaults => "DEFAULTS",
+            CreateTableLikeProperty::Generated => "GENERATED",
+            CreateTableLikeProperty::Identity => "IDENTITY",
+            CreateTableLikeProperty::Indexes => "INDEXES",
+            CreateTableLikeProperty::Statistics => "STATISTICS",
+            CreateTableLikeProperty::Storage => "STORAGE",
+        })
     }
 }
 
@@ -12533,15 +12640,15 @@ impl fmt::Display for CreateTableLikeDefaults {
 pub struct CreateTableLike {
     /// The source table name to copy the schema from.
     pub name: ObjectName,
-    /// Optional behavior controlling whether defaults are copied.
-    pub defaults: Option<CreateTableLikeDefaults>,
+    /// `INCLUDING` and `EXCLUDING` options in the order written.
+    pub options: Vec<CreateTableLikeOption>,
 }
 
 impl fmt::Display for CreateTableLike {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "LIKE {}", self.name)?;
-        if let Some(defaults) = &self.defaults {
-            write!(f, " {defaults}")?;
+        for option in &self.options {
+            write!(f, " {option}")?;
         }
         Ok(())
     }
@@ -12646,31 +12753,16 @@ impl fmt::Display for VacuumStatement {
     }
 }
 
-/// Variants of the RESET statement
-#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
-#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
-pub enum Reset {
-    /// Resets all session parameters to their default values.
-    ALL,
-
-    /// Resets session authorization to the session user.
-    SessionAuthorization,
-
-    /// Resets a specific session parameter to its default value.
-    ConfigurationParameter(ObjectName),
-}
-
 /// Resets a session parameter to its default value.
 /// ```sql
-/// RESET { ALL | SESSION AUTHORIZATION | <configuration_parameter> }
+/// RESET { ALL | TIME ZONE | TRANSACTION ISOLATION LEVEL | SESSION AUTHORIZATION | <configuration_parameter> }
 /// ```
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct ResetStatement {
-    /// The reset action to perform (either `ALL` or a specific configuration parameter).
-    pub reset: Reset,
+    /// What to reset.
+    pub reset: ResetConfig,
 }
 
 /// `REFRESH MATERIALIZED VIEW [ CONCURRENTLY ] name [ WITH [ NO ] DATA ]`
@@ -12768,11 +12860,7 @@ impl fmt::Display for OptimizerHint {
 
 impl fmt::Display for ResetStatement {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match &self.reset {
-            Reset::ALL => write!(f, "RESET ALL"),
-            Reset::SessionAuthorization => write!(f, "RESET SESSION AUTHORIZATION"),
-            Reset::ConfigurationParameter(param) => write!(f, "RESET {}", param),
-        }
+        write!(f, "{}", self.reset)
     }
 }
 
@@ -12977,6 +13065,12 @@ impl From<AlterCollation> for Statement {
 impl From<AlterExtension> for Statement {
     fn from(a: AlterExtension) -> Self {
         Self::AlterExtension(a)
+    }
+}
+
+impl From<AlterDatabase> for Statement {
+    fn from(a: AlterDatabase) -> Self {
+        Self::AlterDatabase(a)
     }
 }
 

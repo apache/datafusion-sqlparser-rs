@@ -319,7 +319,17 @@ impl Dialect for PostgreSqlDialect {
                 Some(Ok(COLLATE_PREC))
             }
             Token::LBracket => Some(Ok(BRACKET_PREC)),
-            Token::Arrow
+            Token::Word(w) if w.keyword == Keyword::OPERATOR => Some(Ok(PG_OTHER_PREC)),
+            Token::Tilde
+            | Token::TildeAsterisk
+            | Token::ExclamationMarkTilde
+            | Token::ExclamationMarkTildeAsterisk
+            | Token::DoubleTilde
+            | Token::DoubleTildeAsterisk
+            | Token::ExclamationMarkDoubleTilde
+            | Token::ExclamationMarkDoubleTildeAsterisk
+            | Token::Spaceship
+            | Token::Arrow
             | Token::LongArrow
             | Token::HashArrow
             | Token::HashLongArrow
@@ -466,6 +476,11 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    /// See <https://www.postgresql.org/docs/current/sql-createtableas.html>
+    fn supports_create_table_as_column_names(&self) -> bool {
+        true
+    }
+
     /// See <https://www.postgresql.org/docs/current/sql-load.html>
     fn supports_load_extension(&self) -> bool {
         true
@@ -508,6 +523,12 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    /// Every keyword that can follow an empty target list is reserved, see
+    /// <https://www.postgresql.org/docs/current/sql-keywords-appendix.html>
+    fn supports_empty_projections_without_from(&self) -> bool {
+        true
+    }
+
     fn supports_nested_comments(&self) -> bool {
         true
     }
@@ -535,6 +556,11 @@ impl Dialect for PostgreSqlDialect {
     }
 
     fn supports_geometric_types(&self) -> bool {
+        true
+    }
+
+    /// See <https://www.postgresql.org/docs/current/sql-values.html>
+    fn supports_values_subquery_expr(&self) -> bool {
         true
     }
 
@@ -653,6 +679,11 @@ impl Dialect for PostgreSqlDialect {
 
     /// See <https://www.postgresql.org/docs/current/sql-createforeigntable.html>
     fn supports_column_generic_options(&self) -> bool {
+        true
+    }
+
+    /// See <https://www.postgresql.org/docs/current/sql-createview.html>
+    fn supports_create_view_check_option(&self) -> bool {
         true
     }
 }

@@ -874,7 +874,7 @@ fn parse_caret_not_equal() {
 
     // dialects without `^=` support reject it
     assert_eq!(
-        all_dialects_where(|d| !d.supports_caret_not_equal())
+        all_dialects_where(|d| !d.supports_caret_not_equal() && !d.is_custom_operator_part('^'))
             .parse_sql_statements("SELECT id FROM t WHERE id ^= 1"),
         Err(ParserError::ParserError(
             "Expected: an expression, found: =".into()

@@ -48,8 +48,11 @@ use crate::dialect::{
 };
 use crate::keywords::{Keyword, ALL_KEYWORDS, ALL_KEYWORDS_INDEX};
 
-/// Chars that may join a preceding `-` or `!` into one token.
-pub(crate) const OPERATOR_CHARS: &str = "+-*/<>=~!@%#^&|";
+/// Chars that may join a preceding prefix operator into one token.
+pub(crate) const OPERATOR_CHARS: &str = "+-*/<>=~!@%#^&|`?";
+
+/// The longest operator name PostgreSQL accepts, one less than its `NAMEDATALEN`.
+const MAX_OPERATOR_NAME_CHARS: usize = 63;
 
 /// SQL Token enumeration
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
@@ -813,6 +816,8 @@ struct State<'a> {
     peekable: Peekable<Chars<'a>>,
     line: u64,
     col: u64,
+    /// Signs ahead that each form a one-character operator, left after the operator name of their run
+    pending_sign_operators: usize,
 }
 
 impl State<'_> {
@@ -1047,6 +1052,7 @@ impl<'a> Tokenizer<'a> {
             peekable: self.query.chars().peekable(),
             line: 1,
             col: 1,
+            pending_sign_operators: 0,
         };
 
         let mut prev_non_ws = buf
@@ -1149,6 +1155,7 @@ impl<'a> Tokenizer<'a> {
             peekable: hint_content.chars().peekable(),
             line: span.start.line,
             col: span.start.column,
+            pending_sign_operators: 0,
         };
 
         // Tokenize the hint content and add tokens to the buffer
@@ -1269,6 +1276,7 @@ impl<'a> Tokenizer<'a> {
                 peekable: word.chars().peekable(),
                 line: 0,
                 col: 0,
+                pending_sign_operators: 0,
             };
             let mut s = peeking_take_while(&mut inner_state, |ch| matches!(ch, '0'..='9' | '.'));
             let s2 = peeking_take_while(chars, |ch| matches!(ch, '0'..='9' | '.'));
@@ -1281,6 +1289,102 @@ impl<'a> Tokenizer<'a> {
 
     /// Get the next token or return None
     fn next_token(
+        &self,
+        chars: &mut State,
+        prev_token: Option<&Token>,
+        prev_non_ws_token: Option<&Token>,
+    ) -> Result<Option<Token>, TokenizerError> {
+        let mut buf;
+        let name = match chars.peek().copied() {
+            // The operator name `?` would split the `?::` cast
+            Some('?') if chars.peekable.clone().take(3).eq("?::".chars()) => None,
+            Some(ch) if self.dialect.is_custom_operator_part(ch) => {
+                buf = [0u8; 4 * MAX_OPERATOR_NAME_CHARS];
+                self.operator_name(chars, &mut buf)?
+            }
+            _ => None,
+        };
+        let Some(name) = name else {
+            return self.next_token_unbounded(chars, prev_token, prev_non_ws_token);
+        };
+        // Reading from the name alone keeps the operator branches from reading past its end
+        let mut bounded = State {
+            peekable: name.chars().peekable(),
+            line: chars.line,
+            col: chars.col,
+            pending_sign_operators: 0,
+        };
+        let token = match self.next_token_unbounded(&mut bounded, prev_token, prev_non_ws_token) {
+            Ok(Some(token)) if bounded.peek().is_none() && !matches!(token, Token::Char(_)) => {
+                token
+            }
+            _ => Token::CustomBinaryOperator(name.to_string()),
+        };
+        for _ in name.chars() {
+            chars.next();
+        }
+        Ok(Some(token))
+    }
+
+    /// The custom operator name starting at `chars`, written into `buf`, following
+    /// <https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-OPERATORS>
+    fn operator_name<'b>(
+        &self,
+        chars: &mut State,
+        buf: &'b mut [u8; 4 * MAX_OPERATOR_NAME_CHARS],
+    ) -> Result<Option<&'b str>, TokenizerError> {
+        if chars.pending_sign_operators > 0 {
+            chars.pending_sign_operators -= 1;
+            return Ok(chars.peek().map(|&ch| &*ch.encode_utf8(buf)));
+        }
+        let mut lookahead = chars.peekable.clone();
+        let mut count = 0;
+        let mut len = 0;
+        let mut count_without_trailing_signs = 0;
+        let mut len_without_trailing_signs = 0;
+        let mut has_non_sign_special = false;
+        while let Some(ch) = lookahead.next() {
+            if !self.dialect.is_custom_operator_part(ch)
+                || matches!((ch, lookahead.peek()), ('-', Some('-')) | ('/', Some('*')))
+            {
+                break;
+            }
+            count += 1;
+            if count <= MAX_OPERATOR_NAME_CHARS {
+                len += ch.encode_utf8(&mut buf[len..]).len();
+            }
+            if !matches!(ch, '+' | '-') {
+                count_without_trailing_signs = count;
+                len_without_trailing_signs = len;
+            }
+            has_non_sign_special |= matches!(
+                ch,
+                '~' | '!' | '@' | '#' | '%' | '^' | '&' | '|' | '`' | '?'
+            );
+        }
+        // A name ending in `+` or `-` keeps them only alongside a non-sign special character
+        let (name_count, name_len) = if count > 1 && !has_non_sign_special {
+            // A name made only of signs keeps its first one
+            (
+                count_without_trailing_signs.max(1),
+                len_without_trailing_signs.max(1),
+            )
+        } else {
+            (count, len)
+        };
+        if name_count > MAX_OPERATOR_NAME_CHARS {
+            return self.tokenizer_error(chars.location(), "operator too long");
+        }
+        if name_count == 0 {
+            return Ok(None);
+        }
+        // The signs left after the name each read as a one-character operator
+        chars.pending_sign_operators = count - name_count;
+        Ok(core::str::from_utf8(&buf[..name_len]).ok())
+    }
+
+    /// Get the next token or return None, without bounding an operator to its custom operator name
+    fn next_token_unbounded(
         &self,
         chars: &mut State,
         prev_token: Option<&Token>,
@@ -1878,9 +1982,6 @@ impl<'a> Tokenizer<'a> {
                             chars.next();
                             match chars.peek() {
                                 Some('>') => self.consume_for_binop(chars, "<=>", Token::Spaceship),
-                                // `<=+` and `<=-` are not valid combined operators; treat `<=` as
-                                // the operator and leave `+`/`-` to be tokenized separately.
-                                Some('+') | Some('-') => Ok(Some(Token::LtEq)),
                                 _ => self.start_binop(chars, "<=", Token::LtEq),
                             }
                         }
@@ -1900,9 +2001,6 @@ impl<'a> Tokenizer<'a> {
                             }
                         }
                         Some('<') => self.consume_for_binop(chars, "<<", Token::ShiftLeft),
-                        // `<+` is not a valid combined operator; treat `<` as the operator
-                        // and leave `+` to be tokenized separately.
-                        Some('+') => Ok(Some(Token::Lt)),
                         Some('-') if self.dialect.supports_geometric_types() => {
                             if chars.peekable.clone().nth(1) == Some('>') {
                                 chars.next(); // consume `-`
@@ -1945,8 +2043,7 @@ impl<'a> Tokenizer<'a> {
                     chars.next(); // consume the '&'
                     match chars.peek() {
                         Some('>') if self.dialect.supports_geometric_types() => {
-                            chars.next();
-                            self.consume_and_return(chars, Token::AmpersandRightAngleBracket)
+                            self.consume_for_binop(chars, "&>", Token::AmpersandRightAngleBracket)
                         }
                         Some('<') if self.dialect.supports_geometric_types() => {
                             chars.next(); // consume
@@ -2254,6 +2351,7 @@ impl<'a> Tokenizer<'a> {
                     peekable: chars.peekable.clone(),
                     line: chars.line,
                     col: chars.col,
+                    pending_sign_operators: chars.pending_sign_operators,
                 };
 
                 loop {
@@ -3779,9 +3877,9 @@ mod tests {
 
     #[test]
     fn tokenize_nested_multiline_comment() {
-        all_dialects_where(|d| d.supports_nested_comments()).tokenizes_to(
-            "0/*multi-line\n* \n/* comment \n /*comment*/*/ */ /comment*/1",
-            vec![
+        let sql = "0/*multi-line\n* \n/* comment \n /*comment*/*/ */ /comment*/1";
+        let expected = |star_slash: Vec<Token>| {
+            let mut tokens = vec![
                 Token::Number("0".to_string(), false),
                 Token::Whitespace(Whitespace::MultiLineComment(
                     "multi-line\n* \n/* comment \n /*comment*/*/ ".into(),
@@ -3793,11 +3891,19 @@ mod tests {
                     quote_style: None,
                     keyword: Keyword::COMMENT,
                 }),
-                Token::Mul,
-                Token::Div,
-                Token::Number("1".to_string(), false),
-            ],
-        );
+            ];
+            tokens.extend(star_slash);
+            tokens.push(Token::Number("1".to_string(), false));
+            tokens
+        };
+        all_dialects_where(|d| d.supports_nested_comments() && !d.is_custom_operator_part('*'))
+            .tokenizes_to(sql, expected(vec![Token::Mul, Token::Div]));
+        // Outside a comment, `*/` is a single operator name
+        all_dialects_where(|d| d.supports_nested_comments() && d.is_custom_operator_part('*'))
+            .tokenizes_to(
+                sql,
+                expected(vec![Token::CustomBinaryOperator("*/".to_string())]),
+            );
 
         all_dialects_where(|d| d.supports_nested_comments()).tokenizes_to(
             "0/*multi-line\n* \n/* comment \n /*comment/**/ */ /comment*/*/1",
@@ -4128,6 +4234,7 @@ mod tests {
             peekable: s.chars().peekable(),
             line: 0,
             col: 0,
+            pending_sign_operators: 0,
         };
 
         assert_eq!(

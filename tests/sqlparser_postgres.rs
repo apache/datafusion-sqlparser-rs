@@ -692,10 +692,17 @@ fn parse_create_table_like_with_defaults() {
             );
             assert_eq!(
                 stmt.like,
-                Some(CreateTableLikeKind::Parenthesized(CreateTableLike {
-                    name: ObjectName::from(vec![Ident::new("old".to_string())]),
-                    defaults: Some(CreateTableLikeDefaults::Including),
-                }))
+                Some(CreateTableLikeKind::Parenthesized(vec![
+                    CreateTableLikeElement {
+                        like: CreateTableLike {
+                            name: ObjectName::from(vec![Ident::new("old".to_string())]),
+                            options: vec![CreateTableLikeOption::Including(
+                                CreateTableLikeProperty::Defaults
+                            )],
+                        },
+                        columns_before: 0,
+                    }
+                ]))
             )
         }
         _ => unreachable!(),
@@ -710,10 +717,17 @@ fn parse_create_table_like_with_defaults() {
             );
             assert_eq!(
                 stmt.like,
-                Some(CreateTableLikeKind::Parenthesized(CreateTableLike {
-                    name: ObjectName::from(vec![Ident::new("old".to_string())]),
-                    defaults: Some(CreateTableLikeDefaults::Excluding),
-                }))
+                Some(CreateTableLikeKind::Parenthesized(vec![
+                    CreateTableLikeElement {
+                        like: CreateTableLike {
+                            name: ObjectName::from(vec![Ident::new("old".to_string())]),
+                            options: vec![CreateTableLikeOption::Excluding(
+                                CreateTableLikeProperty::Defaults
+                            )],
+                        },
+                        columns_before: 0,
+                    }
+                ]))
             )
         }
         _ => unreachable!(),
@@ -15401,6 +15415,281 @@ fn parse_create_trigger_exec_args() {
                 .unwrap_err(),
             ParserError::ParserError(error.to_string()),
             "{args}"
+        );
+    }
+}
+
+#[test]
+fn parse_pg_regex_and_qualified_operator_precedence() {
+    fn binary(expr: &Expr) -> (&Expr, &BinaryOperator, &Expr) {
+        let Expr::BinaryOp { left, op, right } = expr else {
+            panic!("Expected binary expression, got {expr:?}")
+        };
+        (left, op, right)
+    }
+    let plus = || BinaryOperator::PGCustomBinaryOperator(vec!["pg_catalog".into(), "+".into()]);
+
+    for (sql, outer, inner, inner_on_left) in [
+        (
+            "SELECT a <> b ~ c",
+            BinaryOperator::NotEq,
+            BinaryOperator::PGRegexMatch,
+            false,
+        ),
+        (
+            "SELECT a < b !~* c",
+            BinaryOperator::Lt,
+            BinaryOperator::PGRegexNotIMatch,
+            false,
+        ),
+        (
+            "SELECT a = b !~~* c",
+            BinaryOperator::Eq,
+            BinaryOperator::PGNotILikeMatch,
+            false,
+        ),
+        (
+            "SELECT a ~ b || c",
+            BinaryOperator::StringConcat,
+            BinaryOperator::PGRegexMatch,
+            true,
+        ),
+        (
+            "SELECT a !~ b # c",
+            BinaryOperator::PGBitwiseXor,
+            BinaryOperator::PGRegexNotMatch,
+            true,
+        ),
+        (
+            "SELECT a ~ b + c",
+            BinaryOperator::PGRegexMatch,
+            BinaryOperator::Plus,
+            false,
+        ),
+        (
+            "SELECT a OPERATOR(pg_catalog.+) b | c",
+            BinaryOperator::BitwiseOr,
+            plus(),
+            true,
+        ),
+        (
+            "SELECT a = b OPERATOR(pg_catalog.+) c",
+            BinaryOperator::Eq,
+            plus(),
+            false,
+        ),
+        (
+            "SELECT a OPERATOR(pg_catalog.+) b * c",
+            plus(),
+            BinaryOperator::Multiply,
+            false,
+        ),
+        (
+            "SELECT a <=> b = c",
+            BinaryOperator::Eq,
+            BinaryOperator::Spaceship,
+            true,
+        ),
+        (
+            "SELECT a <=> b | c",
+            BinaryOperator::BitwiseOr,
+            BinaryOperator::Spaceship,
+            true,
+        ),
+        (
+            "SELECT a <=> b + c",
+            BinaryOperator::Spaceship,
+            BinaryOperator::Plus,
+            false,
+        ),
+    ] {
+        let select = pg().verified_only_select(sql);
+        let (left, op, right) = binary(expr_from_projection(&select.projection[0]));
+        assert_eq!(*op, outer, "{sql}");
+        let nested = if inner_on_left { left } else { right };
+        assert_eq!(*binary(nested).1, inner, "{sql}");
+    }
+
+    let select = pg().verified_only_select("SELECT a ~~ b LIKE c");
+    let Expr::Like { expr, .. } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected LIKE expression")
+    };
+    assert_eq!(*binary(expr).1, BinaryOperator::PGLikeMatch);
+
+    let select = pg().verified_only_select("SELECT a LIKE b OPERATOR(pg_catalog.+) c");
+    let Expr::Like { pattern, .. } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected LIKE expression")
+    };
+    assert_eq!(*binary(pattern).1, plus());
+
+    let select = pg().verified_only_select("SELECT a ~* b BETWEEN c AND d");
+    let Expr::Between { expr, .. } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected BETWEEN expression")
+    };
+    assert_eq!(*binary(expr).1, BinaryOperator::PGRegexIMatch);
+
+    let select = pg().verified_only_select("SELECT a BETWEEN b ~ c AND d OPERATOR(pg_catalog.+) e");
+    let Expr::Between { low, high, .. } = expr_from_projection(&select.projection[0]) else {
+        panic!("Expected BETWEEN expression")
+    };
+    assert_eq!(*binary(low).1, BinaryOperator::PGRegexMatch);
+    assert_eq!(*binary(high).1, plus());
+
+    for (sql, inner) in [
+        ("SELECT x ~ ANY(a || b)", BinaryOperator::StringConcat),
+        ("SELECT x !~~ ALL(a & b)", BinaryOperator::BitwiseAnd),
+        (
+            "SELECT x OPERATOR(pg_catalog.=) ANY(a || b)",
+            BinaryOperator::StringConcat,
+        ),
+        ("SELECT x = ANY(a = b)", BinaryOperator::Eq),
+    ] {
+        let select = pg().verified_only_select(sql);
+        let right = match expr_from_projection(&select.projection[0]) {
+            Expr::AnyOp { right, .. } | Expr::AllOp { right, .. } => right,
+            expr => panic!("Expected quantified comparison in {sql}, got {expr:?}"),
+        };
+        assert_eq!(*binary(right).1, inner, "{sql}");
+    }
+
+    assert_eq!(
+        pg().parse_sql_statements("SELECT x ~ ANY(").unwrap_err(),
+        ParserError::ParserError("Expected: an expression, found: EOF".to_string()),
+    );
+}
+
+#[test]
+fn parse_create_table_like_options() {
+    for property in [
+        "ALL",
+        "COMMENTS",
+        "COMPRESSION",
+        "CONSTRAINTS",
+        "DEFAULTS",
+        "GENERATED",
+        "IDENTITY",
+        "INDEXES",
+        "STATISTICS",
+        "STORAGE",
+    ] {
+        pg().verified_stmt(&format!("CREATE TABLE new (LIKE old INCLUDING {property})"));
+        pg().verified_stmt(&format!("CREATE TABLE new (LIKE old EXCLUDING {property})"));
+    }
+
+    match pg().verified_stmt(
+        "CREATE TABLE new (LIKE old INCLUDING ALL EXCLUDING INDEXES INCLUDING INDEXES)",
+    ) {
+        Statement::CreateTable(stmt) => assert_eq!(
+            stmt.like,
+            Some(CreateTableLikeKind::Parenthesized(vec![
+                CreateTableLikeElement {
+                    like: CreateTableLike {
+                        name: ObjectName::from(vec![Ident::new("old")]),
+                        options: vec![
+                            CreateTableLikeOption::Including(CreateTableLikeProperty::All),
+                            CreateTableLikeOption::Excluding(CreateTableLikeProperty::Indexes),
+                            CreateTableLikeOption::Including(CreateTableLikeProperty::Indexes),
+                        ],
+                    },
+                    columns_before: 0,
+                }
+            ]))
+        ),
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        pg().parse_sql_statements("CREATE TABLE new (LIKE old INCLUDING)")
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Expected: one of ALL or COMMENTS or COMPRESSION or CONSTRAINTS or DEFAULTS or GENERATED or IDENTITY or INDEXES or STATISTICS or STORAGE, found: )".to_string()
+        )
+    );
+    assert_eq!(
+        pg().parse_sql_statements("CREATE TABLE new (LIKE old COMMENTS)")
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Expected: ',' or ')' after column definition, found: COMMENTS".to_string()
+        )
+    );
+    assert_eq!(
+        pg().parse_sql_statements("CREATE TABLE new (LIKE)")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: )".to_string())
+    );
+}
+
+#[test]
+fn display_create_table_like_propagates_write_errors() {
+    use core::fmt::{self, Write};
+
+    struct RejectingWriter(&'static str);
+
+    impl Write for RejectingWriter {
+        fn write_str(&mut self, value: &str) -> fmt::Result {
+            if value.contains(self.0) {
+                Err(fmt::Error)
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    let statement = pg().verified_stmt("CREATE TABLE new (LIKE old INCLUDING ALL)");
+    for rejected in ["LIKE", "INCLUDING", "ALL"] {
+        let mut writer = RejectingWriter(rejected);
+        assert_eq!(write!(writer, "{statement}"), Err(fmt::Error), "{rejected}");
+    }
+}
+
+#[test]
+fn display_create_table_like_among_columns_propagates_write_errors() {
+    use core::fmt::{self, Write};
+
+    /// Fails only the write numbered `failing`, so a swallowed error lets formatting succeed.
+    struct FailingWriter {
+        failing: usize,
+        writes: usize,
+    }
+
+    impl Write for FailingWriter {
+        fn write_str(&mut self, _: &str) -> fmt::Result {
+            let index = self.writes;
+            self.writes += 1;
+            if index == self.failing {
+                Err(fmt::Error)
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    let statement = pg()
+        .verified_stmt("CREATE TABLE t (LIKE a, b INT, LIKE c, d INT, LIKE e, PRIMARY KEY (b))");
+    let mut counter = FailingWriter {
+        failing: usize::MAX,
+        writes: 0,
+    };
+    write!(counter, "{statement}").unwrap();
+    for failing in 0..counter.writes {
+        let mut writer = FailingWriter { failing, writes: 0 };
+        assert_eq!(write!(writer, "{statement}"), Err(fmt::Error), "{failing}");
+    }
+}
+
+#[test]
+fn parse_create_table_without_column_types_rejects_like_element() {
+    for sql in [
+        "CREATE TABLE n PARTITION OF p (LIKE a) FOR VALUES IN (1)",
+        "CREATE TABLE n PARTITION OF p (b NOT NULL, LIKE a) FOR VALUES IN (1)",
+        "CREATE TABLE n OF p (LIKE a)",
+    ] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(
+                "Expected: ',' or ')' after column definition, found: a".to_string()
+            ),
+            "{sql}"
         );
     }
 }

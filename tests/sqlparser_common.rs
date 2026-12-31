@@ -20761,7 +20761,7 @@ fn parse_create_table_like() {
                 stmt.like,
                 Some(CreateTableLikeKind::Plain(CreateTableLike {
                     name: ObjectName::from(vec![Ident::new("old".to_string())]),
-                    defaults: None,
+                    options: vec![],
                 }))
             )
         }
@@ -20777,10 +20777,15 @@ fn parse_create_table_like() {
             );
             assert_eq!(
                 stmt.like,
-                Some(CreateTableLikeKind::Parenthesized(CreateTableLike {
-                    name: ObjectName::from(vec![Ident::new("old".to_string())]),
-                    defaults: None,
-                }))
+                Some(CreateTableLikeKind::Parenthesized(vec![
+                    CreateTableLikeElement {
+                        like: CreateTableLike {
+                            name: ObjectName::from(vec![Ident::new("old".to_string())]),
+                            options: vec![],
+                        },
+                        columns_before: 0,
+                    }
+                ]))
             )
         }
         _ => unreachable!(),
@@ -20794,10 +20799,17 @@ fn parse_create_table_like() {
             );
             assert_eq!(
                 stmt.like,
-                Some(CreateTableLikeKind::Parenthesized(CreateTableLike {
-                    name: ObjectName::from(vec![Ident::new("old".to_string())]),
-                    defaults: Some(CreateTableLikeDefaults::Including),
-                }))
+                Some(CreateTableLikeKind::Parenthesized(vec![
+                    CreateTableLikeElement {
+                        like: CreateTableLike {
+                            name: ObjectName::from(vec![Ident::new("old".to_string())]),
+                            options: vec![CreateTableLikeOption::Including(
+                                CreateTableLikeProperty::Defaults
+                            )],
+                        },
+                        columns_before: 0,
+                    }
+                ]))
             )
         }
         _ => unreachable!(),
@@ -20811,14 +20823,27 @@ fn parse_create_table_like() {
             );
             assert_eq!(
                 stmt.like,
-                Some(CreateTableLikeKind::Parenthesized(CreateTableLike {
-                    name: ObjectName::from(vec![Ident::new("old".to_string())]),
-                    defaults: Some(CreateTableLikeDefaults::Excluding),
-                }))
+                Some(CreateTableLikeKind::Parenthesized(vec![
+                    CreateTableLikeElement {
+                        like: CreateTableLike {
+                            name: ObjectName::from(vec![Ident::new("old".to_string())]),
+                            options: vec![CreateTableLikeOption::Excluding(
+                                CreateTableLikeProperty::Defaults
+                            )],
+                        },
+                        columns_before: 0,
+                    }
+                ]))
             )
         }
         _ => unreachable!(),
     }
+    assert_eq!(
+        all_dialects_except(|d| d.supports_create_table_like_parenthesized())
+            .parse_sql_statements("CREATE TABLE new LIKE")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: EOF".to_string())
+    );
 }
 
 #[test]
@@ -24472,4 +24497,196 @@ fn parse_rlike_and_regexp_null() {
             "{sql}"
         );
     }
+}
+
+#[test]
+fn parse_lambda_chain_no_exponential_blowup() {
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
+
+    // Every lambda in the chain fails because the final body is incomplete.
+    let sql = format!("SELECT {}1 +", "(x) -> ".repeat(24));
+
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let dialects = all_dialects_where(|d| d.supports_lambda_functions());
+        let _ = tx.send(dialects.dialects.iter().all(|dialect| {
+            Parser::new(dialect.as_ref())
+                .with_recursion_limit(256)
+                .try_with_sql(&sql)
+                .and_then(|mut p| p.parse_statements())
+                .is_err()
+        }));
+    });
+
+    let rejected = rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("parser should finish quickly, not loop exponentially");
+    assert!(rejected);
+}
+
+#[test]
+fn parse_lambda_forms_with_arrow_fallback() {
+    let dialects = all_dialects_where(|d| d.supports_lambda_functions());
+    match dialects.verified_expr("(x) -> (y) -> x + y") {
+        Expr::Lambda(LambdaFunction { body, .. }) => {
+            assert!(matches!(*body, Expr::Lambda(_)), "{body:?}")
+        }
+        other => panic!("expected a lambda, got {other:?}"),
+    }
+    // `(1)` cannot be a parameter list, so it falls back to `->` around a lambda.
+    match dialects.verified_expr("(1) -> (x) -> x") {
+        Expr::BinaryOp {
+            op: BinaryOperator::Arrow,
+            right,
+            ..
+        } => assert!(matches!(*right, Expr::Lambda(_)), "{right:?}"),
+        other => panic!("expected `->` around a lambda, got {other:?}"),
+    }
+    // The lambda inside the parentheses is the left operand of `->`.
+    match dialects.verified_expr("((x) -> 1) -> 'k'") {
+        Expr::BinaryOp {
+            op: BinaryOperator::Arrow,
+            left,
+            ..
+        } => assert!(
+            matches!(&*left, Expr::Nested(inner) if matches!(**inner, Expr::Lambda(_))),
+            "{left:?}"
+        ),
+        other => panic!("expected `->` with a lambda operand, got {other:?}"),
+    }
+    // The inner lambda is retried from the cache and fails as it did uncached.
+    assert_eq!(
+        dialects.parse_sql_statements("SELECT (x) -> (x) -> 1 +"),
+        Err(ParserError::ParserError(
+            "Expected: an expression, found: EOF".to_string()
+        ))
+    );
+}
+
+#[test]
+fn parse_values_subquery_expr() {
+    let dialects = all_dialects_where(|d| d.supports_values_subquery_expr());
+    let select = dialects.verified_only_select("SELECT (VALUES (1), (2))");
+    match expr_from_projection(only(&select.projection)) {
+        Expr::Subquery(query) => assert!(matches!(*query.body, SetExpr::Values(_))),
+        expr => panic!("expected a subquery, got {expr:?}"),
+    }
+    match dialects.verified_expr("1 = ANY(VALUES (1), (2))") {
+        Expr::AnyOp { right, .. } => assert!(matches!(*right, Expr::Subquery(_))),
+        expr => panic!("expected ANY over a subquery, got {expr:?}"),
+    }
+    dialects.verified_stmt("SELECT (VALUES (1) LIMIT 1) + 1");
+    match dialects.verified_expr("(values)") {
+        Expr::Nested(expr) => assert!(matches!(*expr, Expr::Identifier(_))),
+        expr => panic!("expected a nested identifier, got {expr:?}"),
+    }
+    dialects.verified_expr("1 = ANY(values)");
+    dialects.verified_stmt("SET search_path = values, public");
+    assert_eq!(
+        dialects
+            .parse_sql_statements("SELECT (VALUES (1) + 1)")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: ), found: +".to_string())
+    );
+
+    let dialects = all_dialects_where(|d| !d.supports_values_subquery_expr());
+    match dialects.verified_expr("(VALUES(1))") {
+        Expr::Nested(expr) => assert!(matches!(*expr, Expr::Function(_))),
+        expr => panic!("expected a nested function call, got {expr:?}"),
+    }
+    dialects.verified_expr("(VALUES(a) + 1)");
+}
+
+#[test]
+fn parse_create_table_like_among_columns() {
+    let dialects = all_dialects_where(|dialect| dialect.supports_create_table_like_parenthesized());
+    let like = |name: &str, options, columns_before| CreateTableLikeElement {
+        like: CreateTableLike {
+            name: ObjectName::from(vec![Ident::new(name)]),
+            options,
+        },
+        columns_before,
+    };
+    let column_names = |create_table: &CreateTable| -> Vec<String> {
+        create_table
+            .columns
+            .iter()
+            .map(|column| column.name.to_string())
+            .collect()
+    };
+
+    match dialects.verified_stmt("CREATE TABLE t (LIKE a, b INT)") {
+        Statement::CreateTable(create_table) => {
+            assert_eq!(
+                create_table.like,
+                Some(CreateTableLikeKind::Parenthesized(vec![like(
+                    "a",
+                    vec![],
+                    0
+                )]))
+            );
+            assert_eq!(column_names(&create_table), ["b"]);
+        }
+        _ => unreachable!(),
+    }
+    match dialects.verified_stmt("CREATE TABLE t (b INT, LIKE a)") {
+        Statement::CreateTable(create_table) => {
+            assert_eq!(
+                create_table.like,
+                Some(CreateTableLikeKind::Parenthesized(vec![like(
+                    "a",
+                    vec![],
+                    1
+                )]))
+            );
+            assert_eq!(column_names(&create_table), ["b"]);
+        }
+        _ => unreachable!(),
+    }
+    match dialects.verified_stmt(
+        "CREATE TABLE t (b INT, LIKE a INCLUDING DEFAULTS, c INT, LIKE d, PRIMARY KEY (b))",
+    ) {
+        Statement::CreateTable(create_table) => {
+            assert_eq!(
+                create_table.like,
+                Some(CreateTableLikeKind::Parenthesized(vec![
+                    like(
+                        "a",
+                        vec![CreateTableLikeOption::Including(
+                            CreateTableLikeProperty::Defaults
+                        )],
+                        1
+                    ),
+                    like("d", vec![], 2),
+                ]))
+            );
+            assert_eq!(column_names(&create_table), ["b", "c"]);
+            assert_eq!(create_table.constraints.len(), 1);
+        }
+        _ => unreachable!(),
+    }
+    match dialects.verified_stmt(r#"CREATE TABLE t ("LIKE" INT)"#) {
+        Statement::CreateTable(create_table) => {
+            assert_eq!(create_table.like, None);
+            assert_eq!(column_names(&create_table), [r#""LIKE""#]);
+        }
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        dialects
+            .parse_sql_statements("CREATE TABLE t (b INT, LIKE)")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: )".to_string())
+    );
+    assert_eq!(
+        dialects
+            .parse_sql_statements("CREATE TABLE t LIKE a (LIKE b)")
+            .unwrap_err(),
+        ParserError::ParserError(
+            "CREATE TABLE cannot take LIKE both before and inside the column list".to_string()
+        )
+    );
 }

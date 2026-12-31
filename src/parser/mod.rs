@@ -21877,12 +21877,28 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Parse a VALUES clause
+    /// Parse the rows of a `VALUES` clause, after consuming the keyword if present.
     pub fn parse_values(
         &mut self,
         allow_empty: bool,
         value_keyword: bool,
     ) -> Result<Values, ParserError> {
+        let keyword = if value_keyword {
+            Keyword::VALUE
+        } else {
+            Keyword::VALUES
+        };
+        let values_token = if self.index > 0 {
+            let token = self.get_current_token();
+            match &token.token {
+                Token::Word(word) if word.keyword == keyword => {
+                    Some(Box::new(token.clone().into()))
+                }
+                _ => None,
+            }
+        } else {
+            None
+        };
         let mut explicit_row = false;
 
         let rows = self.parse_comma_separated(|parser| {
@@ -21903,6 +21919,7 @@ impl<'a> Parser<'a> {
             explicit_row,
             rows,
             value_keyword,
+            values_token,
         })
     }
 

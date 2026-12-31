@@ -371,6 +371,9 @@ pub struct Parser<'a> {
     /// every level, taking 2^N time. Maps the arm's start to where a parsed
     /// query lacked its `)`.
     failed_in_subquery_positions: BTreeMap<usize, Option<usize>>,
+    /// Cached failures of the speculative `(<params>) -> <body>` arm. See
+    /// [`Parser::try_parse_lambda`] for the 2^N pattern this guards.
+    failed_lambda_positions: BTreeSet<(usize, ParserState)>,
 }
 
 /// Whether an alias names a select item or a table.
@@ -426,6 +429,7 @@ impl<'a> Parser<'a> {
             failed_derived_table_factor_positions: BTreeSet::new(),
             failed_position_syntax_positions: BTreeSet::new(),
             failed_in_subquery_positions: BTreeMap::new(),
+            failed_lambda_positions: BTreeSet::new(),
         }
     }
 
@@ -496,6 +500,7 @@ impl<'a> Parser<'a> {
         self.failed_derived_table_factor_positions.clear();
         self.failed_position_syntax_positions.clear();
         self.failed_in_subquery_positions.clear();
+        self.failed_lambda_positions.clear();
         self
     }
 
@@ -1120,7 +1125,10 @@ impl<'a> Parser<'a> {
                         self.prev_token();
                         tables = self.parse_comma_separated(|p| p.parse_object_name(false))?;
                     }
-                    _ => break,
+                    _ => {
+                        self.prev_token();
+                        break;
+                    }
                 }
             }
 
@@ -2531,7 +2539,13 @@ impl<'a> Parser<'a> {
         if !self.dialect.supports_lambda_functions() {
             return Ok(None);
         }
-        self.maybe_parse(|p| {
+        // Memoize a failed lambda: the fallback parses `(x)` as a nested expression and `->` as
+        // a binary operator, so a chain `(x)->(x)->...` would retry each lambda 2^N times.
+        let memo_key = (self.index, self.state);
+        if self.failed_lambda_positions.contains(&memo_key) {
+            return Ok(None);
+        }
+        let lambda = self.maybe_parse(|p| {
             let params = p.parse_comma_separated(|p| p.parse_lambda_function_parameter())?;
             p.expect_token(&Token::RParen)?;
             p.expect_token(&Token::Arrow)?;
@@ -2541,7 +2555,11 @@ impl<'a> Parser<'a> {
                 body: Box::new(expr),
                 syntax: LambdaSyntax::Arrow,
             }))
-        })
+        })?;
+        if lambda.is_none() {
+            self.failed_lambda_positions.insert(memo_key);
+        }
+        Ok(lambda)
     }
 
     /// Parses a lambda expression following the `LAMBDA` keyword syntax.
@@ -4215,7 +4233,7 @@ impl<'a> Parser<'a> {
                     self.parse_subexpr(precedence)?
                 } else {
                     // Non-subquery expression
-                    let right = self.parse_subexpr(precedence)?;
+                    let right = self.parse_expr()?;
                     self.expect_token(&Token::RParen)?;
                     right
                 };
@@ -9691,8 +9709,8 @@ impl<'a> Parser<'a> {
         //
         // PARTITION OF can be combined with other table definition clauses in the AST,
         // though PostgreSQL itself prohibits PARTITION OF with AS SELECT or LIKE clauses.
-        // The parser accepts these combinations for flexibility; semantic validation
-        // is left to downstream tools.
+        // The parser accepts AS SELECT and a LIKE outside the parentheses for flexibility;
+        // semantic validation is left to downstream tools. A LIKE inside them is rejected.
         // Child partitions can have their own constraints and indexes.
         let partition_of = if self.parse_keywords(&[Keyword::PARTITION, Keyword::OF]) {
             Some(self.parse_object_name(allow_unquoted_hyphen)?)
@@ -9718,22 +9736,39 @@ impl<'a> Parser<'a> {
             None
         };
 
+        let accepts_like = self.dialect.supports_create_table_like_parenthesized();
+
         // A list whose first entry is a bare name is the column names of `CREATE TABLE ... AS`.
         let ctas_columns = partition_of.is_none()
             && of_type.is_none()
             && self.dialect.supports_create_table_as_column_names()
             && matches!(
                 self.peek_tokens_ref().map(|token| &token.token),
-                [Token::LParen, Token::Word(_), Token::Comma | Token::RParen]
+                [Token::LParen, Token::Word(word), Token::Comma | Token::RParen]
+                    if !(accepts_like && word.keyword == Keyword::LIKE)
             );
 
         // parse optional column list (schema)
+        let mut like_elements = vec![];
         let (columns, constraints) = if ctas_columns {
             (self.parse_create_table_as_columns()?, vec![])
         } else if partition_of.is_some() || of_type.is_some() {
             self.parse_columns_without_types()?
         } else {
-            self.parse_columns()?
+            self.parse_table_elements(
+                Parser::parse_column_def,
+                accepts_like.then_some(&mut like_elements),
+            )?
+        };
+        let like = if like_elements.is_empty() {
+            like
+        } else if like.is_some() {
+            return parser_err!(
+                "CREATE TABLE cannot take LIKE both before and inside the column list",
+                like_elements[0].like.name.span().start
+            );
+        } else {
+            Some(CreateTableLikeKind::Parenthesized(like_elements))
         };
         let comment_after_column_def =
             if dialect_of!(self is HiveDialect) && self.parse_keyword(Keyword::COMMENT) {
@@ -9978,38 +10013,60 @@ impl<'a> Parser<'a> {
         &mut self,
         allow_unquoted_hyphen: bool,
     ) -> Result<Option<CreateTableLikeKind>, ParserError> {
-        let like = if self.dialect.supports_create_table_like_parenthesized()
-            && self.consume_token(&Token::LParen)
-        {
-            if self.parse_keyword(Keyword::LIKE) {
-                let name = self.parse_object_name(allow_unquoted_hyphen)?;
-                let defaults = if self.parse_keywords(&[Keyword::INCLUDING, Keyword::DEFAULTS]) {
-                    Some(CreateTableLikeDefaults::Including)
-                } else if self.parse_keywords(&[Keyword::EXCLUDING, Keyword::DEFAULTS]) {
-                    Some(CreateTableLikeDefaults::Excluding)
-                } else {
-                    None
-                };
-                self.expect_token(&Token::RParen)?;
-                Some(CreateTableLikeKind::Parenthesized(CreateTableLike {
-                    name,
-                    defaults,
-                }))
-            } else {
-                // Rollback the '(' it's probably the columns list
-                self.prev_token();
-                None
-            }
-        } else if self.parse_keyword(Keyword::LIKE) || self.parse_keyword(Keyword::ILIKE) {
+        if self.parse_keyword(Keyword::LIKE) || self.parse_keyword(Keyword::ILIKE) {
             let name = self.parse_object_name(allow_unquoted_hyphen)?;
-            Some(CreateTableLikeKind::Plain(CreateTableLike {
+            Ok(Some(CreateTableLikeKind::Plain(CreateTableLike {
                 name,
-                defaults: None,
-            }))
+                options: vec![],
+            })))
         } else {
-            None
-        };
-        Ok(like)
+            Ok(None)
+        }
+    }
+
+    /// Parse the `INCLUDING` and `EXCLUDING` options of a `LIKE` element in a `CREATE TABLE` column list.
+    fn parse_create_table_like_options(
+        &mut self,
+    ) -> Result<Vec<CreateTableLikeOption>, ParserError> {
+        let mut options = Vec::new();
+        while let Some(keyword) =
+            self.parse_one_of_keywords(&[Keyword::INCLUDING, Keyword::EXCLUDING])
+        {
+            let property = match self.expect_one_of_keywords(&[
+                Keyword::ALL,
+                Keyword::COMMENTS,
+                Keyword::COMPRESSION,
+                Keyword::CONSTRAINTS,
+                Keyword::DEFAULTS,
+                Keyword::GENERATED,
+                Keyword::IDENTITY,
+                Keyword::INDEXES,
+                Keyword::STATISTICS,
+                Keyword::STORAGE,
+            ])? {
+                Keyword::ALL => CreateTableLikeProperty::All,
+                Keyword::COMMENTS => CreateTableLikeProperty::Comments,
+                Keyword::COMPRESSION => CreateTableLikeProperty::Compression,
+                Keyword::CONSTRAINTS => CreateTableLikeProperty::Constraints,
+                Keyword::DEFAULTS => CreateTableLikeProperty::Defaults,
+                Keyword::GENERATED => CreateTableLikeProperty::Generated,
+                Keyword::IDENTITY => CreateTableLikeProperty::Identity,
+                Keyword::INDEXES => CreateTableLikeProperty::Indexes,
+                Keyword::STATISTICS => CreateTableLikeProperty::Statistics,
+                Keyword::STORAGE => CreateTableLikeProperty::Storage,
+                other => {
+                    return Err(ParserError::ParserError(format!(
+                        "Internal parser error: unexpected LIKE option {other:?}"
+                    )))
+                }
+            };
+            options.push(if keyword == Keyword::INCLUDING {
+                CreateTableLikeOption::Including(property)
+            } else {
+                CreateTableLikeOption::Excluding(property)
+            });
+        }
+        Ok(options)
     }
 
     pub(crate) fn parse_create_table_on_commit(&mut self) -> Result<OnCommit, ParserError> {
@@ -10425,7 +10482,7 @@ impl<'a> Parser<'a> {
 
     /// Parse columns and constraints.
     pub fn parse_columns(&mut self) -> Result<(Vec<ColumnDef>, Vec<TableConstraint>), ParserError> {
-        self.parse_table_elements(Parser::parse_column_def)
+        self.parse_table_elements(Parser::parse_column_def, None)
     }
 
     /// Parse the columns and constraints of a `PARTITION OF` table or a typed table, whose
@@ -10435,15 +10492,18 @@ impl<'a> Parser<'a> {
     fn parse_columns_without_types(
         &mut self,
     ) -> Result<(Vec<ColumnDef>, Vec<TableConstraint>), ParserError> {
-        self.parse_table_elements(|parser| {
-            let name = parser.parse_identifier()?;
-            let _ = parser.parse_keywords(&[Keyword::WITH, Keyword::OPTIONS]); // [ WITH OPTIONS ]
-            Ok(ColumnDef {
-                name,
-                data_type: DataType::Unspecified,
-                options: parser.parse_column_option_defs()?,
-            })
-        })
+        self.parse_table_elements(
+            |parser| {
+                let name = parser.parse_identifier()?;
+                let _ = parser.parse_keywords(&[Keyword::WITH, Keyword::OPTIONS]); // [ WITH OPTIONS ]
+                Ok(ColumnDef {
+                    name,
+                    data_type: DataType::Unspecified,
+                    options: parser.parse_column_option_defs()?,
+                })
+            },
+            None,
+        )
     }
 
     /// Parse the column names of `CREATE TABLE t (a, b) AS query`, which carry no data type.
@@ -10463,9 +10523,12 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parse a parenthesized list of columns and constraints, and of `LIKE` elements when
+    /// `like_elements` is given.
     fn parse_table_elements(
         &mut self,
         mut parse_column: impl FnMut(&mut Self) -> Result<ColumnDef, ParserError>,
+        mut like_elements: Option<&mut Vec<CreateTableLikeElement>>,
     ) -> Result<(Vec<ColumnDef>, Vec<TableConstraint>), ParserError> {
         let mut columns = vec![];
         let mut constraints = vec![];
@@ -10474,7 +10537,18 @@ impl<'a> Parser<'a> {
         }
 
         loop {
-            if let Some(constraint) = self.parse_optional_table_constraint()? {
+            if let Some(like_elements) = like_elements
+                .as_deref_mut()
+                .filter(|_| self.parse_keyword(Keyword::LIKE))
+            {
+                like_elements.push(CreateTableLikeElement {
+                    like: CreateTableLike {
+                        name: self.parse_object_name(false)?,
+                        options: self.parse_create_table_like_options()?,
+                    },
+                    columns_before: columns.len(),
+                });
+            } else if let Some(constraint) = self.parse_optional_table_constraint()? {
                 constraints.push(constraint);
             } else if let Token::Word(_) = &self.peek_token_ref().token {
                 columns.push(parse_column(self)?);
@@ -23280,10 +23354,22 @@ impl<'a> Parser<'a> {
         self.tokens
     }
 
-    /// Returns true if the next keyword indicates a sub query, i.e. SELECT or WITH
+    /// Returns true if the next keyword indicates a sub query, i.e. SELECT or WITH,
+    /// or `VALUES (` where [`Dialect::supports_values_subquery_expr`] holds
     fn peek_sub_query(&mut self) -> bool {
         self.peek_one_of_keywords(&[Keyword::SELECT, Keyword::WITH])
             .is_some()
+            || (self.dialect.supports_values_subquery_expr()
+                && matches!(
+                    self.peek_tokens_ref().map(|token| &token.token),
+                    [
+                        Token::Word(Word {
+                            keyword: Keyword::VALUES,
+                            ..
+                        }),
+                        Token::LParen
+                    ]
+                ))
     }
 
     pub(crate) fn parse_show_stmt_options(&mut self) -> Result<ShowStatementOptions, ParserError> {

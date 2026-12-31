@@ -15730,6 +15730,7 @@ fn display_publication_propagates_write_errors() {
         ("CREATE PUBLICATION p", "CREATE PUBLICATION"),
         ("CREATE PUBLICATION p FOR ALL TABLES", " FOR ALL TABLES"),
         ("CREATE PUBLICATION p WITH (publish = 'insert')", " WITH ("),
+        ("CREATE PUBLICATION p FOR TABLE a", " FOR "),
     ] {
         let stmt = pg().verified_stmt(sql);
         let mut writer = RejectingWriter(rejected);
@@ -15851,6 +15852,18 @@ fn parse_create_publication_for_table() {
         (
             "CREATE PUBLICATION p FOR TABLE ONLY (t",
             "Expected: ), found: EOF",
+        ),
+        (
+            "CREATE PUBLICATION p FOR TABLE",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "CREATE PUBLICATION p FOR TABLE ONLY",
+            "Expected: identifier, found: EOF",
+        ),
+        (
+            "CREATE PUBLICATION p FOR TABLE t, 1",
+            "Expected: identifier, found: 1",
         ),
     ] {
         assert_eq!(

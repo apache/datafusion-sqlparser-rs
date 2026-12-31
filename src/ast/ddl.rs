@@ -42,18 +42,19 @@ use crate::ast::{
         UniqueConstraint,
     },
     ArgMode, AttachedToken, BeginEndStatements, CommentDef, ConditionalStatements,
-    CreateFunctionBody, CreateFunctionUsing, CreateServerOption, CreateTableLikeKind,
-    CreateTableOptions, CreateViewParams, DataType, Expr, FileFormat, FunctionBehavior,
-    FunctionCalledOnNull, FunctionDefinitionSetParam, FunctionDesc, FunctionDeterminismSpecifier,
-    FunctionParallel, FunctionSecurity, HiveDistributionStyle, HiveFormat, HiveIOFormat,
-    HiveRowFormat, HiveSetLocation, Ident, InitializeKind, MySQLColumnPosition, ObjectName,
-    OnCommit, OneOrManyWithParens, OperateFunctionArg, OrderByExpr, ProjectionSelect, Query,
-    RefreshModeKind, ResetConfig, RowAccessPolicy, SequenceOptions, Spanned, SqlOption, Statement,
+    CreateFunctionBody, CreateFunctionUsing, CreateServerOption, CreateTableLikeElement,
+    CreateTableLikeKind, CreateTableOptions, CreateViewParams, DataType, Expr, FileFormat,
+    FunctionBehavior, FunctionCalledOnNull, FunctionDefinitionSetParam, FunctionDesc,
+    FunctionDeterminismSpecifier, FunctionParallel, FunctionSecurity, HiveDistributionStyle,
+    HiveFormat, HiveIOFormat, HiveRowFormat, HiveSetLocation, Ident, InitializeKind,
+    MySQLColumnPosition, ObjectName, OnCommit, OneOrManyWithParens, OperateFunctionArg,
+    OrderByExpr, ProjectionSelect, Query, RefreshModeKind, ResetConfig, RowAccessPolicy,
+    SequenceOptions, SetSessionAuthorizationParamKind, Spanned, SqlOption, Statement,
     StorageLifecyclePolicy, StorageSerializationPolicy, TableVersion, Tag, TriggerEvent,
     TriggerExecBody, TriggerObject, TriggerPeriod, TriggerReferencing, Value, ValueWithSpan,
     WrappedCollection,
 };
-use crate::display_utils::{DisplayCommaSeparated, Indent, NewLine, SpaceOrNewline};
+use crate::display_utils::{Indent, NewLine, SpaceOrNewline};
 use crate::keywords::Keyword;
 use crate::tokenizer::{Span, Token};
 
@@ -3485,15 +3486,19 @@ impl fmt::Display for CreateTable {
         if let Some(on_cluster) = &self.on_cluster {
             write!(f, " ON CLUSTER {on_cluster}")?;
         }
-        if !self.columns.is_empty() || !self.constraints.is_empty() {
+        let like_elements: &[CreateTableLikeElement] = match &self.like {
+            Some(CreateTableLikeKind::Parenthesized(like_elements)) => like_elements,
+            _ => &[],
+        };
+        if !self.columns.is_empty() || !self.constraints.is_empty() || !like_elements.is_empty() {
             f.write_str(" (")?;
             NewLine.fmt(f)?;
-            Indent(DisplayCommaSeparated(&self.columns)).fmt(f)?;
-            if !self.columns.is_empty() && !self.constraints.is_empty() {
-                f.write_str(",")?;
-                SpaceOrNewline.fmt(f)?;
-            }
-            Indent(DisplayCommaSeparated(&self.constraints)).fmt(f)?;
+            Indent(TableElements {
+                columns: &self.columns,
+                like_elements,
+                constraints: &self.constraints,
+            })
+            .fmt(f)?;
             NewLine.fmt(f)?;
             f.write_str(")")?;
         } else if self.query.is_none()
@@ -3504,8 +3509,6 @@ impl fmt::Display for CreateTable {
         {
             // PostgreSQL allows `CREATE TABLE t ();`, but requires empty parens
             f.write_str(" ()")?;
-        } else if let Some(CreateTableLikeKind::Parenthesized(like_in_columns_list)) = &self.like {
-            write!(f, " ({like_in_columns_list})")?;
         }
         if let Some(for_values) = &self.for_values {
             write!(f, " {for_values}")?;
@@ -3772,6 +3775,43 @@ impl fmt::Display for CreateTable {
         }
         if let Some(with_data) = &self.with_data {
             write!(f, " {with_data}")?;
+        }
+        Ok(())
+    }
+}
+
+/// The column list of `CREATE TABLE`, with each `LIKE` element after the columns written before it.
+struct TableElements<'a> {
+    columns: &'a [ColumnDef],
+    like_elements: &'a [CreateTableLikeElement],
+    constraints: &'a [TableConstraint],
+}
+
+impl fmt::Display for TableElements<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let mut first = true;
+        let mut write_element = |f: &mut fmt::Formatter, element: &dyn fmt::Display| {
+            if !first {
+                f.write_char(',')?;
+                SpaceOrNewline.fmt(f)?;
+            }
+            first = false;
+            element.fmt(f)
+        };
+        let mut like_elements = self.like_elements.iter().peekable();
+        for (index, column) in self.columns.iter().enumerate() {
+            while let Some(like_element) =
+                like_elements.next_if(|like| like.columns_before <= index)
+            {
+                write_element(f, &like_element.like)?;
+            }
+            write_element(f, column)?;
+        }
+        for like_element in like_elements {
+            write_element(f, &like_element.like)?;
+        }
+        for constraint in self.constraints {
+            write_element(f, constraint)?;
         }
         Ok(())
     }
@@ -4813,6 +4853,9 @@ pub struct CreateView {
     pub comment: Option<String>,
     /// if true, has RedShift [`WITH NO SCHEMA BINDING`] clause <https://docs.aws.amazon.com/redshift/latest/dg/r_CREATE_VIEW.html>
     pub with_no_schema_binding: bool,
+    /// `WITH [ CASCADED | LOCAL ] CHECK OPTION` clause
+    /// <https://www.postgresql.org/docs/current/sql-createview.html>
+    pub check_option: Option<ViewCheckOption>,
     /// if true, has SQLite `IF NOT EXISTS` clause <https://www.sqlite.org/lang_createview.html>
     pub if_not_exists: bool,
     /// if true, has SQLite `TEMP` or `TEMPORARY` clause <https://www.sqlite.org/lang_createview.html>
@@ -4888,10 +4931,36 @@ impl fmt::Display for CreateView {
         f.write_str(" AS")?;
         SpaceOrNewline.fmt(f)?;
         self.query.fmt(f)?;
+        if let Some(check_option) = &self.check_option {
+            write!(f, " {check_option}")?;
+        }
         if self.with_no_schema_binding {
             write!(f, " WITH NO SCHEMA BINDING")?;
         }
         Ok(())
+    }
+}
+
+/// `WITH [ CASCADED | LOCAL ] CHECK OPTION` clause of `CREATE VIEW`.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum ViewCheckOption {
+    /// `WITH CHECK OPTION`
+    Unspecified,
+    /// `WITH CASCADED CHECK OPTION`
+    Cascaded,
+    /// `WITH LOCAL CHECK OPTION`
+    Local,
+}
+
+impl fmt::Display for ViewCheckOption {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            ViewCheckOption::Unspecified => write!(f, "WITH CHECK OPTION"),
+            ViewCheckOption::Cascaded => write!(f, "WITH CASCADED CHECK OPTION"),
+            ViewCheckOption::Local => write!(f, "WITH LOCAL CHECK OPTION"),
+        }
     }
 }
 
@@ -5382,6 +5451,198 @@ impl fmt::Display for AlterCollation {
 impl Spanned for AlterCollation {
     fn span(&self) -> Span {
         Span::empty()
+    }
+}
+
+/// `ALTER DATABASE` statement.
+///
+/// [PostgreSQL](https://www.postgresql.org/docs/current/sql-alterdatabase.html)
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct AlterDatabase {
+    /// Name of the database being altered.
+    pub name: ObjectName,
+    /// The operation to perform on the database.
+    pub operation: AlterDatabaseOperation,
+}
+
+/// Operations supported by `ALTER DATABASE`.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum AlterDatabaseOperation {
+    /// `RENAME TO new_name`
+    RenameTo {
+        /// New database name.
+        new_name: Ident,
+    },
+    /// `SET ...`, stored as the database's default for a configuration parameter.
+    Set(ConfigurationSet),
+    /// `RESET configuration_parameter` or `RESET ALL`
+    Reset(ResetConfig),
+    /// `OWNER TO new_owner`
+    OwnerTo(Owner),
+    /// `SET TABLESPACE new_tablespace`
+    SetTablespace {
+        /// Target tablespace name.
+        tablespace_name: Ident,
+    },
+    /// `REFRESH COLLATION VERSION`
+    RefreshCollationVersion,
+    /// `[ WITH ] option [ ... ]`, where the list may be empty.
+    Options {
+        /// Whether the `WITH` keyword was present.
+        with: bool,
+        /// The options to change.
+        options: Vec<AlterDatabaseOption>,
+    },
+}
+
+impl AlterDatabaseOperation {
+    fn is_empty(&self) -> bool {
+        matches!(self, Self::Options { with: false, options } if options.is_empty())
+    }
+}
+
+impl fmt::Display for AlterDatabaseOperation {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            AlterDatabaseOperation::RenameTo { new_name } => write!(f, "RENAME TO {new_name}"),
+            AlterDatabaseOperation::Set(set) => write!(f, "{set}"),
+            AlterDatabaseOperation::Reset(reset) => write!(f, "{reset}"),
+            AlterDatabaseOperation::OwnerTo(owner) => write!(f, "OWNER TO {owner}"),
+            AlterDatabaseOperation::SetTablespace { tablespace_name } => {
+                write!(f, "SET TABLESPACE {tablespace_name}")
+            }
+            AlterDatabaseOperation::RefreshCollationVersion => {
+                f.write_str("REFRESH COLLATION VERSION")
+            }
+            AlterDatabaseOperation::Options { with, options } => match (with, options.is_empty()) {
+                (false, _) => write!(f, "{}", display_separated(options, " ")),
+                (true, true) => f.write_str("WITH"),
+                (true, false) => write!(f, "WITH {}", display_separated(options, " ")),
+            },
+        }
+    }
+}
+
+impl fmt::Display for AlterDatabase {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        if self.operation.is_empty() {
+            write!(f, "ALTER DATABASE {}", self.name)
+        } else {
+            write!(f, "ALTER DATABASE {} {}", self.name, self.operation)
+        }
+    }
+}
+
+impl Spanned for AlterDatabase {
+    fn span(&self) -> Span {
+        self.name.span()
+    }
+}
+
+/// An option of `ALTER DATABASE ... [ WITH ] option`, such as
+/// `ALLOW_CONNECTIONS true`, `CONNECTION LIMIT 5` or `IS_TEMPLATE false`.
+///
+/// The name is kept as written, since PostgreSQL's grammar accepts any
+/// identifier here and only the server checks it.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct AlterDatabaseOption {
+    /// Option name.
+    pub name: AlterDatabaseOptionName,
+    /// Option value.
+    pub value: Expr,
+}
+
+impl fmt::Display for AlterDatabaseOption {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{} {}", self.name, self.value)
+    }
+}
+
+/// Name of an [`AlterDatabaseOption`].
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum AlterDatabaseOptionName {
+    /// `CONNECTION LIMIT`
+    ConnectionLimit,
+    /// Any other option name, such as `ALLOW_CONNECTIONS`.
+    Name(Ident),
+}
+
+impl fmt::Display for AlterDatabaseOptionName {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            AlterDatabaseOptionName::ConnectionLimit => f.write_str("CONNECTION LIMIT"),
+            AlterDatabaseOptionName::Name(name) => write!(f, "{name}"),
+        }
+    }
+}
+
+/// A `SET` clause that stores a configuration parameter default, as in
+/// `ALTER DATABASE ... SET` and `ALTER ROLE ... SET`.
+///
+/// [PostgreSQL](https://www.postgresql.org/docs/current/sql-set.html)
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum ConfigurationSet {
+    /// `SET configuration_parameter { TO | = } { value [, ...] | DEFAULT }`
+    /// or `SET configuration_parameter FROM CURRENT`
+    Parameter(FunctionDefinitionSetParam),
+    /// `SET TIME ZONE { value | LOCAL | DEFAULT }`
+    TimeZone(Expr),
+    /// `SET SCHEMA 'schema'`
+    Schema(ValueWithSpan),
+    /// `SET ROLE role_name`
+    Role(Ident),
+    /// `SET NAMES [ encoding | DEFAULT ]`
+    Names(Option<Expr>),
+    /// `SET SESSION AUTHORIZATION { user_name | DEFAULT }`
+    SessionAuthorization(SetSessionAuthorizationParamKind),
+    /// `SET XML OPTION { DOCUMENT | CONTENT }`
+    XmlOption(XmlOption),
+}
+
+impl fmt::Display for ConfigurationSet {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            ConfigurationSet::Parameter(param) => write!(f, "{param}"),
+            ConfigurationSet::TimeZone(value) => write!(f, "SET TIME ZONE {value}"),
+            ConfigurationSet::Schema(schema) => write!(f, "SET SCHEMA {schema}"),
+            ConfigurationSet::Role(role_name) => write!(f, "SET ROLE {role_name}"),
+            ConfigurationSet::Names(None) => f.write_str("SET NAMES"),
+            ConfigurationSet::Names(Some(encoding)) => write!(f, "SET NAMES {encoding}"),
+            ConfigurationSet::SessionAuthorization(kind) => {
+                write!(f, "SET SESSION AUTHORIZATION {kind}")
+            }
+            ConfigurationSet::XmlOption(option) => write!(f, "SET XML OPTION {option}"),
+        }
+    }
+}
+
+/// Value of `SET XML OPTION`.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum XmlOption {
+    /// `DOCUMENT`
+    Document,
+    /// `CONTENT`
+    Content,
+}
+
+impl fmt::Display for XmlOption {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            XmlOption::Document => "DOCUMENT",
+            XmlOption::Content => "CONTENT",
+        })
     }
 }
 
@@ -6402,7 +6663,7 @@ pub enum AlterFunctionAction {
     /// `SET configuration_parameter { TO | = } { value | DEFAULT }`
     /// or `SET configuration_parameter FROM CURRENT`
     Set(FunctionDefinitionSetParam),
-    /// `RESET configuration_parameter` or `RESET ALL`
+    /// `RESET ...`
     Reset(ResetConfig),
 }
 
@@ -6465,10 +6726,7 @@ impl fmt::Display for AlterFunctionAction {
                 write!(f, "SUPPORT {support_function}")
             }
             AlterFunctionAction::Set(set_param) => write!(f, "{set_param}"),
-            AlterFunctionAction::Reset(reset_config) => match reset_config {
-                ResetConfig::ALL => write!(f, "RESET ALL"),
-                ResetConfig::ConfigName(name) => write!(f, "RESET {name}"),
-            },
+            AlterFunctionAction::Reset(reset_config) => write!(f, "{reset_config}"),
         }
     }
 }

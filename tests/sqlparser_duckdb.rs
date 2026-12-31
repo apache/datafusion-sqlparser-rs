@@ -978,3 +978,37 @@ fn display_create_macro_propagates_argument_list_errors() {
         }
     }
 }
+
+#[test]
+fn parse_duckdb_bitwise_not_before_addition() {
+    for (sql, op) in [
+        ("SELECT ~ 5 + 2", BinaryOperator::Plus),
+        ("SELECT ~ 5 - 2", BinaryOperator::Minus),
+        ("SELECT ~ 5 * 2", BinaryOperator::Multiply),
+    ] {
+        let select = duckdb().verified_only_select(sql);
+        let Expr::UnaryOp { expr, .. } = expr_from_projection(&select.projection[0]) else {
+            panic!("Expected prefix operator expression in {sql}")
+        };
+        let Expr::BinaryOp { op: actual, .. } = expr.as_ref() else {
+            panic!("Expected binary operand in {sql}")
+        };
+        assert_eq!(*actual, op, "{sql}");
+    }
+
+    for (sql, op) in [
+        ("SELECT ~ 5 & 2", BinaryOperator::BitwiseAnd),
+        ("SELECT ~ 5 | 2", BinaryOperator::BitwiseOr),
+        ("SELECT ~ 5 = -6", BinaryOperator::Eq),
+    ] {
+        let select = duckdb().verified_only_select(sql);
+        let Expr::BinaryOp {
+            left, op: actual, ..
+        } = expr_from_projection(&select.projection[0])
+        else {
+            panic!("Expected binary expression in {sql}")
+        };
+        assert_eq!(*actual, op, "{sql}");
+        assert!(matches!(left.as_ref(), Expr::UnaryOp { .. }), "{sql}");
+    }
+}

@@ -2071,13 +2071,15 @@ impl<'a> Parser<'a> {
                 Ok(Expr::UnaryOp {
                     op,
                     expr: Box::new(
-                        self.parse_subexpr(self.dialect.prec_value(Precedence::PlusMinus))?,
+                        self.parse_subexpr(self.dialect.prec_value(Precedence::PrefixOperator))?,
                     ),
                 })
             }
             Token::Tilde => Ok(Expr::UnaryOp {
                 op: UnaryOperator::BitwiseNot,
-                expr: Box::new(self.parse_subexpr(self.dialect.prec_value(Precedence::PlusMinus))?),
+                expr: Box::new(
+                    self.parse_subexpr(self.dialect.prec_value(Precedence::PrefixOperator))?,
+                ),
             }),
             tok @ Token::Sharp
             | tok @ Token::AtDashAt
@@ -2101,7 +2103,7 @@ impl<'a> Parser<'a> {
                 Ok(Expr::UnaryOp {
                     op,
                     expr: Box::new(
-                        self.parse_subexpr(self.dialect.prec_value(Precedence::PlusMinus))?,
+                        self.parse_subexpr(self.dialect.prec_value(Precedence::PrefixOperator))?,
                     ),
                 })
             }

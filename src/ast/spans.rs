@@ -999,6 +999,12 @@ impl Spanned for AlterColumnOperation {
             AlterColumnOperation::GenericOptions { options } => {
                 union_spans(options.iter().map(|option| option.span()))
             }
+            AlterColumnOperation::SetOptions { options } => {
+                union_spans(options.iter().map(|option| option.span()))
+            }
+            AlterColumnOperation::ResetOptions { options } => {
+                union_spans(options.iter().map(|option| option.span()))
+            }
         }
     }
 }

@@ -1416,7 +1416,7 @@ impl fmt::Display for OperatorOption {
     }
 }
 
-/// An `ALTER COLUMN` (`Statement::AlterTable`) operation
+/// An `ALTER COLUMN` operation in `ALTER TABLE` or `ALTER [ MATERIALIZED ] VIEW`.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
@@ -1462,12 +1462,12 @@ pub enum AlterColumnOperation {
         /// Whether `IF EXISTS` was specified.
         if_exists: bool,
     },
-    /// `SET STORAGE { PLAIN | EXTERNAL | EXTENDED | MAIN }`
+    /// `SET STORAGE { PLAIN | EXTERNAL | EXTENDED | MAIN | DEFAULT }`
     ///
     /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-altertable.html)
     SetStorage {
-        /// The type of storage.
-        storage: UserDefinedTypeStorage,
+        /// The storage mode, or `None` for `DEFAULT`.
+        storage: Option<UserDefinedTypeStorage>,
     },
     /// `OPTIONS ( [ ADD | SET | DROP ] option ['value'] [, ...] )`, changing the
     /// options of a foreign table column.
@@ -1476,6 +1476,20 @@ pub enum AlterColumnOperation {
     GenericOptions {
         /// The option changes, in source order.
         options: Vec<AlterGenericOption>,
+    },
+    /// `SET ( attribute_option [ = value ] [, ... ] )`
+    ///
+    /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-altertable.html)
+    SetOptions {
+        /// Options to set, using [`SqlOption::Ident`] when no value is given.
+        options: Vec<SqlOption>,
+    },
+    /// `RESET ( attribute_option [, ... ] )`
+    ///
+    /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-altertable.html)
+    ResetOptions {
+        /// Option names to reset, possibly qualified.
+        options: Vec<ObjectName>,
     },
 }
 
@@ -1537,11 +1551,18 @@ impl fmt::Display for AlterColumnOperation {
                 }
                 Ok(())
             }
-            AlterColumnOperation::SetStorage { storage } => {
-                write!(f, "SET STORAGE {storage}")
-            }
+            AlterColumnOperation::SetStorage { storage } => match storage {
+                Some(storage) => write!(f, "SET STORAGE {storage}"),
+                None => write!(f, "SET STORAGE DEFAULT"),
+            },
             AlterColumnOperation::GenericOptions { options } => {
                 write!(f, "OPTIONS ({})", display_comma_separated(options))
+            }
+            AlterColumnOperation::SetOptions { options } => {
+                write!(f, "SET ({})", display_comma_separated(options))
+            }
+            AlterColumnOperation::ResetOptions { options } => {
+                write!(f, "RESET ({})", display_comma_separated(options))
             }
         }
     }
@@ -5653,8 +5674,7 @@ impl fmt::Display for XmlOption {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct AlterView {
-    /// Whether `MATERIALIZED` was specified. A materialized view's operation is never
-    /// [`AlterViewOperation::As`] or [`AlterViewOperation::AlterColumn`].
+    /// Whether `MATERIALIZED` was specified.
     pub materialized: bool,
     /// View name being altered.
     #[cfg_attr(feature = "visitor", visit(with = "visit_relation"))]
@@ -5689,11 +5709,12 @@ pub enum AlterViewOperation {
     },
     /// ```sql
     /// ALTER VIEW name ALTER [ COLUMN ] column_name { SET DEFAULT expression | DROP DEFAULT }
+    /// ALTER MATERIALIZED VIEW name ALTER [ COLUMN ] column_name { SET (...) | RESET (...) | SET STORAGE mode }
     /// ```
     AlterColumn {
         /// The column to alter.
         column_name: Ident,
-        /// Either [`AlterColumnOperation::SetDefault`] or [`AlterColumnOperation::DropDefault`].
+        /// A column default operation, or an attribute option or storage change on a materialized view.
         op: AlterColumnOperation,
     },
     /// ```sql

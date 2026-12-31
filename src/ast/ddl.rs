@@ -5870,6 +5870,8 @@ impl fmt::Display for AlterTable {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct DropFunction {
+    /// Whether the `TEMPORARY` keyword was specified.
+    pub temporary: bool,
     /// Whether to include the `IF EXISTS` clause.
     pub if_exists: bool,
     /// One or more functions to drop
@@ -5882,7 +5884,8 @@ impl fmt::Display for DropFunction {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
             f,
-            "DROP FUNCTION{} {}",
+            "DROP {}FUNCTION{} {}",
+            if self.temporary { "TEMPORARY " } else { "" },
             if self.if_exists { " IF EXISTS" } else { "" },
             display_comma_separated(&self.func_desc),
         )?;

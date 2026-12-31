@@ -163,4 +163,9 @@ impl Dialect for SparkSqlDialect {
     ) -> Option<Result<Expr, ParserError>> {
         super::parse_div_infix(parser, expr, precedence)
     }
+
+    /// See <https://spark.apache.org/docs/latest/sql-ref-syntax-ddl-drop-function.html>
+    fn supports_drop_temporary_function(&self) -> bool {
+        true
+    }
 }

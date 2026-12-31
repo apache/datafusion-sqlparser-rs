@@ -24754,3 +24754,51 @@ fn parse_create_table_like_among_columns() {
         )
     );
 }
+
+#[test]
+fn parse_drop_temporary_function() {
+    let dialects = all_dialects_where(|d| d.supports_drop_temporary_function());
+    match dialects.verified_stmt("DROP TEMPORARY FUNCTION IF EXISTS f") {
+        Statement::DropFunction(DropFunction {
+            temporary,
+            if_exists,
+            ..
+        }) => {
+            assert!(temporary);
+            assert!(if_exists);
+        }
+        stmt => panic!("Expected DROP FUNCTION, got: {stmt:?}"),
+    }
+    dialects.verified_stmt("DROP FUNCTION f");
+
+    let unsupported = all_dialects_where(|d| !d.supports_drop_temporary_function());
+    for dialect in &unsupported.dialects {
+        Parser::parse_sql(&**dialect, "DROP TEMPORARY FUNCTION f").unwrap_err();
+    }
+}
+
+#[test]
+fn parse_drop_temporary_unsupported_object_type() {
+    let dialects = TestedDialects::new(vec![
+        Box::new(GenericDialect {}),
+        Box::new(MySqlDialect {}),
+        Box::new(DuckDbDialect {}),
+    ]);
+    for (object, found) in [
+        ("CONNECTOR c", "CONNECTOR"),
+        ("DOMAIN d", "DOMAIN"),
+        ("EXTENSION e", "EXTENSION"),
+        ("OPERATOR + (INT, INT)", "OPERATOR"),
+        ("POLICY p ON t", "POLICY"),
+        ("PROCEDURE p", "PROCEDURE"),
+        ("RULE r ON t", "RULE"),
+        ("TRIGGER tr ON t", "TRIGGER"),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(&format!("DROP TEMPORARY {object}")),
+            Err(ParserError::ParserError(format!(
+                "Expected: an object type that can be TEMPORARY, found: {found}"
+            )))
+        );
+    }
+}

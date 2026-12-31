@@ -1012,3 +1012,16 @@ fn parse_duckdb_bitwise_not_before_addition() {
         assert!(matches!(left.as_ref(), Expr::UnaryOp { .. }), "{sql}");
     }
 }
+
+#[test]
+fn test_drop_persistent_requires_secret() {
+    for object in ["TABLE t", "FUNCTION f"] {
+        let keyword = object.split(' ').next().unwrap();
+        assert_eq!(
+            duckdb().parse_sql_statements(&format!("DROP PERSISTENT {object}")),
+            Err(ParserError::ParserError(format!(
+                "Expected: SECRET after PERSISTENT, found: {keyword}"
+            )))
+        );
+    }
+}

@@ -8512,11 +8512,42 @@ impl<'a> Parser<'a> {
 
     /// Parse a `DROP` statement.
     pub fn parse_drop(&mut self) -> Result<Statement, ParserError> {
+        if self.dialect.supports_drop_temporary_function()
+            && self.parse_keywords(&[Keyword::TEMPORARY, Keyword::FUNCTION])
+        {
+            return self.parse_drop_function(true).map(Into::into);
+        }
+
         // MySQL dialect supports `TEMPORARY`
         let temporary = dialect_of!(self is MySqlDialect | GenericDialect | DuckDbDialect)
             && self.parse_keyword(Keyword::TEMPORARY);
         let persistent = dialect_of!(self is DuckDbDialect)
             && self.parse_one_of_keywords(&[Keyword::PERSISTENT]).is_some();
+
+        if persistent && !self.peek_keyword(Keyword::SECRET) {
+            return self.expected_ref("SECRET after PERSISTENT", self.peek_token_ref());
+        }
+        // The AST nodes for these object types cannot represent `TEMPORARY`.
+        if temporary
+            && self
+                .peek_one_of_keywords(&[
+                    Keyword::CONNECTOR,
+                    Keyword::DOMAIN,
+                    Keyword::EXTENSION,
+                    Keyword::FUNCTION,
+                    Keyword::OPERATOR,
+                    Keyword::POLICY,
+                    Keyword::PROCEDURE,
+                    Keyword::RULE,
+                    Keyword::TRIGGER,
+                ])
+                .is_some()
+        {
+            return self.expected_ref(
+                "an object type that can be TEMPORARY",
+                self.peek_token_ref(),
+            );
+        }
 
         let object_type = if self.parse_keyword(Keyword::TABLE) {
             ObjectType::Table
@@ -8551,7 +8582,7 @@ impl<'a> Parser<'a> {
         } else if self.parse_keyword(Keyword::WAREHOUSE) {
             ObjectType::Warehouse
         } else if self.parse_keyword(Keyword::FUNCTION) {
-            return self.parse_drop_function().map(Into::into);
+            return self.parse_drop_function(false).map(Into::into);
         } else if self.parse_keyword(Keyword::POLICY) {
             return self.parse_drop_policy().map(Into::into);
         } else if self.parse_keyword(Keyword::RULE) {
@@ -8635,14 +8666,15 @@ impl<'a> Parser<'a> {
     }
 
     /// ```sql
-    /// DROP FUNCTION [ IF EXISTS ] name [ ( [ [ argmode ] [ argname ] argtype [, ...] ] ) ] [, ...]
+    /// DROP [ TEMPORARY ] FUNCTION [ IF EXISTS ] name [ ( [ [ argmode ] [ argname ] argtype [, ...] ] ) ] [, ...]
     /// [ CASCADE | RESTRICT ]
     /// ```
-    fn parse_drop_function(&mut self) -> Result<DropFunction, ParserError> {
+    fn parse_drop_function(&mut self, temporary: bool) -> Result<DropFunction, ParserError> {
         let if_exists = self.parse_keywords(&[Keyword::IF, Keyword::EXISTS]);
         let func_desc = self.parse_comma_separated(Parser::parse_function_desc)?;
         let drop_behavior = self.parse_optional_drop_behavior();
         Ok(DropFunction {
+            temporary,
             if_exists,
             func_desc,
             drop_behavior,

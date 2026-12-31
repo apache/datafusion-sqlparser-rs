@@ -16052,7 +16052,7 @@ fn parse_alter_publication() {
         ),
         (
             "ALTER PUBLICATION p SET publish",
-            "Expected: (, found: publish",
+            "Expected: TABLE or TABLES IN SCHEMA, found: publish",
         ),
         (
             "ALTER PUBLICATION p SET (publish = 'insert'",

@@ -580,6 +580,11 @@ pub enum AlterTableOperation {
         /// Target schema name.
         schema_name: ObjectName,
     },
+    /// `SET ACCESS METHOD { name | DEFAULT }`
+    SetAccessMethod {
+        /// Access method name, or `None` for `DEFAULT`.
+        access_method: Option<Ident>,
+    },
     /// Arbitrary parenthesized `SET` options.
     ///
     /// Example:
@@ -1187,6 +1192,10 @@ impl fmt::Display for AlterTableOperation {
             AlterTableOperation::SetSchema { schema_name } => {
                 write!(f, "SET SCHEMA {schema_name}")
             }
+            AlterTableOperation::SetAccessMethod { access_method } => match access_method {
+                Some(name) => write!(f, "SET ACCESS METHOD {name}"),
+                None => f.write_str("SET ACCESS METHOD DEFAULT"),
+            },
             AlterTableOperation::SetOptionsParens { options } => {
                 write!(f, "SET ({})", display_comma_separated(options))
             }
@@ -5723,6 +5732,11 @@ pub enum AlterViewOperation {
         /// Target schema name.
         schema_name: ObjectName,
     },
+    /// `ALTER MATERIALIZED VIEW name SET ACCESS METHOD { name | DEFAULT }`
+    SetAccessMethod {
+        /// Access method name, or `None` for `DEFAULT`.
+        access_method: Option<Ident>,
+    },
     /// ```sql
     /// ALTER VIEW name SET ( view_option_name [ = view_option_value ] [, ... ] )
     /// ```
@@ -5767,6 +5781,10 @@ impl fmt::Display for AlterViewOperation {
             AlterViewOperation::SetSchema { schema_name } => {
                 write!(f, "SET SCHEMA {schema_name}")
             }
+            AlterViewOperation::SetAccessMethod { access_method } => match access_method {
+                Some(name) => write!(f, "SET ACCESS METHOD {name}"),
+                None => f.write_str("SET ACCESS METHOD DEFAULT"),
+            },
             AlterViewOperation::SetOptions { options } => {
                 write!(f, "SET ({})", display_comma_separated(options))
             }

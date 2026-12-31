@@ -15665,6 +15665,28 @@ fn display_create_table_like_among_columns_propagates_write_errors() {
 }
 
 #[test]
+fn parse_alter_table_alter_column_drop_identity() {
+    pg_and_generic().verified_stmt("ALTER TABLE tab ALTER COLUMN id DROP IDENTITY");
+
+    match alter_table_op(
+        pg_and_generic().verified_stmt("ALTER TABLE tab ALTER COLUMN id DROP IDENTITY IF EXISTS"),
+    ) {
+        AlterTableOperation::AlterColumn { column_name, op } => {
+            assert_eq!("id", column_name.to_string());
+            assert_eq!(op, AlterColumnOperation::DropIdentity { if_exists: true });
+        }
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        pg().parse_sql_statements("ALTER TABLE tab ALTER COLUMN id DROP IDENTITY IF")
+            .unwrap_err()
+            .to_string(),
+        "sql parser error: Expected: end of statement, found: IF"
+    );
+}
+
+#[test]
 fn parse_create_table_without_column_types_rejects_like_element() {
     for sql in [
         "CREATE TABLE n PARTITION OF p (LIKE a) FOR VALUES IN (1)",

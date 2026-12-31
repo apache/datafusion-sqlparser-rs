@@ -1454,6 +1454,13 @@ pub enum AlterColumnOperation {
         /// Optional sequence options for identity generation.
         sequence_options: Option<Vec<SequenceOptions>>,
     },
+    /// `DROP IDENTITY [ IF EXISTS ]`
+    ///
+    /// [PostgreSQL](https://www.postgresql.org/docs/current/sql-altertable.html)
+    DropIdentity {
+        /// Whether `IF EXISTS` was specified.
+        if_exists: bool,
+    },
     /// `DROP EXPRESSION [ IF EXISTS ]`, turning a generated column into an
     /// ordinary one.
     ///
@@ -1527,6 +1534,13 @@ impl fmt::Display for AlterColumnOperation {
                     }
 
                     write!(f, " )")?;
+                }
+                Ok(())
+            }
+            AlterColumnOperation::DropIdentity { if_exists } => {
+                write!(f, "DROP IDENTITY")?;
+                if *if_exists {
+                    write!(f, " IF EXISTS")?;
                 }
                 Ok(())
             }

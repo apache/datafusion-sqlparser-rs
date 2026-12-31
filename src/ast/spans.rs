@@ -974,6 +974,7 @@ impl Spanned for RefreshMaterializedView {
 /// - [AlterColumnOperation::DropNotNull]
 /// - [AlterColumnOperation::DropDefault]
 /// - [AlterColumnOperation::AddGenerated]
+/// - [AlterColumnOperation::DropIdentity]
 /// - [AlterColumnOperation::SetStorage]
 impl Spanned for AlterColumnOperation {
     fn span(&self) -> Span {
@@ -993,7 +994,8 @@ impl Spanned for AlterColumnOperation {
                     .map(|c| c.span())
                     .chain(using.iter().map(|u| u.span())),
             ),
-            AlterColumnOperation::AddGenerated { .. } => Span::empty(),
+            AlterColumnOperation::AddGenerated { .. }
+            | AlterColumnOperation::DropIdentity { .. } => Span::empty(),
             AlterColumnOperation::DropExpression { .. } => Span::empty(),
             AlterColumnOperation::SetStorage { .. } => Span::empty(),
             AlterColumnOperation::GenericOptions { options } => {

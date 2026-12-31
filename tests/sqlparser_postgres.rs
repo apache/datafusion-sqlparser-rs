@@ -692,10 +692,17 @@ fn parse_create_table_like_with_defaults() {
             );
             assert_eq!(
                 stmt.like,
-                Some(CreateTableLikeKind::Parenthesized(CreateTableLike {
-                    name: ObjectName::from(vec![Ident::new("old".to_string())]),
-                    defaults: Some(CreateTableLikeDefaults::Including),
-                }))
+                Some(CreateTableLikeKind::Parenthesized(vec![
+                    CreateTableLikeElement {
+                        like: CreateTableLike {
+                            name: ObjectName::from(vec![Ident::new("old".to_string())]),
+                            options: vec![CreateTableLikeOption::Including(
+                                CreateTableLikeProperty::Defaults
+                            )],
+                        },
+                        columns_before: 0,
+                    }
+                ]))
             )
         }
         _ => unreachable!(),
@@ -710,10 +717,17 @@ fn parse_create_table_like_with_defaults() {
             );
             assert_eq!(
                 stmt.like,
-                Some(CreateTableLikeKind::Parenthesized(CreateTableLike {
-                    name: ObjectName::from(vec![Ident::new("old".to_string())]),
-                    defaults: Some(CreateTableLikeDefaults::Excluding),
-                }))
+                Some(CreateTableLikeKind::Parenthesized(vec![
+                    CreateTableLikeElement {
+                        like: CreateTableLike {
+                            name: ObjectName::from(vec![Ident::new("old".to_string())]),
+                            options: vec![CreateTableLikeOption::Excluding(
+                                CreateTableLikeProperty::Defaults
+                            )],
+                        },
+                        columns_before: 0,
+                    }
+                ]))
             )
         }
         _ => unreachable!(),
@@ -15532,6 +15546,125 @@ fn parse_pg_regex_and_qualified_operator_precedence() {
 }
 
 #[test]
+fn parse_create_table_like_options() {
+    for property in [
+        "ALL",
+        "COMMENTS",
+        "COMPRESSION",
+        "CONSTRAINTS",
+        "DEFAULTS",
+        "GENERATED",
+        "IDENTITY",
+        "INDEXES",
+        "STATISTICS",
+        "STORAGE",
+    ] {
+        pg().verified_stmt(&format!("CREATE TABLE new (LIKE old INCLUDING {property})"));
+        pg().verified_stmt(&format!("CREATE TABLE new (LIKE old EXCLUDING {property})"));
+    }
+
+    match pg().verified_stmt(
+        "CREATE TABLE new (LIKE old INCLUDING ALL EXCLUDING INDEXES INCLUDING INDEXES)",
+    ) {
+        Statement::CreateTable(stmt) => assert_eq!(
+            stmt.like,
+            Some(CreateTableLikeKind::Parenthesized(vec![
+                CreateTableLikeElement {
+                    like: CreateTableLike {
+                        name: ObjectName::from(vec![Ident::new("old")]),
+                        options: vec![
+                            CreateTableLikeOption::Including(CreateTableLikeProperty::All),
+                            CreateTableLikeOption::Excluding(CreateTableLikeProperty::Indexes),
+                            CreateTableLikeOption::Including(CreateTableLikeProperty::Indexes),
+                        ],
+                    },
+                    columns_before: 0,
+                }
+            ]))
+        ),
+        _ => unreachable!(),
+    }
+
+    assert_eq!(
+        pg().parse_sql_statements("CREATE TABLE new (LIKE old INCLUDING)")
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Expected: one of ALL or COMMENTS or COMPRESSION or CONSTRAINTS or DEFAULTS or GENERATED or IDENTITY or INDEXES or STATISTICS or STORAGE, found: )".to_string()
+        )
+    );
+    assert_eq!(
+        pg().parse_sql_statements("CREATE TABLE new (LIKE old COMMENTS)")
+            .unwrap_err(),
+        ParserError::ParserError(
+            "Expected: ',' or ')' after column definition, found: COMMENTS".to_string()
+        )
+    );
+    assert_eq!(
+        pg().parse_sql_statements("CREATE TABLE new (LIKE)")
+            .unwrap_err(),
+        ParserError::ParserError("Expected: identifier, found: )".to_string())
+    );
+}
+
+#[test]
+fn display_create_table_like_propagates_write_errors() {
+    use core::fmt::{self, Write};
+
+    struct RejectingWriter(&'static str);
+
+    impl Write for RejectingWriter {
+        fn write_str(&mut self, value: &str) -> fmt::Result {
+            if value.contains(self.0) {
+                Err(fmt::Error)
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    let statement = pg().verified_stmt("CREATE TABLE new (LIKE old INCLUDING ALL)");
+    for rejected in ["LIKE", "INCLUDING", "ALL"] {
+        let mut writer = RejectingWriter(rejected);
+        assert_eq!(write!(writer, "{statement}"), Err(fmt::Error), "{rejected}");
+    }
+}
+
+#[test]
+fn display_create_table_like_among_columns_propagates_write_errors() {
+    use core::fmt::{self, Write};
+
+    /// Fails only the write numbered `failing`, so a swallowed error lets formatting succeed.
+    struct FailingWriter {
+        failing: usize,
+        writes: usize,
+    }
+
+    impl Write for FailingWriter {
+        fn write_str(&mut self, _: &str) -> fmt::Result {
+            let index = self.writes;
+            self.writes += 1;
+            if index == self.failing {
+                Err(fmt::Error)
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    let statement = pg()
+        .verified_stmt("CREATE TABLE t (LIKE a, b INT, LIKE c, d INT, LIKE e, PRIMARY KEY (b))");
+    let mut counter = FailingWriter {
+        failing: usize::MAX,
+        writes: 0,
+    };
+    write!(counter, "{statement}").unwrap();
+    for failing in 0..counter.writes {
+        let mut writer = FailingWriter { failing, writes: 0 };
+        assert_eq!(write!(writer, "{statement}"), Err(fmt::Error), "{failing}");
+    }
+}
+
+#[test]
 fn parse_alter_table_alter_column_drop_identity() {
     pg_and_generic().verified_stmt("ALTER TABLE tab ALTER COLUMN id DROP IDENTITY");
 
@@ -15551,4 +15684,21 @@ fn parse_alter_table_alter_column_drop_identity() {
             .to_string(),
         "sql parser error: Expected: end of statement, found: IF"
     );
+}
+
+#[test]
+fn parse_create_table_without_column_types_rejects_like_element() {
+    for sql in [
+        "CREATE TABLE n PARTITION OF p (LIKE a) FOR VALUES IN (1)",
+        "CREATE TABLE n PARTITION OF p (b NOT NULL, LIKE a) FOR VALUES IN (1)",
+        "CREATE TABLE n OF p (LIKE a)",
+    ] {
+        assert_eq!(
+            pg().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(
+                "Expected: ',' or ')' after column definition, found: a".to_string()
+            ),
+            "{sql}"
+        );
+    }
 }

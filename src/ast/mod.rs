@@ -71,14 +71,14 @@ pub use self::ddl::{
     AlterFunctionOperation, AlterFunctionSignature, AlterGenericOption, AlterIndexOperation,
     AlterOperator, AlterOperatorClass, AlterOperatorClassOperation, AlterOperatorFamily,
     AlterOperatorFamilyOperation, AlterOperatorOperation, AlterPolicy, AlterPolicyOperation,
-    AlterSchema, AlterSchemaOperation, AlterTable, AlterTableAlgorithm, AlterTableLock,
-    AlterTableOperation, AlterTableType, AlterTextSearch, AlterTextSearchOperation,
-    AlterTextSearchOption, AlterTrigger, AlterTriggerOperation, AlterType, AlterTypeAddValue,
-    AlterTypeAddValuePosition, AlterTypeOperation, AlterTypeRename, AlterTypeRenameValue,
-    AlterView, AlterViewOperation, ClusteredBy, ColumnDef, ColumnOption, ColumnOptionDef,
-    ColumnOptions, ColumnPolicy, ColumnPolicyProperty, ConfigurationSet, ConstraintCharacteristics,
-    CreateAggregate, CreateAggregateArgs, CreateAggregateOption, CreateCollation,
-    CreateCollationDefinition, CreateConnector, CreateDomain, CreateExtension,
+    AlterPublication, AlterPublicationOperation, AlterSchema, AlterSchemaOperation, AlterTable,
+    AlterTableAlgorithm, AlterTableLock, AlterTableOperation, AlterTableType, AlterTextSearch,
+    AlterTextSearchOperation, AlterTextSearchOption, AlterTrigger, AlterTriggerOperation,
+    AlterType, AlterTypeAddValue, AlterTypeAddValuePosition, AlterTypeOperation, AlterTypeRename,
+    AlterTypeRenameValue, AlterView, AlterViewOperation, ClusteredBy, ColumnDef, ColumnOption,
+    ColumnOptionDef, ColumnOptions, ColumnPolicy, ColumnPolicyProperty, ConfigurationSet,
+    ConstraintCharacteristics, CreateAggregate, CreateAggregateArgs, CreateAggregateOption,
+    CreateCollation, CreateCollationDefinition, CreateConnector, CreateDomain, CreateExtension,
     CreateForeignDataWrapper, CreateForeignTable, CreateFunction, CreateIndex, CreateOperator,
     CreateOperatorClass, CreateOperatorFamily, CreatePolicy, CreatePolicyCommand, CreatePolicyType,
     CreatePublication, CreateRule, CreateRuleAction, CreateRuleDoKind, CreateRuleEvent,
@@ -4094,6 +4094,11 @@ pub enum Statement {
     /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-alterdatabase.html)
     AlterDatabase(AlterDatabase),
     /// ```sql
+    /// ALTER PUBLICATION
+    /// ```
+    /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-alterpublication.html)
+    AlterPublication(AlterPublication),
+    /// ```sql
     /// ALTER OPERATOR
     /// ```
     /// See [PostgreSQL](https://www.postgresql.org/docs/current/sql-alteroperator.html)
@@ -5953,6 +5958,7 @@ impl fmt::Display for Statement {
             Statement::AlterCollation(alter_collation) => write!(f, "{alter_collation}"),
             Statement::AlterExtension(alter_extension) => write!(f, "{alter_extension}"),
             Statement::AlterDatabase(alter_database) => write!(f, "{alter_database}"),
+            Statement::AlterPublication(alter_publication) => write!(f, "{alter_publication}"),
             Statement::AlterOperator(alter_operator) => write!(f, "{alter_operator}"),
             Statement::AlterOperatorFamily(alter_operator_family) => {
                 write!(f, "{alter_operator_family}")
@@ -13087,6 +13093,12 @@ impl From<AlterExtension> for Statement {
 impl From<AlterDatabase> for Statement {
     fn from(a: AlterDatabase) -> Self {
         Self::AlterDatabase(a)
+    }
+}
+
+impl From<AlterPublication> for Statement {
+    fn from(a: AlterPublication) -> Self {
+        Self::AlterPublication(a)
     }
 }
 

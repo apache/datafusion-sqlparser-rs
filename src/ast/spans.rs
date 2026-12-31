@@ -278,6 +278,7 @@ impl Spanned for Values {
 /// - [Statement::AlterCollation]
 /// - [Statement::AlterExtension]
 /// - [Statement::CreatePublication]
+/// - [Statement::AlterPublication]
 /// - [Statement::Fetch]
 /// - [Statement::Flush]
 /// - [Statement::Discard]
@@ -421,6 +422,7 @@ impl Spanned for Statement {
             Statement::AlterType { .. } => Span::empty(),
             Statement::AlterCollation { .. } => Span::empty(),
             Statement::AlterExtension { .. } => Span::empty(),
+            Statement::AlterPublication(alter_publication) => alter_publication.span(),
             Statement::AlterOperator { .. } => Span::empty(),
             Statement::AlterOperatorFamily { .. } => Span::empty(),
             Statement::AlterOperatorClass { .. } => Span::empty(),

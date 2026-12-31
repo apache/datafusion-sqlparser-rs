@@ -15731,6 +15731,12 @@ fn display_publication_propagates_write_errors() {
         ("CREATE PUBLICATION p FOR ALL TABLES", " FOR ALL TABLES"),
         ("CREATE PUBLICATION p WITH (publish = 'insert')", " WITH ("),
         ("CREATE PUBLICATION p FOR TABLE a", " FOR "),
+        ("CREATE PUBLICATION p FOR TABLE ONLY a", "ONLY "),
+        ("CREATE PUBLICATION p FOR TABLE a (id)", " ("),
+        (
+            "CREATE PUBLICATION p FOR TABLE a WHERE (id > 0)",
+            " WHERE (",
+        ),
     ] {
         let stmt = pg().verified_stmt(sql);
         let mut writer = RejectingWriter(rejected);
@@ -15911,6 +15917,14 @@ fn parse_publication_table_columns_and_filter() {
     );
 
     for (sql, expected) in [
+        (
+            "CREATE PUBLICATION p FOR TABLE t WHERE (",
+            "Expected: an expression, found: EOF",
+        ),
+        (
+            "CREATE PUBLICATION p FOR TABLE t WHERE (id > 0",
+            "Expected: ), found: EOF",
+        ),
         (
             "CREATE PUBLICATION p FOR TABLE t WHERE id > 0",
             "Expected: (, found: id",

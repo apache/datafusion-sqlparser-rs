@@ -10398,6 +10398,7 @@ fn parse_set_transaction() {
     // sanity check.
     match verified_stmt("SET TRANSACTION READ ONLY, READ WRITE, ISOLATION LEVEL SERIALIZABLE") {
         Statement::Set(Set::SetTransaction {
+            scope,
             modes,
             session,
             snapshot,
@@ -10410,11 +10411,42 @@ fn parse_set_transaction() {
                     TransactionMode::IsolationLevel(TransactionIsolationLevel::Serializable),
                 ]
             );
+            assert_eq!(scope, None);
             assert!(!session);
             assert_eq!(snapshot, None);
         }
         _ => unreachable!(),
     }
+}
+
+#[test]
+fn parse_set_transaction_scope() {
+    for (sql, expected_scope) in [
+        ("SET TRANSACTION READ ONLY", None),
+        (
+            "SET GLOBAL TRANSACTION READ ONLY",
+            Some(ContextModifier::Global),
+        ),
+        (
+            "SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY",
+            Some(ContextModifier::Session),
+        ),
+        (
+            "SET LOCAL TRANSACTION SNAPSHOT '000003A1-1'",
+            Some(ContextModifier::Local),
+        ),
+    ] {
+        let Statement::Set(Set::SetTransaction { scope, session, .. }) = verified_stmt(sql) else {
+            unreachable!()
+        };
+        assert_eq!(scope, expected_scope, "{sql}");
+        assert!(!session, "{sql}");
+    }
+
+    assert_eq!(
+        ParserError::ParserError("Expected: isolation level, found: EOF".to_string()),
+        parse_sql_statements("SET GLOBAL TRANSACTION ISOLATION LEVEL").unwrap_err()
+    );
 }
 
 #[test]

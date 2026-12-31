@@ -15711,7 +15711,38 @@ fn parse_drop_publication() {
 }
 
 #[test]
+fn display_publication_propagates_write_errors() {
+    use core::fmt::{self, Write};
+
+    struct RejectingWriter(&'static str);
+
+    impl Write for RejectingWriter {
+        fn write_str(&mut self, value: &str) -> fmt::Result {
+            if value.contains(self.0) {
+                Err(fmt::Error)
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    for (sql, rejected) in [
+        ("CREATE PUBLICATION p", "CREATE PUBLICATION"),
+        ("CREATE PUBLICATION p FOR ALL TABLES", " FOR ALL TABLES"),
+        ("CREATE PUBLICATION p WITH (publish = 'insert')", " WITH ("),
+    ] {
+        let stmt = pg().verified_stmt(sql);
+        let mut writer = RejectingWriter(rejected);
+        assert_eq!(write!(writer, "{stmt}"), Err(fmt::Error), "{sql}");
+    }
+}
+
+#[test]
 fn parse_create_publication() {
+    assert_eq!(
+        pg().verified_stmt("CREATE PUBLICATION p").span(),
+        Span::empty()
+    );
     for sql in [
         "CREATE PUBLICATION p",
         "CREATE PUBLICATION p FOR ALL TABLES",
@@ -15758,6 +15789,7 @@ fn parse_create_publication() {
             "CREATE OR ALTER PUBLICATION p",
             "CREATE PUBLICATION does not accept this modifier",
         ),
+        ("CREATE PUBLICATION", "Expected: identifier, found: EOF"),
     ] {
         assert_eq!(
             pg_and_generic().parse_sql_statements(sql).unwrap_err(),

@@ -1705,7 +1705,7 @@ fn parse_on_conflict_target_predicate() {
                 })),
             ..
         }) => {
-            assert_eq!(columns, vec![Ident::new("a")]);
+            assert_eq!(columns, vec![IndexColumn::from("a")]);
             assert_eq!(predicate.to_string(), "b > 0");
         }
         other => panic!("unexpected statement: {other:?}"),

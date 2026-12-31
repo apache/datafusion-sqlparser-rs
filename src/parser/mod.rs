@@ -15780,6 +15780,94 @@ impl<'a> Parser<'a> {
         })
     }
 
+    fn parse_conflict_target_columns(&mut self) -> Result<Vec<IndexColumn>, ParserError> {
+        if !self.dialect.supports_on_conflict_index_expressions() {
+            return self.parse_parenthesized_column_list_inner(Mandatory, false, |p| {
+                p.parse_identifier().map(IndexColumn::from)
+            });
+        }
+
+        self.parse_parenthesized_column_list_inner(Mandatory, false, |p| {
+            // A bare column name still goes through the identifier parser.
+            // Keywords such as `exists` are valid column names but not expressions.
+            // NULL, TRUE and FALSE are reserved in PostgreSQL and stay on the expression path.
+            if let Token::Word(word) = &p.peek_token_ref().token {
+                let bare = matches!(p.peek_nth_token_ref(1).token, Token::Comma | Token::RParen);
+                let literal = matches!(word.keyword, Keyword::NULL | Keyword::TRUE | Keyword::FALSE);
+                if bare && !literal {
+                    if let Some(column) =
+                        p.maybe_parse(|p| p.parse_identifier().map(IndexColumn::from))?
+                    {
+                        return Ok(column);
+                    }
+                }
+            }
+            let location = p.peek_token_ref().span.start;
+            let column = p.parse_create_index_expr()?;
+            let order = &column.column;
+            // PostgreSQL's shared grammar accepts ordering, but index inference rejects it.
+            if order.options.sort.is_some()
+                || order.options.nulls_first.is_some()
+                || order.with_fill.is_some()
+            {
+                return parser_err!(
+                    "Ordering options are not allowed in an ON CONFLICT target",
+                    p.get_current_token().span.start
+                );
+            }
+            if !Self::is_conflict_target_index_expr(&column.column.expr) {
+                return parser_err!(
+                    "Expected a column name, windowless function, or parenthesized expression in an ON CONFLICT target",
+                    location
+                );
+            }
+            Ok(column)
+        })
+    }
+
+    fn is_conflict_target_index_expr(expr: &Expr) -> bool {
+        // An outer COLLATE belongs to the index element's options, not its expression.
+        let expr = match expr {
+            Expr::Collate { expr, .. } => expr.as_ref(),
+            expr => expr,
+        };
+        match expr {
+            Expr::Identifier(_)
+            | Expr::Nested(_)
+            | Expr::Cast {
+                kind: CastKind::Cast,
+                format: None,
+                ..
+            }
+            | Expr::Convert {
+                is_try: false,
+                charset: None,
+                ..
+            }
+            | Expr::Extract { .. }
+            | Expr::Ceil { .. }
+            | Expr::Floor { .. }
+            | Expr::Position { .. }
+            | Expr::Substring { .. }
+            | Expr::Trim { .. }
+            | Expr::Overlay { .. } => true,
+            Expr::Function(f) => {
+                !matches!(f.args, FunctionArguments::Subquery(_))
+                    && matches!(f.parameters, FunctionArguments::None)
+                    && !f.uses_odbc_syntax
+                    && f.within_group.is_empty()
+                    && f.filter.is_none()
+                    && f.over.is_none()
+                    && f.keep.is_none()
+                    && f.null_treatment.is_none()
+                    // ROW and GROUPING are expression productions, not function calls.
+                    && !Self::is_simple_unquoted_object_name(&f.name, "row")
+                    && !Self::is_simple_unquoted_object_name(&f.name, "grouping")
+            }
+            _ => false,
+        }
+    }
+
     /// Parses a parenthesized comma-separated list of qualified, possibly quoted identifiers.
     /// For example: `(db1.sc1.tbl1.col1, db1.sc1.tbl1."col 2", ...)`
     pub fn parse_parenthesized_qualified_column_list(
@@ -20662,9 +20750,7 @@ impl<'a> Parser<'a> {
                         if self.parse_keywords(&[Keyword::ON, Keyword::CONSTRAINT]) {
                             Some(ConflictTarget::OnConstraint(self.parse_object_name(false)?))
                         } else if self.peek_token_ref().token == Token::LParen {
-                            let columns =
-                                self.parse_parenthesized_column_list(IsOptional::Mandatory, false)?;
-                            // PostgreSQL: `( column [, ...] ) [ WHERE index_predicate ]`.
+                            let columns = self.parse_conflict_target_columns()?;
                             let predicate = if self.parse_keyword(Keyword::WHERE) {
                                 Some(self.parse_expr()?)
                             } else {

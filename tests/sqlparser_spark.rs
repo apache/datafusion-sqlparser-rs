@@ -20,6 +20,7 @@
 
 use sqlparser::ast::*;
 use sqlparser::dialect::SparkSqlDialect;
+use sqlparser::parser::ParserError;
 use test_utils::*;
 
 #[macro_use]
@@ -397,5 +398,16 @@ fn parse_string_literal_backslash_escape() {
         &Expr::Value(
             Value::SingleQuotedString("a\tb\nc'd\\e\\%f\\_g".to_string()).with_empty_span()
         )
+    );
+}
+
+#[test]
+fn test_two_argument_trim() {
+    spark().verified_stmt("SELECT TRIM(s, 'x') FROM t");
+    spark().verified_stmt("SELECT TRIM(s, utf8_binary) FROM t1");
+
+    assert_eq!(
+        spark().parse_sql_statements("SELECT TRIM(s,)").unwrap_err(),
+        ParserError::ParserError("Expected: an expression, found: )".to_string())
     );
 }

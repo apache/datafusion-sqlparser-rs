@@ -3101,7 +3101,13 @@ pub mod tests {
             "rows": values.rows,
         });
         let old_values: Values = serde_json::from_value(old_json).unwrap();
-        assert_eq!(&old_values, values);
+        assert_eq!(
+            old_values,
+            Values {
+                values_token: None,
+                ..values.clone()
+            }
+        );
         assert_eq!(test.get_source(old_values.span()), "(1), (2)");
         let json = serde_json::to_value(values).unwrap();
         let round_trip: Values = serde_json::from_value(json).unwrap();

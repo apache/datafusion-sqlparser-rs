@@ -22081,6 +22081,11 @@ impl<'a> Parser<'a> {
 
     /// Parse a 'COMMIT' statement
     pub fn parse_commit(&mut self) -> Result<Statement, ParserError> {
+        if self.dialect.supports_prepared_transactions() && self.parse_keyword(Keyword::PREPARED) {
+            let transaction_id = self.parse_transaction_id()?;
+            return Ok(CommitPrepared { transaction_id }.into());
+        }
+
         Ok(Statement::Commit {
             chain: self.parse_commit_rollback_chain()?,
             end: false,
@@ -22090,10 +22095,34 @@ impl<'a> Parser<'a> {
 
     /// Parse a 'ROLLBACK' statement
     pub fn parse_rollback(&mut self) -> Result<Statement, ParserError> {
+        if self.dialect.supports_prepared_transactions() && self.parse_keyword(Keyword::PREPARED) {
+            let transaction_id = self.parse_transaction_id()?;
+            return Ok(RollbackPrepared { transaction_id }.into());
+        }
+
         let chain = self.parse_commit_rollback_chain()?;
         let savepoint = self.parse_rollback_savepoint()?;
 
         Ok(Statement::Rollback { chain, savepoint })
+    }
+
+    /// Whether `token` is a string constant in PostgreSQL's grammar (`Sconst`).
+    fn is_string_constant(token: &Token) -> bool {
+        matches!(
+            token,
+            Token::SingleQuotedString(_)
+                | Token::DollarQuotedString(_)
+                | Token::EscapedStringLiteral(_)
+                | Token::UnicodeStringLiteral(_)
+        )
+    }
+
+    /// Parse the string constant naming a two-phase commit transaction.
+    fn parse_transaction_id(&mut self) -> Result<ValueWithSpan, ParserError> {
+        if !Self::is_string_constant(&self.peek_token_ref().token) {
+            return self.expected_ref("string literal", self.peek_token_ref());
+        }
+        self.parse_value()
     }
 
     /// Parse an 'ABORT' statement
@@ -22268,6 +22297,17 @@ impl<'a> Parser<'a> {
 
     /// Parse a SQL `PREPARE` statement
     pub fn parse_prepare(&mut self) -> Result<Statement, ParserError> {
+        // `transaction` is also a valid prepared statement name, so only a
+        // following string constant makes this `PREPARE TRANSACTION`.
+        if self.dialect.supports_prepared_transactions()
+            && self.peek_keyword(Keyword::TRANSACTION)
+            && Self::is_string_constant(&self.peek_nth_token_ref(1).token)
+        {
+            self.advance_token();
+            let transaction_id = self.parse_transaction_id()?;
+            return Ok(PrepareTransaction { transaction_id }.into());
+        }
+
         let name = self.parse_identifier()?;
 
         let mut data_types = vec![];

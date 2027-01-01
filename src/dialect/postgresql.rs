@@ -436,6 +436,13 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    /// see <https://www.postgresql.org/docs/current/sql-prepare-transaction.html>
+    /// see <https://www.postgresql.org/docs/current/sql-commit-prepared.html>
+    /// see <https://www.postgresql.org/docs/current/sql-rollback-prepared.html>
+    fn supports_prepared_transactions(&self) -> bool {
+        true
+    }
+
     /// see <https://www.postgresql.org/docs/current/sql-createtable.html#SQL-CREATETABLE-EXCLUDE>
     fn supports_exclude_constraint(&self) -> bool {
         true

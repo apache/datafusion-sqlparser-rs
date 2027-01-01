@@ -15734,3 +15734,102 @@ fn parse_pg_prefix_operator_before_addition() {
     assert_eq!(*op, BinaryOperator::Plus);
     assert!(matches!(left.as_ref(), Expr::UnaryOp { .. }));
 }
+
+#[test]
+fn parse_two_phase_commit() {
+    let dialects = pg_and_generic();
+    let transaction_id = Value::SingleQuotedString("s1".to_string()).with_empty_span();
+
+    assert_eq!(
+        dialects.verified_stmt("PREPARE TRANSACTION 's1'"),
+        Statement::PrepareTransaction(PrepareTransaction {
+            transaction_id: transaction_id.clone()
+        })
+    );
+    assert_eq!(
+        dialects.verified_stmt("COMMIT PREPARED 's1'"),
+        Statement::CommitPrepared(CommitPrepared {
+            transaction_id: transaction_id.clone()
+        })
+    );
+    assert_eq!(
+        dialects.verified_stmt("ROLLBACK PREPARED 's1'"),
+        Statement::RollbackPrepared(RollbackPrepared { transaction_id })
+    );
+
+    for prefix in [
+        "PREPARE TRANSACTION",
+        "COMMIT PREPARED",
+        "ROLLBACK PREPARED",
+    ] {
+        for literal in ["'it''s'", "E's1'", "U&'s1'", "$$s1$$", "$tag$s1$tag$"] {
+            dialects.verified_stmt(&format!("{prefix} {literal}"));
+        }
+    }
+}
+
+#[test]
+fn parse_two_phase_commit_invalid() {
+    for (sql, error) in [
+        ("COMMIT PREPARED", "Expected: string literal, found: EOF"),
+        ("COMMIT PREPARED s1", "Expected: string literal, found: s1"),
+        (
+            "COMMIT PREPARED \"s1\"",
+            "Expected: string literal, found: \"s1\"",
+        ),
+        (
+            "COMMIT TRANSACTION PREPARED 's1'",
+            "Expected: end of statement, found: PREPARED",
+        ),
+        ("ROLLBACK PREPARED", "Expected: string literal, found: EOF"),
+        ("ROLLBACK PREPARED 1", "Expected: string literal, found: 1"),
+        (
+            "ROLLBACK PREPARED 's1' AND CHAIN",
+            "Expected: end of statement, found: AND",
+        ),
+        ("PREPARE TRANSACTION", "Expected: AS, found: EOF"),
+        ("PREPARE TRANSACTION s1", "Expected: AS, found: s1"),
+        ("PREPARE \"transaction\" 's1'", "Expected: AS, found: 's1'"),
+    ] {
+        assert_eq!(
+            pg_and_generic().parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
+fn parse_prepare_statement_named_transaction() {
+    for sql in [
+        "PREPARE transaction AS SELECT 1",
+        "PREPARE transaction (INT) AS SELECT $1",
+    ] {
+        match pg_and_generic().verified_stmt(sql) {
+            Statement::Prepare { name, .. } => assert_eq!(name, "transaction".into()),
+            stmt => panic!("expected a prepared statement, got {stmt:?}"),
+        }
+    }
+}
+
+#[test]
+fn parse_two_phase_commit_unsupported_dialects() {
+    let dialects = all_dialects_where(|d| !d.supports_prepared_transactions());
+    for (sql, error) in [
+        ("PREPARE TRANSACTION 's1'", "Expected: AS, found: 's1'"),
+        (
+            "COMMIT PREPARED 's1'",
+            "Expected: end of statement, found: PREPARED",
+        ),
+        (
+            "ROLLBACK PREPARED 's1'",
+            "Expected: end of statement, found: PREPARED",
+        ),
+    ] {
+        assert_eq!(
+            dialects.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(error.to_string()),
+            "{sql}"
+        );
+    }
+}

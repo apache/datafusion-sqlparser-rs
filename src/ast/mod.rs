@@ -4630,6 +4630,24 @@ pub enum Statement {
         savepoint: Option<Ident>,
     },
     /// ```sql
+    /// PREPARE TRANSACTION transaction_id
+    /// ```
+    ///
+    /// See Postgres <https://www.postgresql.org/docs/current/sql-prepare-transaction.html>
+    PrepareTransaction(PrepareTransaction),
+    /// ```sql
+    /// COMMIT PREPARED transaction_id
+    /// ```
+    ///
+    /// See Postgres <https://www.postgresql.org/docs/current/sql-commit-prepared.html>
+    CommitPrepared(CommitPrepared),
+    /// ```sql
+    /// ROLLBACK PREPARED transaction_id
+    /// ```
+    ///
+    /// See Postgres <https://www.postgresql.org/docs/current/sql-rollback-prepared.html>
+    RollbackPrepared(RollbackPrepared),
+    /// ```sql
     /// CREATE SCHEMA
     /// ```
     CreateSchema {
@@ -6334,6 +6352,9 @@ impl fmt::Display for Statement {
 
                 Ok(())
             }
+            Statement::PrepareTransaction(s) => write!(f, "{s}"),
+            Statement::CommitPrepared(s) => write!(f, "{s}"),
+            Statement::RollbackPrepared(s) => write!(f, "{s}"),
             Statement::CreateSchema {
                 schema_name,
                 or_replace,
@@ -12044,6 +12065,57 @@ impl fmt::Display for DoOption {
     }
 }
 
+/// `PREPARE TRANSACTION transaction_id`
+///
+/// See <https://www.postgresql.org/docs/current/sql-prepare-transaction.html>
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct PrepareTransaction {
+    /// The string literal naming the transaction.
+    pub transaction_id: ValueWithSpan,
+}
+
+impl fmt::Display for PrepareTransaction {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "PREPARE TRANSACTION {}", self.transaction_id)
+    }
+}
+
+/// `COMMIT PREPARED transaction_id`
+///
+/// See <https://www.postgresql.org/docs/current/sql-commit-prepared.html>
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct CommitPrepared {
+    /// The string literal naming the prepared transaction.
+    pub transaction_id: ValueWithSpan,
+}
+
+impl fmt::Display for CommitPrepared {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "COMMIT PREPARED {}", self.transaction_id)
+    }
+}
+
+/// `ROLLBACK PREPARED transaction_id`
+///
+/// See <https://www.postgresql.org/docs/current/sql-rollback-prepared.html>
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct RollbackPrepared {
+    /// The string literal naming the prepared transaction.
+    pub transaction_id: ValueWithSpan,
+}
+
+impl fmt::Display for RollbackPrepared {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "ROLLBACK PREPARED {}", self.transaction_id)
+    }
+}
+
 /// Represents a `Return` statement.
 ///
 /// [MsSql triggers](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-trigger-transact-sql)
@@ -13239,6 +13311,24 @@ impl From<VacuumStatement> for Statement {
 impl From<ResetStatement> for Statement {
     fn from(r: ResetStatement) -> Self {
         Self::Reset(r)
+    }
+}
+
+impl From<PrepareTransaction> for Statement {
+    fn from(p: PrepareTransaction) -> Self {
+        Self::PrepareTransaction(p)
+    }
+}
+
+impl From<CommitPrepared> for Statement {
+    fn from(c: CommitPrepared) -> Self {
+        Self::CommitPrepared(c)
+    }
+}
+
+impl From<RollbackPrepared> for Statement {
+    fn from(r: RollbackPrepared) -> Self {
+        Self::RollbackPrepared(r)
     }
 }
 

@@ -428,4 +428,8 @@ impl Dialect for GenericDialect {
     fn supports_create_table_as_column_names(&self) -> bool {
         true
     }
+
+    fn supports_prepared_transactions(&self) -> bool {
+        true
+    }
 }

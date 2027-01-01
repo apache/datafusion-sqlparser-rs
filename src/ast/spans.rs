@@ -452,6 +452,9 @@ impl Spanned for Statement {
             Statement::Comment { .. } => Span::empty(),
             Statement::Commit { .. } => Span::empty(),
             Statement::Rollback { .. } => Span::empty(),
+            Statement::PrepareTransaction(s) => s.transaction_id.span(),
+            Statement::CommitPrepared(s) => s.transaction_id.span(),
+            Statement::RollbackPrepared(s) => s.transaction_id.span(),
             Statement::CreateSchema { .. } => Span::empty(),
             Statement::CreateDatabase { .. } => Span::empty(),
             Statement::CreateFunction { .. } => Span::empty(),
@@ -3678,6 +3681,20 @@ SETTINGS update_parallel_mode = 'auto'"#;
         };
         assert_eq!(test.get_source(options[0].span()), "N");
         assert_eq!(test.get_source(options[1].span()), "'BEGIN NULL; END'");
+    }
+
+    #[test]
+    fn test_two_phase_commit_span() {
+        let dialect = &crate::dialect::PostgreSqlDialect {};
+        for sql in [
+            "PREPARE TRANSACTION 's1'",
+            "COMMIT PREPARED 's1'",
+            "ROLLBACK PREPARED 's1'",
+        ] {
+            let test = SpanTest::new(dialect, sql);
+            let stmt = &Parser::parse_sql(dialect, sql).unwrap()[0];
+            assert_eq!(test.get_source(stmt.span()), "'s1'", "{sql}");
+        }
     }
 
     #[test]

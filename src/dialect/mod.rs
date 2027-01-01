@@ -1639,6 +1639,12 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect supports the `PREPARE TRANSACTION`, `COMMIT PREPARED`
+    /// and `ROLLBACK PREPARED` statements
+    fn supports_prepared_transactions(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports `EXCLUDE` table constraints, e.g.
     /// `EXCLUDE USING gist (c WITH &&)` in `CREATE TABLE`/`ALTER TABLE`.
     /// See <https://www.postgresql.org/docs/current/sql-createtable.html#SQL-CREATETABLE-EXCLUDE>.

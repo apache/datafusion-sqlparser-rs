@@ -1540,6 +1540,11 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Supports PostgreSQL-style `VACUUM` options and table lists.
+    fn supports_vacuum_options_and_table_lists(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports `ASC` and `DESC` in column definitions
     /// e.g. `CREATE TABLE t (a INT ASC, b INT DESC);`
     fn supports_asc_desc_in_column_definition(&self) -> bool {

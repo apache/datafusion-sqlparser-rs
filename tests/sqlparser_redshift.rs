@@ -358,18 +358,18 @@ fn parse_vacuum() {
     let stmt = redshift().verified_stmt("VACUUM FULL");
     match stmt {
         Statement::Vacuum(v) => {
-            assert!(v.full);
-            assert_eq!(v.table_name, None);
+            assert_eq!(
+                v.options,
+                VacuumOptions::Keywords(vec![VacuumKeyword::Full])
+            );
+            assert!(v.tables.is_empty());
         }
         _ => unreachable!(),
     }
     let stmt = redshift().verified_stmt("VACUUM tbl");
     match stmt {
         Statement::Vacuum(v) => {
-            assert_eq!(
-                v.table_name,
-                Some(ObjectName::from(vec![Ident::new("tbl"),]))
-            );
+            assert_eq!(v.tables[0].name, ObjectName::from(vec![Ident::new("tbl")]));
         }
         _ => unreachable!(),
     }
@@ -378,18 +378,23 @@ fn parse_vacuum() {
     );
     match stmt {
         Statement::Vacuum(v) => {
-            assert!(v.full);
-            assert!(v.sort_only);
-            assert!(v.delete_only);
-            assert!(v.reindex);
-            assert!(v.recluster);
             assert_eq!(
-                v.table_name,
-                Some(ObjectName::from(vec![
+                v.options,
+                VacuumOptions::Keywords(vec![
+                    VacuumKeyword::Full,
+                    VacuumKeyword::SortOnly,
+                    VacuumKeyword::DeleteOnly,
+                    VacuumKeyword::Reindex,
+                    VacuumKeyword::Recluster,
+                ])
+            );
+            assert_eq!(
+                v.tables[0].name,
+                ObjectName::from(vec![
                     Ident::new("db1"),
                     Ident::new("sc1"),
                     Ident::new("tbl1"),
-                ]))
+                ])
             );
             assert_eq!(v.threshold, Some(number("20").with_empty_span()));
             assert!(v.boost);
@@ -517,4 +522,31 @@ fn parse_approximate_percentile_disc() {
         "SELECT APPROXIMATE PERCENTILE_DISC FROM t",
         "SELECT APPROXIMATE AS PERCENTILE_DISC FROM t",
     );
+}
+
+#[test]
+fn parse_vacuum_legacy_table_name() {
+    match redshift().verified_stmt("VACUUM verbose") {
+        Statement::Vacuum(vacuum) => {
+            assert_eq!(vacuum.options, VacuumOptions::Keywords(vec![]));
+            assert_eq!(
+                vacuum.tables[0].name,
+                ObjectName::from(vec![Ident::new("verbose")])
+            );
+        }
+        stmt => panic!("unexpected statement: {stmt}"),
+    }
+}
+
+#[test]
+fn reject_postgres_vacuum_syntax_in_redshift() {
+    for sql in [
+        "VACUUM (FULL) t",
+        "VACUUM t, u",
+        "VACUUM ONLY t",
+        "VACUUM t *",
+        "VACUUM t (col)",
+    ] {
+        assert!(redshift().parse_sql_statements(sql).is_err(), "{sql}");
+    }
 }

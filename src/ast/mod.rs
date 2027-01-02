@@ -12703,26 +12703,21 @@ impl fmt::Display for InitializeKind {
 
 /// Re-sorts rows and reclaims space in either a specified table or all tables in the current database
 ///
-/// '''sql
+/// ```sql
 /// VACUUM [ FULL | SORT ONLY | DELETE ONLY | REINDEX | RECLUSTER ] [ \[ table_name \] [ TO threshold PERCENT ] \[ BOOST \] ]
-/// '''
+/// VACUUM [ ( option [, ...] ) ] [ table_and_columns [, ...] ]
+/// VACUUM [ FULL ] [ FREEZE ] [ VERBOSE ] [ ANALYZE ] [ table_and_columns [, ...] ]
+/// ```
 /// [Redshift](https://docs.aws.amazon.com/redshift/latest/dg/r_VACUUM_command.html)
+/// [PostgreSQL](https://www.postgresql.org/docs/current/sql-vacuum.html)
 #[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct VacuumStatement {
-    /// Whether `FULL` was specified.
-    pub full: bool,
-    /// Whether `SORT ONLY` was specified.
-    pub sort_only: bool,
-    /// Whether `DELETE ONLY` was specified.
-    pub delete_only: bool,
-    /// Whether `REINDEX` was specified.
-    pub reindex: bool,
-    /// Whether `RECLUSTER` was specified.
-    pub recluster: bool,
-    /// Optional table to run `VACUUM` on.
-    pub table_name: Option<ObjectName>,
+    /// Options written before the table list.
+    pub options: VacuumOptions,
+    /// Tables to run `VACUUM` on, empty if none are named.
+    pub tables: Vec<VacuumTable>,
     /// Optional threshold value (percent) for `TO threshold PERCENT`.
     pub threshold: Option<ValueWithSpan>,
     /// Whether `BOOST` was specified.
@@ -12731,23 +12726,108 @@ pub struct VacuumStatement {
 
 impl fmt::Display for VacuumStatement {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        write!(
-            f,
-            "VACUUM{}{}{}{}{}",
-            if self.full { " FULL" } else { "" },
-            if self.sort_only { " SORT ONLY" } else { "" },
-            if self.delete_only { " DELETE ONLY" } else { "" },
-            if self.reindex { " REINDEX" } else { "" },
-            if self.recluster { " RECLUSTER" } else { "" },
-        )?;
-        if let Some(table_name) = &self.table_name {
-            write!(f, " {table_name}")?;
+        write!(f, "VACUUM")?;
+        match &self.options {
+            VacuumOptions::Parenthesized(options) => {
+                write!(f, " ({})", display_comma_separated(options))?;
+            }
+            VacuumOptions::Keywords(keywords) => {
+                for keyword in keywords {
+                    write!(f, " {keyword}")?;
+                }
+            }
+        }
+        if !self.tables.is_empty() {
+            write!(f, " {}", display_comma_separated(&self.tables))?;
         }
         if let Some(threshold) = &self.threshold {
             write!(f, " TO {threshold} PERCENT")?;
         }
         if self.boost {
             write!(f, " BOOST")?;
+        }
+        Ok(())
+    }
+}
+
+/// The two forms of options that precede the `VACUUM` table list.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum VacuumOptions {
+    /// A parenthesized list of named options with optional arguments.
+    Parenthesized(Vec<UtilityOption>),
+    /// Bare keywords, or an empty list when no options were specified.
+    Keywords(Vec<VacuumKeyword>),
+}
+
+/// An unparenthesized `VACUUM` option.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum VacuumKeyword {
+    /// Rewrite or re-sort the table to reclaim storage.
+    Full,
+    /// Freeze tuples regardless of their age threshold.
+    Freeze,
+    /// Report per-table vacuum activity.
+    Verbose,
+    /// Refresh planner statistics after vacuuming.
+    Analyze,
+    /// Re-sort rows without reclaiming storage.
+    SortOnly,
+    /// Reclaim storage without re-sorting rows.
+    DeleteOnly,
+    /// Re-analyze the distribution of interleaved sort keys.
+    Reindex,
+    /// Re-sort unsorted rows without merging them with existing sorted rows.
+    Recluster,
+}
+
+impl fmt::Display for VacuumKeyword {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            Self::Full => "FULL",
+            Self::Freeze => "FREEZE",
+            Self::Verbose => "VERBOSE",
+            Self::Analyze => "ANALYZE",
+            Self::SortOnly => "SORT ONLY",
+            Self::DeleteOnly => "DELETE ONLY",
+            Self::Reindex => "REINDEX",
+            Self::Recluster => "RECLUSTER",
+        })
+    }
+}
+
+/// A table named in a `VACUUM` statement.
+///
+/// <https://www.postgresql.org/docs/current/sql-vacuum.html>
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct VacuumTable {
+    /// Name of the table.
+    #[cfg_attr(feature = "visitor", visit(with = "visit_relation"))]
+    pub name: ObjectName,
+    /// Whether `ONLY` precedes the name.
+    pub only: bool,
+    /// Whether `*` follows the name.
+    pub has_asterisk: bool,
+    /// Column list, empty if absent.
+    pub columns: Vec<Ident>,
+}
+
+impl fmt::Display for VacuumTable {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        if self.only {
+            write!(f, "ONLY ")?;
+        }
+        write!(f, "{}", self.name)?;
+        if self.has_asterisk {
+            write!(f, " *")?;
+        }
+        if !self.columns.is_empty() {
+            write!(f, " ({})", display_comma_separated(&self.columns))?;
         }
         Ok(())
     }

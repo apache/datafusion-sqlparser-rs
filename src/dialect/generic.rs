@@ -171,6 +171,10 @@ impl Dialect for GenericDialect {
         true
     }
 
+    fn supports_vacuum_options_and_table_lists(&self) -> bool {
+        true
+    }
+
     fn supports_exclude_constraint(&self) -> bool {
         true
     }

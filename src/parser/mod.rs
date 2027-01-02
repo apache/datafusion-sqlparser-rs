@@ -18339,14 +18339,21 @@ impl<'a> Parser<'a> {
     }
 
     /// A table name or a parenthesized subquery, followed by optional `[AS] alias`
-    #[cfg_attr(feature = "recursive-protection", recursive::recursive)]
     pub fn parse_table_factor(&mut self) -> Result<TableFactor, ParserError> {
+        self.parse_table_factor_inner(true)
+    }
+
+    #[cfg_attr(feature = "recursive-protection", recursive::recursive)]
+    fn parse_table_factor_inner(
+        &mut self,
+        allow_rows_from: bool,
+    ) -> Result<TableFactor, ParserError> {
         let _guard = self.recursion_counter.try_decrease()?;
         if self.parse_keyword(Keyword::LATERAL) {
             // LATERAL must always be followed by a subquery or table function.
             if self.consume_token(&Token::LParen) {
                 self.parse_derived_table_factor(Lateral)
-            } else if self.parse_rows_from_keywords() {
+            } else if allow_rows_from && self.parse_rows_from_keywords() {
                 self.parse_rows_from_table_factor(true)
             } else {
                 let name = self.parse_object_name(false)?;
@@ -18362,7 +18369,7 @@ impl<'a> Parser<'a> {
                     alias,
                 })
             }
-        } else if self.parse_rows_from_keywords() {
+        } else if allow_rows_from && self.parse_rows_from_keywords() {
             self.parse_rows_from_table_factor(false)
         } else if self.parse_keyword(Keyword::TABLE) {
             // parse table function (SELECT * FROM TABLE (<expr>) [ AS <alias> ])
@@ -20947,7 +20954,11 @@ impl<'a> Parser<'a> {
     pub fn parse_update(&mut self, update_token: TokenWithSpan) -> Result<Statement, ParserError> {
         let optimizer_hints = self.maybe_parse_optimizer_hints()?;
         let or = self.parse_conflict_clause();
-        let table = self.parse_table_and_joins()?;
+        let relation = self.parse_table_factor_inner(false)?;
+        let table = TableWithJoins {
+            relation,
+            joins: self.parse_joins()?,
+        };
         let on_cluster = self.parse_optional_on_cluster()?;
         let from_before_set = if self.parse_keyword(Keyword::FROM) {
             Some(UpdateTableFromKind::BeforeSet(

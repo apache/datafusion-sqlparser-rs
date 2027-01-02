@@ -15796,7 +15796,14 @@ fn parse_rows_from() {
 
 #[test]
 fn parse_rows_from_after_table_named_rows() {
-    pg_and_generic().verified_stmt("UPDATE rows FROM t2 SET a = t2.a WHERE rows.id = t2.id");
+    for sql in [
+        "UPDATE rows FROM t2 SET a = t2.a WHERE rows.id = t2.id",
+        "UPDATE rows FROM (SELECT a, id FROM t2) AS t2 SET a = t2.a WHERE rows.id = t2.id",
+        "UPDATE rows FROM ROWS FROM(generate_series(1, 2)) AS r (i) SET a = r.i",
+        "UPDATE rows SET a = r.i FROM ROWS FROM(generate_series(1, 2)) AS r (i)",
+    ] {
+        pg_and_generic().verified_stmt(sql);
+    }
 }
 
 #[test]

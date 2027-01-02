@@ -1553,6 +1553,19 @@ pub enum TableFactor {
         /// Optional alias for the table function result.
         alias: Option<TableAlias>,
     },
+    /// `[LATERAL ]ROWS FROM(<function> [, ...])[ WITH ORDINALITY][ AS <alias> ]`
+    ///
+    /// See <https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-TABLEFUNCTIONS>
+    RowsFrom {
+        /// Whether `LATERAL` was specified.
+        lateral: bool,
+        /// The functions whose result sets are combined column-wise.
+        functions: Vec<RowsFromFunction>,
+        /// Whether `WITH ORDINALITY` was specified.
+        with_ordinality: bool,
+        /// Optional alias for the combined result.
+        alias: Option<TableAlias>,
+    },
     /// `e.g. LATERAL FLATTEN(<args>)[ AS <alias> ]`
     Function {
         /// Whether the function is LATERAL.
@@ -2369,6 +2382,24 @@ impl fmt::Display for TableFactor {
                 }
                 Ok(())
             }
+            TableFactor::RowsFrom {
+                lateral,
+                functions,
+                with_ordinality,
+                alias,
+            } => {
+                if *lateral {
+                    write!(f, "LATERAL ")?;
+                }
+                write!(f, "ROWS FROM({})", display_comma_separated(functions))?;
+                if *with_ordinality {
+                    write!(f, " WITH ORDINALITY")?;
+                }
+                if let Some(alias) = alias {
+                    write!(f, " {alias}")?;
+                }
+                Ok(())
+            }
             TableFactor::TableFunction { expr, alias } => {
                 write!(f, "TABLE({expr})")?;
                 if let Some(alias) = alias {
@@ -2602,6 +2633,27 @@ impl fmt::Display for TableFactor {
                 Ok(())
             }
         }
+    }
+}
+
+/// A function inside `ROWS FROM(...)`, e.g. `json_to_record(j) AS (a INT)`.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub struct RowsFromFunction {
+    /// The function call.
+    pub expr: Expr,
+    /// Column definition list, empty if none was given.
+    pub column_defs: Vec<TableAliasColumnDef>,
+}
+
+impl fmt::Display for RowsFromFunction {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{}", self.expr)?;
+        if !self.column_defs.is_empty() {
+            write!(f, " AS ({})", display_comma_separated(&self.column_defs))?;
+        }
+        Ok(())
     }
 }
 

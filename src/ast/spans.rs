@@ -46,11 +46,12 @@ use super::{
     OnConflictAction, OnInsert, OpenStatement, OperateFunctionArg, OrderBy, OrderByExpr,
     OrderByKind, OutputClause, Parens, Partition, PartitionBoundValue, PivotValueSource,
     ProjectionSelect, Query, RaiseStatement, RaiseStatementValue, ReferentialAction,
-    RefreshMaterializedView, RenameSelectItem, ReplaceSelectElement, ReplaceSelectItem, Select,
-    SelectInto, SelectItem, SetExpr, Setting, SqlOption, Statement, Subscript, SymbolDefinition,
-    TableAlias, TableAliasColumnDef, TableConstraint, TableFactor, TableObject,
-    TableOptionsClustered, TableWithJoins, Update, UpdateTableFromKind, Use, UserMappingUser,
-    Values, ViewColumnDef, WhileStatement, WildcardAdditionalOptions, With, WithFill,
+    RefreshMaterializedView, RenameSelectItem, ReplaceSelectElement, ReplaceSelectItem,
+    RowsFromFunction, Select, SelectInto, SelectItem, SetExpr, Setting, SqlOption, Statement,
+    Subscript, SymbolDefinition, TableAlias, TableAliasColumnDef, TableConstraint, TableFactor,
+    TableObject, TableOptionsClustered, TableWithJoins, Update, UpdateTableFromKind, Use,
+    UserMappingUser, Values, ViewColumnDef, WhileStatement, WildcardAdditionalOptions, With,
+    WithFill,
 };
 
 /// Given an iterator of spans, return the [Span::union] of all spans.
@@ -2142,6 +2143,16 @@ impl Spanned for ReplaceSelectElement {
     }
 }
 
+impl Spanned for RowsFromFunction {
+    fn span(&self) -> Span {
+        let RowsFromFunction { expr, column_defs } = self;
+
+        union_spans(
+            core::iter::once(expr.span()).chain(column_defs.iter().map(|def| def.name.span)),
+        )
+    }
+}
+
 /// # partial span
 ///
 /// Missing spans:
@@ -2180,6 +2191,17 @@ impl Spanned for TableFactor {
             } => subquery
                 .span()
                 .union_opt(&alias.as_ref().map(|alias| alias.span())),
+            TableFactor::RowsFrom {
+                lateral: _,
+                functions,
+                with_ordinality: _,
+                alias,
+            } => union_spans(
+                functions
+                    .iter()
+                    .map(|function| function.span())
+                    .chain(alias.as_ref().map(|alias| alias.span())),
+            ),
             TableFactor::TableFunction { expr, alias } => expr
                 .span()
                 .union_opt(&alias.as_ref().map(|alias| alias.span())),

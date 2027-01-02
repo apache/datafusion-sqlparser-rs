@@ -371,6 +371,10 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    fn supports_create_user_as_create_role(&self) -> bool {
+        true
+    }
+
     fn supports_create_group(&self) -> bool {
         true
     }

@@ -455,6 +455,20 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Returns true if the dialect treats `CREATE USER` as an alias for `CREATE ROLE`.
+    ///
+    /// In PostgreSQL, `CREATE USER` accepts the same option syntax as `CREATE ROLE`
+    /// (with `LOGIN` implied by default), so it is parsed into a [`Statement::CreateRole`]
+    /// with [`RoleKeyword::User`].
+    ///
+    /// <https://www.postgresql.org/docs/current/sql-createuser.html>
+    ///
+    /// [`Statement::CreateRole`]: crate::ast::Statement::CreateRole
+    /// [`RoleKeyword::User`]: crate::ast::RoleKeyword::User
+    fn supports_create_user_as_create_role(&self) -> bool {
+        false
+    }
+
     /// Returns true if the dialect supports `AS MATERIALIZED` and `AS NOT MATERIALIZED`
     /// in a common table expression.
     ///

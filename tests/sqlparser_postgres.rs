@@ -15793,3 +15793,52 @@ fn parse_rows_from() {
         }
     }
 }
+
+#[test]
+fn parse_rows_from_after_table_named_rows() {
+    pg_and_generic().verified_stmt("UPDATE rows FROM t2 SET a = t2.a WHERE rows.id = t2.id");
+}
+
+#[test]
+fn parse_rows_from_requires_bare_function_calls() {
+    for (sql, suffix) in [
+        (
+            "SELECT * FROM ROWS FROM(generate_series(1, 2) OVER ())",
+            "OVER",
+        ),
+        (
+            "SELECT * FROM ROWS FROM(count(*) FILTER (WHERE true))",
+            "FILTER",
+        ),
+        (
+            "SELECT * FROM ROWS FROM(f() WITHIN GROUP (ORDER BY a))",
+            "WITHIN",
+        ),
+        ("SELECT * FROM ROWS FROM(f() IGNORE NULLS)", "IGNORE"),
+        ("SELECT * FROM ROWS FROM(f() RESPECT NULLS)", "RESPECT"),
+        ("SELECT * FROM ROWS FROM(f() FILTER ()", "FILTER"),
+    ] {
+        for dialect in [pg(), TestedDialects::new(vec![Box::new(GenericDialect {})])] {
+            assert_eq!(
+                dialect.parse_sql_statements(sql).unwrap_err(),
+                ParserError::ParserError(format!("Expected: ), found: {suffix}")),
+                "{sql}"
+            );
+        }
+    }
+}
+
+#[test]
+fn parse_rows_from_rejects_cast_as_an_item() {
+    for dialect in [pg(), TestedDialects::new(vec![Box::new(GenericDialect {})])] {
+        let sql = "SELECT * FROM ROWS FROM(CAST(1 AS int))";
+        assert_eq!(
+            dialect.parse_sql_statements(sql).unwrap_err(),
+            ParserError::ParserError(
+                "Expected: a bare function call in ROWS FROM, found: CAST".into()
+            ),
+            "{sql}"
+        );
+    }
+    pg_and_generic().verified_stmt(r#"SELECT * FROM ROWS FROM("cast"(1), f(CAST(1 AS INT)))"#);
+}

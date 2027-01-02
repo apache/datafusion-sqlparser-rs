@@ -15110,6 +15110,7 @@ impl<'a> Parser<'a> {
 
     fn parse_rows_from_keywords(&mut self) -> bool {
         self.dialect.supports_rows_from_table_factor()
+            && self.peek_nth_token_ref(2).token == Token::LParen
             && self.parse_keywords(&[Keyword::ROWS, Keyword::FROM])
     }
 
@@ -15128,8 +15129,23 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_rows_from_function(&mut self) -> Result<RowsFromFunction, ParserError> {
+        if self.peek_keyword_with_tokens(Keyword::CAST, &[Token::LParen]) {
+            return self.expected_ref("a bare function call in ROWS FROM", self.peek_token_ref());
+        }
         let name = self.parse_object_name(false)?;
-        let expr = self.parse_function(name)?;
+        self.expect_token(&Token::LParen)?;
+        let args = self.parse_function_argument_list()?;
+        let expr = Expr::Function(Function {
+            name,
+            uses_odbc_syntax: false,
+            parameters: FunctionArguments::None,
+            args: FunctionArguments::List(args),
+            filter: None,
+            null_treatment: None,
+            over: None,
+            within_group: vec![],
+            keep: None,
+        });
         let column_defs = if self.parse_keyword(Keyword::AS) {
             self.expect_token(&Token::LParen)?;
             let column_defs = self.parse_comma_separated(|p| {

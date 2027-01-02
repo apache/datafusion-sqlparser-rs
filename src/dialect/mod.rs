@@ -1847,6 +1847,15 @@ pub trait Dialect: Debug + Any {
         false
     }
 
+    /// Does the dialect support an `INTO` clause after `RETURNING`?
+    ///
+    /// e.g. `DELETE FROM t RETURNING id INTO :id`
+    ///
+    /// <https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/DELETE.html>
+    fn supports_returning_into(&self) -> bool {
+        false
+    }
+
     /// Does the dialect support table queries in insertion?
     ///
     /// e.g. `SELECT INTO (<query>) ...`

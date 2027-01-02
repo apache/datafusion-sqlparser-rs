@@ -270,6 +270,12 @@ impl Parser<'_> {
             None
         };
 
+        let into_targets = if start_keyword == Keyword::RETURNING {
+            self.maybe_parse_returning_into()?
+        } else {
+            None
+        };
+
         Ok(if start_keyword == Keyword::OUTPUT {
             OutputClause::Output {
                 output_token: start_token.into(),
@@ -280,6 +286,7 @@ impl Parser<'_> {
             OutputClause::Returning {
                 returning_token: start_token.into(),
                 select_items,
+                into_targets,
             }
         })
     }

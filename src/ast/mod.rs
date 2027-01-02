@@ -12714,24 +12714,8 @@ impl fmt::Display for InitializeKind {
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
 pub struct VacuumStatement {
-    /// Parenthesized option list, empty if absent.
-    pub options: Vec<UtilityOption>,
-    /// Whether `FULL` was specified.
-    pub full: bool,
-    /// Whether `FREEZE` was specified.
-    pub freeze: bool,
-    /// Whether `VERBOSE` was specified.
-    pub verbose: bool,
-    /// Whether `ANALYZE` was specified.
-    pub analyze: bool,
-    /// Whether `SORT ONLY` was specified.
-    pub sort_only: bool,
-    /// Whether `DELETE ONLY` was specified.
-    pub delete_only: bool,
-    /// Whether `REINDEX` was specified.
-    pub reindex: bool,
-    /// Whether `RECLUSTER` was specified.
-    pub recluster: bool,
+    /// Options written before the table list.
+    pub options: VacuumOptions,
     /// Tables to run `VACUUM` on, empty if none are named.
     pub tables: Vec<VacuumTable>,
     /// Optional threshold value (percent) for `TO threshold PERCENT`.
@@ -12743,21 +12727,16 @@ pub struct VacuumStatement {
 impl fmt::Display for VacuumStatement {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "VACUUM")?;
-        if !self.options.is_empty() {
-            write!(f, " ({})", display_comma_separated(&self.options))?;
+        match &self.options {
+            VacuumOptions::Parenthesized(options) => {
+                write!(f, " ({})", display_comma_separated(options))?;
+            }
+            VacuumOptions::Keywords(keywords) => {
+                for keyword in keywords {
+                    write!(f, " {keyword}")?;
+                }
+            }
         }
-        write!(
-            f,
-            "{}{}{}{}{}{}{}{}",
-            if self.full { " FULL" } else { "" },
-            if self.freeze { " FREEZE" } else { "" },
-            if self.verbose { " VERBOSE" } else { "" },
-            if self.analyze { " ANALYZE" } else { "" },
-            if self.sort_only { " SORT ONLY" } else { "" },
-            if self.delete_only { " DELETE ONLY" } else { "" },
-            if self.reindex { " REINDEX" } else { "" },
-            if self.recluster { " RECLUSTER" } else { "" },
-        )?;
         if !self.tables.is_empty() {
             write!(f, " {}", display_comma_separated(&self.tables))?;
         }
@@ -12768,6 +12747,55 @@ impl fmt::Display for VacuumStatement {
             write!(f, " BOOST")?;
         }
         Ok(())
+    }
+}
+
+/// The two forms of options that precede the `VACUUM` table list.
+#[derive(Debug, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum VacuumOptions {
+    /// A parenthesized list of named options with optional arguments.
+    Parenthesized(Vec<UtilityOption>),
+    /// Bare keywords, or an empty list when no options were specified.
+    Keywords(Vec<VacuumKeyword>),
+}
+
+/// An unparenthesized `VACUUM` option.
+#[derive(Debug, Copy, Clone, PartialEq, PartialOrd, Eq, Ord, Hash)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[cfg_attr(feature = "visitor", derive(Visit, VisitMut))]
+pub enum VacuumKeyword {
+    /// Rewrite or re-sort the table to reclaim storage.
+    Full,
+    /// Freeze tuples regardless of their age threshold.
+    Freeze,
+    /// Report per-table vacuum activity.
+    Verbose,
+    /// Refresh planner statistics after vacuuming.
+    Analyze,
+    /// Re-sort rows without reclaiming storage.
+    SortOnly,
+    /// Reclaim storage without re-sorting rows.
+    DeleteOnly,
+    /// Re-analyze the distribution of interleaved sort keys.
+    Reindex,
+    /// Re-sort unsorted rows without merging them with existing sorted rows.
+    Recluster,
+}
+
+impl fmt::Display for VacuumKeyword {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(match self {
+            Self::Full => "FULL",
+            Self::Freeze => "FREEZE",
+            Self::Verbose => "VERBOSE",
+            Self::Analyze => "ANALYZE",
+            Self::SortOnly => "SORT ONLY",
+            Self::DeleteOnly => "DELETE ONLY",
+            Self::Reindex => "REINDEX",
+            Self::Recluster => "RECLUSTER",
+        })
     }
 }
 

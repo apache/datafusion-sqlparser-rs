@@ -15744,7 +15744,7 @@ fn parse_vacuum_with_options() {
         Statement::Vacuum(v) => {
             assert_eq!(
                 v.options,
-                vec![
+                VacuumOptions::Parenthesized(vec![
                     UtilityOption {
                         name: Ident::new("FULL"),
                         arg: None,
@@ -15753,9 +15753,8 @@ fn parse_vacuum_with_options() {
                         name: Ident::new("PARALLEL"),
                         arg: Some(Expr::value(number("2"))),
                     },
-                ]
+                ])
             );
-            assert!(!v.full);
             assert!(v.tables.is_empty());
         }
         stmt => panic!("unexpected statement: {stmt}"),
@@ -15771,7 +15770,15 @@ fn parse_vacuum_keywords_and_tables() {
     pg_and_generic().verified_stmt("VACUUM ONLY t, u *");
     match pg().verified_stmt("VACUUM FULL FREEZE VERBOSE ANALYZE ONLY t (a), u *") {
         Statement::Vacuum(v) => {
-            assert!(v.full && v.freeze && v.verbose && v.analyze);
+            assert_eq!(
+                v.options,
+                VacuumOptions::Keywords(vec![
+                    VacuumKeyword::Full,
+                    VacuumKeyword::Freeze,
+                    VacuumKeyword::Verbose,
+                    VacuumKeyword::Analyze,
+                ])
+            );
             assert_eq!(
                 v.tables,
                 vec![

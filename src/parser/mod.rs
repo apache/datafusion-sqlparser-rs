@@ -23311,22 +23311,27 @@ impl<'a> Parser<'a> {
 
     fn parse_vacuum(&mut self) -> Result<Statement, ParserError> {
         self.expect_keyword(Keyword::VACUUM)?;
-        let mut options = vec![];
-        let (mut full, mut freeze, mut verbose, mut analyze) = (false, false, false, false);
-        let (mut sort_only, mut delete_only, mut reindex, mut recluster) =
-            (false, false, false, false);
-        if self.peek_token_ref().token == Token::LParen {
-            options = self.parse_utility_options()?;
+        let options = if self.peek_token_ref().token == Token::LParen {
+            VacuumOptions::Parenthesized(self.parse_utility_options()?)
         } else {
-            full = self.parse_keyword(Keyword::FULL);
-            freeze = self.parse_keyword(Keyword::FREEZE);
-            verbose = self.parse_keyword(Keyword::VERBOSE);
-            analyze = self.parse_keyword(Keyword::ANALYZE);
-            sort_only = self.parse_keywords(&[Keyword::SORT, Keyword::ONLY]);
-            delete_only = self.parse_keywords(&[Keyword::DELETE, Keyword::ONLY]);
-            reindex = self.parse_keyword(Keyword::REINDEX);
-            recluster = self.parse_keyword(Keyword::RECLUSTER);
-        }
+            let ordered_keywords: &[(&[Keyword], VacuumKeyword)] = &[
+                (&[Keyword::FULL], VacuumKeyword::Full),
+                (&[Keyword::FREEZE], VacuumKeyword::Freeze),
+                (&[Keyword::VERBOSE], VacuumKeyword::Verbose),
+                (&[Keyword::ANALYZE], VacuumKeyword::Analyze),
+                (&[Keyword::SORT, Keyword::ONLY], VacuumKeyword::SortOnly),
+                (&[Keyword::DELETE, Keyword::ONLY], VacuumKeyword::DeleteOnly),
+                (&[Keyword::REINDEX], VacuumKeyword::Reindex),
+                (&[Keyword::RECLUSTER], VacuumKeyword::Recluster),
+            ];
+            let mut keywords = Vec::new();
+            for &(tokens, keyword) in ordered_keywords {
+                if self.parse_keywords(tokens) {
+                    keywords.push(keyword);
+                }
+            }
+            VacuumOptions::Keywords(keywords)
+        };
         let tables = match self.peek_token_ref().token {
             Token::EOF | Token::SemiColon => vec![],
             _ => self.parse_comma_separated(Parser::parse_vacuum_table)?,
@@ -23342,14 +23347,6 @@ impl<'a> Parser<'a> {
         }
         Ok(Statement::Vacuum(VacuumStatement {
             options,
-            full,
-            freeze,
-            verbose,
-            analyze,
-            sort_only,
-            delete_only,
-            reindex,
-            recluster,
             tables,
             threshold,
             boost,

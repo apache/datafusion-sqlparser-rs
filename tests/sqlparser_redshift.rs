@@ -358,7 +358,10 @@ fn parse_vacuum() {
     let stmt = redshift().verified_stmt("VACUUM FULL");
     match stmt {
         Statement::Vacuum(v) => {
-            assert!(v.full);
+            assert_eq!(
+                v.options,
+                VacuumOptions::Keywords(vec![VacuumKeyword::Full])
+            );
             assert!(v.tables.is_empty());
         }
         _ => unreachable!(),
@@ -375,11 +378,16 @@ fn parse_vacuum() {
     );
     match stmt {
         Statement::Vacuum(v) => {
-            assert!(v.full);
-            assert!(v.sort_only);
-            assert!(v.delete_only);
-            assert!(v.reindex);
-            assert!(v.recluster);
+            assert_eq!(
+                v.options,
+                VacuumOptions::Keywords(vec![
+                    VacuumKeyword::Full,
+                    VacuumKeyword::SortOnly,
+                    VacuumKeyword::DeleteOnly,
+                    VacuumKeyword::Reindex,
+                    VacuumKeyword::Recluster,
+                ])
+            );
             assert_eq!(
                 v.tables[0].name,
                 ObjectName::from(vec![

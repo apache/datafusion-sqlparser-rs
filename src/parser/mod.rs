@@ -23311,7 +23311,8 @@ impl<'a> Parser<'a> {
 
     fn parse_vacuum(&mut self) -> Result<Statement, ParserError> {
         self.expect_keyword(Keyword::VACUUM)?;
-        let options = if self.peek_token_ref().token == Token::LParen {
+        let supports_extended_syntax = self.dialect.supports_vacuum_options_and_table_lists();
+        let options = if supports_extended_syntax && self.peek_token_ref().token == Token::LParen {
             VacuumOptions::Parenthesized(self.parse_utility_options()?)
         } else {
             let ordered_keywords: &[(&[Keyword], VacuumKeyword)] = &[
@@ -23326,15 +23327,30 @@ impl<'a> Parser<'a> {
             ];
             let mut keywords = Vec::new();
             for &(tokens, keyword) in ordered_keywords {
-                if self.parse_keywords(tokens) {
+                let postgres_only = matches!(
+                    keyword,
+                    VacuumKeyword::Freeze | VacuumKeyword::Verbose | VacuumKeyword::Analyze
+                );
+                if (!postgres_only || supports_extended_syntax) && self.parse_keywords(tokens) {
                     keywords.push(keyword);
                 }
             }
             VacuumOptions::Keywords(keywords)
         };
-        let tables = match self.peek_token_ref().token {
-            Token::EOF | Token::SemiColon => vec![],
-            _ => self.parse_comma_separated(Parser::parse_vacuum_table)?,
+        let tables = if supports_extended_syntax {
+            match self.peek_token_ref().token {
+                Token::EOF | Token::SemiColon => vec![],
+                _ => self.parse_comma_separated(Parser::parse_vacuum_table)?,
+            }
+        } else if let Some(name) = self.maybe_parse(|p| p.parse_object_name(false))? {
+            vec![VacuumTable {
+                name,
+                only: false,
+                has_asterisk: false,
+                columns: vec![],
+            }]
+        } else {
+            vec![]
         };
         let mut threshold = None;
         let mut boost = false;

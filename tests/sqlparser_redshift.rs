@@ -523,3 +523,30 @@ fn parse_approximate_percentile_disc() {
         "SELECT APPROXIMATE AS PERCENTILE_DISC FROM t",
     );
 }
+
+#[test]
+fn parse_vacuum_legacy_table_name() {
+    match redshift().verified_stmt("VACUUM verbose") {
+        Statement::Vacuum(vacuum) => {
+            assert_eq!(vacuum.options, VacuumOptions::Keywords(vec![]));
+            assert_eq!(
+                vacuum.tables[0].name,
+                ObjectName::from(vec![Ident::new("verbose")])
+            );
+        }
+        stmt => panic!("unexpected statement: {stmt}"),
+    }
+}
+
+#[test]
+fn reject_postgres_vacuum_syntax_in_redshift() {
+    for sql in [
+        "VACUUM (FULL) t",
+        "VACUUM t, u",
+        "VACUUM ONLY t",
+        "VACUUM t *",
+        "VACUUM t (col)",
+    ] {
+        assert!(redshift().parse_sql_statements(sql).is_err(), "{sql}");
+    }
+}

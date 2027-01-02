@@ -425,6 +425,10 @@ impl Dialect for PostgreSqlDialect {
         true
     }
 
+    fn supports_vacuum_options_and_table_lists(&self) -> bool {
+        true
+    }
+
     /// see <https://www.postgresql.org/docs/current/sql-listen.html>
     /// see <https://www.postgresql.org/docs/current/sql-unlisten.html>
     /// see <https://www.postgresql.org/docs/current/sql-notify.html>
